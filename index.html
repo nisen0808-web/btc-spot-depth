@@ -114,6 +114,51 @@ canvas{-webkit-touch-callout:none;user-select:none}
 #coverageTools{display:flex;align-items:center;flex-wrap:wrap;gap:5px 14px;font-size:14px;line-height:1.5;padding:8px 0;border-top:1px solid var(--border)}
 #coverageNote{font-weight:650}#commonRange{color:#42339a;background:#f3f1ff;border-color:#cbc4f0;height:auto;white-space:normal}
 #commonRange[hidden]{display:none}
+#rankJump{color:var(--purple);font-weight:650;text-decoration:none;padding:5px 10px;background:#f4f2ff;border-radius:6px}
+#rankJump:focus-visible{outline:2px solid var(--purple)}
+#rankings{margin:25px 0 16px;border-top:2px solid #24314c;padding-top:17px;scroll-margin:10px;font-size:15px}
+#rankings h2{font-size:22px;margin:0 auto 0 0}
+.rankTool,.rkClock,.rkBottom,.rkToolLine,.rkHead{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
+.rankTool label,.rkBottom,.rkRule,#rkBase,#rkEnds,#rkDetailText{color:var(--muted);font-size:14px}
+.rankTool select{font-size:15px;font-weight:600}
+.rkClock{gap:5px;margin:11px 0 15px}
+.rkClock button{min-width:38px;padding:4px 10px}
+#rkPrev,#rkNext{font-size:22px;line-height:1}
+#rkTime{font-size:16px;text-align:center;padding:0 6px}
+#rkBase{margin-left:auto}
+.rkBoards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.rkBook{--side:#00765d;--tint:#eaf6f2;min-width:0;border-top:3px solid var(--side)}
+.rkAsk{--side:#b51f52;--tint:#fff0f4}
+.rkHead{background:var(--tint);padding:10px 12px;justify-content:space-between;color:var(--side);gap:4px}
+.rkHead h3{margin:0;font-size:18px}
+.rkHead span{font-size:13px;font-weight:600}
+.rkHeading,.rkRow{display:grid;grid-template-columns:minmax(126px,1.28fr) minmax(76px,1fr) minmax(88px,1.16fr);gap:5px;text-align:right;align-items:center}
+.rkHeading{padding:13px 12px 6px;font-size:13px;color:var(--muted);border-bottom:1px solid var(--border)}
+.rkHeading b,.rkRow span:first-child{text-align:left}
+.rkHeading b{font-size:15px;color:var(--ink)}
+.rkRow{width:100%;min-height:43px;padding:7px 12px;border:none;border-bottom:1px solid #e9edf3;background:transparent;border-radius:0;font-size:15px;position:relative;font-weight:550;font-variant-numeric:tabular-nums}
+.rkRow:hover,.rkRow[aria-pressed=true]{color:var(--ink);background:var(--tint)}
+.rkRow[aria-pressed=true]{box-shadow:inset 3px 0 var(--side)}
+.rkRow span:last-child{position:relative;color:var(--side);font-weight:700;padding:3px 4px 4px;background:linear-gradient(to left,var(--side) var(--fill),transparent var(--fill)) bottom right/100% 2px no-repeat}
+.rkRow small{color:#965208}
+.rkEmpty{color:var(--muted);margin:8px 12px;font-size:14px}
+.rkBottom{margin-top:14px}.rkRule{margin:14px 0 0}
+#rkInspect{padding:13px 16px;background:#f6f8fc;margin-top:14px;scroll-margin:10px;border-left:3px solid var(--trace)}
+#rkDetailTitle{font-size:17px;margin-right:auto}
+#rkDetailText{margin:6px 0}
+#rkTrace{display:flex;gap:clamp(1px,.4vw,8px);height:80px;align-items:flex-end;border-bottom:1px solid #a9b5c7}
+#rkTrace i{flex:1 1 0;min-width:0;background:var(--trace);opacity:.79;cursor:help}
+#rkTrace i:last-child{opacity:1}#rkTrace .rkGap{height:100%;background:repeating-linear-gradient(135deg,#d9e0eb 0 2px,transparent 2px 6px)}
+#rkTrace .rkPart{border-top:3px solid #c97512;min-height:3px}
+#rkEnds{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-top:4px}
+@media(max-width:900px){.rkBoards{grid-template-columns:1fr}#rankings h2{width:100%}.rankTool{gap:8px 10px}#rkBase{flex-basis:100%;margin-top:3px}.rkRow{min-height:46px}}
+@media(max-width:540px){#rankings h2{font-size:19px}.rkHead{padding:8px}.rankTool label{display:grid;gap:3px;font-size:13px;min-width:0}
+.rankTool{display:grid;grid-template-columns:1fr 1fr}#rankings h2{grid-column:1/-1}.rankTool label:last-child{display:flex;grid-column:1/-1;align-items:center;gap:8px}
+.rankTool select{max-width:100%;min-height:42px}.rkRow,.rkHeading{grid-template-columns:1.38fr 1fr 1.21fr;padding-left:3px;padding-right:3px;gap:2px}
+.rkRow,.rkHeading b{font-size:clamp(12px,3.65vw,15px)}.rkRow span:last-child{padding-right:1px}.rkHeading,.rkHead span{font-size:12px}
+#rkTime{font-size:13px;padding:0}#rkLatest{font-size:13px}.rkClock button{min-width:31px;padding:3px 7px}
+#rkInspect{padding:9px}#rkEnds{font-size:12px}#rkDetailTitle{width:100%;font-size:15px}.rkToolLine{gap:5px}
+#rkBase{font-size:13px}.rkBottom{gap:6px}}
 #comments{margin:24px 0 10px;padding:18px 0;border-top:2px solid #d7ddea;scroll-margin:12px;min-height:210px;color:var(--muted);font-size:15px}
 #comments h2{margin:0 auto 0 0;font-size:21px;color:var(--ink)}
 #comments p{margin:10px 0 15px;line-height:1.65}
@@ -139,6 +184,7 @@ canvas{-webkit-touch-callout:none;user-select:none}
 <select id="span"><option value="24">近 24 小时</option><option value="72">近 3 天</option><option value="168" selected>近 7 天</option><option value="336">近 14 天</option></select>
 <button id="end">最近完整小时</button><button id="report">第 50 周样本</button>
 <label><input type="checkbox" id="wide"> 全部价档</label>
+<a id="rankJump" href="#rankings">增减排行 ↓</a>
 <div class="group"><label for="chartMode">挂单分布</label><select id="chartMode"><option value="bands" selected>买卖分色 · 金额越大越粗</option><option value="heat">原版金额热图</option></select></div>
 </nav>
 <div class="controls">
@@ -204,6 +250,33 @@ canvas{-webkit-touch-callout:none;user-select:none}
 </div></div>
 <div class="readline" aria-live="polite"><label for="tier">查价档</label><select id="tier"></select><span id="read"></span><span class="subtle" id="sides"></span></div>
 <div id="closes" class="subtle"></div>
+<section id="rankings" aria-labelledby="rankTitle">
+<div class="rankTool">
+<h2 id="rankTitle">挂单变化与持续时间</h2>
+<label>交易所 <select id="rkVenue"><option value="all">两家合计</option><option value="binance">Binance</option><option value="coinbase">Coinbase</option></select></label>
+<label>对比 <select id="rkSpan"><option value="1">1 小时前</option><option value="4" selected>4 小时前</option><option value="24">24 小时前</option></select></label>
+<label>大额门槛 <select id="rkMin"><option value="5000000">500 万美元</option><option value="10000000">1,000 万美元</option><option value="15000000" selected>1,500 万美元</option><option value="30000000">3,000 万美元</option><option value="50000000">5,000 万美元</option></select></label>
+</div>
+<div class="rkClock"><button type="button" id="rkPrev" aria-label="排行上一时段">‹</button>
+<strong id="rkTime"></strong><button type="button" id="rkNext" aria-label="排行下一时段">›</button>
+<button type="button" id="rkLatest">末小时</button><span id="rkBase"></span></div>
+<div class="rkBoards">
+<section class="rkBook" aria-label="买单排行"><div class="rkHead"><h3>估计买单</h3><span id="rkBInfo"></span></div><div id="rkBid"></div></section>
+<section class="rkBook rkAsk" aria-label="卖单排行"><div class="rkHead"><h3>估计卖单</h3><span id="rkSInfo"></span></div><div id="rkAsk"></div></section>
+</div>
+<div class="rkBottom"><button id="rkMore" type="button" aria-expanded="false">展开全部价档</button>
+<span>选一行查看该档近 24 小时。星号表示只计可见金额。</span></div>
+<div id="rkInspect" hidden>
+<div class="rkToolLine"><strong id="rkDetailTitle"></strong><button type="button" id="rkApply">在上图查看此档</button><button type="button" id="rkClose">收起详情</button></div>
+<div id="rkDetailText"></div>
+<div id="rkTrace" role="img" aria-label="近 24 小时挂单金额"></div>
+<div id="rkEnds"></div></div>
+<p class="rkRule">按 500 美元一档，比较两个小时的平均挂单金额。只比较两端价阶齐全、整档都在同一侧的挂单。金额减少可能来自成交、撤单或挂单调整。</p>
+<details><summary>大额挂单持续时间怎么算？</summary>
+<p>从所选小时向前数，每小时同方向可见金额都须超过门槛。遇到缺小时、价格进入该档或记录起点，标为「至少」。部分价阶缺失时，只有看得到的金额已超过门槛才计入。持续时长反映这个价档的挂单规模，无法跟踪同一笔订单。</p>
+<p>排行按这里选的交易所独立计算，上图仍合并两家。每家每档有 50 个 10 美元价阶，全部在小时最低价下方或最高价上方，并留出 10 美元余量才计入相应方向。Binance 远离市价的挂单只能当作可见下限。</p>
+</details>
+</section>
 <p class="subtle" id="hint">点击走势或挂单图联动选择同一小时，点横条查看该档。右侧「共」包含该区间内方向不明的挂单。页面只显示已保存的数据，打开或刷新不取行情。图表由 @PhyrexNi 手动发布。</p>
 <details><summary>金额、方向和覆盖范围</summary>
 <ul>
@@ -839,6 +912,7 @@ function show(i=idx,j=focus,reset=false){
  $('sides').textContent=v?'估买 '+amount(v[0])+'　估卖 '+amount(v[2])+'　方向不明 '+amount(v[1])+' 美元':'';
  summary(r);
  draw();
+ renderRanks();
  if($('phoneBlock').clientWidth)drawPhone();
 }
 const phone=$('phoneChart'),pLeft=134,pRight=866;
@@ -928,6 +1002,181 @@ canvas.onpointermove=e=>{
 };
 canvas.onpointerleave=()=>{tip.hidden=$('guide').hidden=true};
 canvas.onclick=e=>{const u=point(e);if(u&&u.i!=null)show(u.i,u.j)};
+// BEGIN DEPTH RANKS
+// Cache immutable source books only. Each bucket keeps its own venue's visible level count.
+const rankBookCache=new WeakMap();
+function rankBucket(d,p){
+ let book=rankBookCache.get(d);
+ if(!book||book.base!==d[0]||book.raw!==d[1]){
+  const bytes=Uint8Array.from(atob(d[1]),s=>s.charCodeAt(0));
+  book={base:d[0],raw:d[1],values:new DataView(bytes.buffer),bands:new Map()};
+  rankBookCache.set(d,book);
+ }
+ if(!book.bands.has(p)){
+  const stop=Math.min(p+500,book.base+book.values.byteLength/8*10);
+  let amount=0,count=0;
+  for(let q=Math.max(p,book.base);q<stop;q+=10){
+   const v=book.values.getFloat64((q-book.base)/10*8,true);
+   if(Number.isFinite(v)){amount+=v;count++}
+  }
+  book.bands.set(p,{amount,count});
+ }
+ return book.bands.get(p);
+}
+function rankValue(r,p,side,venue){
+ if(!r)return null;
+ let value=0,partial=false;
+ for(const k of (venue==='all'?[0,1]:venue==='binance'?[0]:[1])){
+  const candle=k?r.co:r.bo;
+  // The most extreme $10 level must pass the same side test as the chart.
+  if(!candle||!r.depth[k]||!(side===0?p+500<candle[2]:p-10>candle[1]))return null;
+  const part=rankBucket(r.depth[k],p);
+  if(!part.count)return null;
+  value+=part.amount;partial=partial||part.count<50;
+ }
+ return {value,partial};
+}
+function depthRanks(rows,lows,idx,lookback,side,venue,threshold=15000000){
+ const here=rows[idx],then=rows.find(r=>r.t===here.t-lookback*3600);
+ const up=[],down=[],walls=[];
+ let observed=0,pairs=0,partialCount=0;
+ for(let j=0;j<lows.length;j++){
+  const p=lows[j],curr=rankValue(here,p,side,venue);
+  if(!curr)continue;
+  observed++;if(curr.partial)partialCount++;
+  const before=rankValue(then,p,side,venue);
+  const now=curr.value,prev=before&&!curr.partial&&!before.partial?before.value:null;
+  const delta=prev===null?null:now-prev;
+  const item={j,now,prev,delta,hours:0,limited:false,partial:curr.partial};
+  if(prev!==null){
+   pairs++;
+   if(Math.abs(delta)>=.01)(delta>0?up:down).push(item);
+  }
+  if(now<=threshold)continue;
+  item.hours=1;
+  for(let i=idx-1;;i--){
+   if(i<0||rows[i].t!==here.t-item.hours*3600){item.limited=true;break}
+   const z=rankValue(rows[i],p,side,venue);
+   if(!z||z.value<=threshold){item.limited=!z||z.partial;break}
+   item.hours++;
+  }
+  walls.push(item);
+ }
+ up.sort((a,b)=>b.delta-a.delta||a.j-b.j);
+ down.sort((a,b)=>a.delta-b.delta||a.j-b.j);
+ walls.sort((a,b)=>b.hours-a.hours||b.now-a.now||a.j-b.j);
+ return {up,down,walls,observed,pairs,partialCount,hasBase:!!then};
+}
+// END DEPTH RANKS
+let rkOpen=false,rkPicked=null,rkCache=null;
+function rkConfig(){
+ return {span:Number($('rkSpan').value),venue:$('rkVenue').value,min:Number($('rkMin').value)};
+}
+const rkNames={all:'两家合计',binance:'Binance',coinbase:'Coinbase'};
+const rkShort=x=>Math.abs(x)<10000?'$'+num(Math.abs(x)):compact(Math.abs(x));
+const rkDelta=x=>(x>0?'+':x<0?'−':'')+rkShort(x);
+const rkDuration=a=>(a.limited?'至少 ':'')+a.hours+' 小时';
+const rkText=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el};
+const rkDate=t=>date(t)+' '+rangeLabel(t);
+function rkPanel(target,summary,side,result,cfg){
+ const host=$(target);
+ host.replaceChildren();
+ $(summary).textContent='可比 '+result.pairs+' 档 · 当前部分可见 '+result.partialCount+' 档';
+ const group=(name,key,empty)=>{
+  const duration=key==='walls',items=result[key],biggest=duration?items[0]?.hours:Math.abs(items[0]?.delta);
+  const heading=document.createElement('div');
+  heading.className='rkHeading';
+  heading.append(rkText('b',name),rkText('span','当前金额'),rkText('span',duration?'连续达标':'变化金额'));
+  host.appendChild(heading);
+  if(!items.length){
+   const message=rkText('p',!duration&&!result.hasBase?'该对比小时没有记录':!duration&&!result.pairs?'没有两端齐全的同侧价档':empty);
+   message.className='rkEmpty';host.appendChild(message);return;
+  }
+  for(const a of items.slice(0,rkOpen?items.length:3)){
+   const button=document.createElement('button');
+   button.type='button';button.className='rkRow';
+   button.setAttribute('aria-pressed',String(rkPicked?.side===side&&rkPicked.j===a.j));
+   button.setAttribute('aria-controls','rkInspect');
+   const label=level(lows[a.j]),right=duration?rkDuration(a):rkDelta(a.delta);
+   const money=rkShort(a.now)+(a.partial?' *':'');
+   button.append(rkText('span',label),rkText('span',money),rkText('span',right));
+   button.style.setProperty('--fill',Math.max(1,100*(duration?a.hours:Math.abs(a.delta))/biggest)+'%');
+   button.title=label+' · '+(a.partial?'可见下限 ':'')+'$'+num(a.now)+(a.prev===null?'':' · '+cfg.span+' 小时前 $'+num(a.prev));
+   button.onclick=()=>{
+    rkPicked={side,j:a.j};rkDetail();
+    host.parentElement?.parentElement?.querySelectorAll('.rkRow').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+    $('rkInspect').scrollIntoView({block:'nearest'});
+   };
+   host.appendChild(button);
+  }
+ };
+ group('增加最多','up','没有可比档位增加');
+ group('减少最多','down','没有可比档位减少');
+ group('持续最久','walls','暂无可确认超过门槛的价档');
+}
+function rkDetail(){
+ const detail=$('rkInspect');
+ detail.hidden=!rkPicked;
+ if(!rkPicked)return;
+ const {side,j}=rkPicked,p=lows[j],cfg=rkConfig(),t=rows[idx].t;
+ const check=s=>rankValue(rows[byTime.get(s)],p,side,cfg.venue);
+ const current=check(t),prior=check(t-cfg.span*HOUR);
+ const wall=rkCache.results[side===0?0:1].walls.find(a=>a.j===j);
+ detail.style.setProperty('--trace',side===0?buy:sell);
+ $('rkDetailTitle').textContent=rkNames[cfg.venue]+' · '+(side===0?'估计买单':'估计卖单')+' '+level(p);
+ const metric=q=>!q?'无同侧可用数据':(q.partial?'可见下限 ':'')+'$'+num(q.value);
+ const delta=current&&prior&&!current.partial&&!prior.partial?' · 变化 '+rkDelta(current.value-prior.value):' · 不计算增减';
+ $('rkDetailText').textContent='当前 '+metric(current)+' · '+cfg.span+' 小时前 '+metric(prior)+delta+(wall?' · 已连续 '+rkDuration(wall)+' 超过 '+compact(cfg.min)+'美元':'');
+ const trace=$('rkTrace');trace.replaceChildren();
+ const values=Array.from({length:24},(_,i)=>check(t-(23-i)*HOUR));
+ const top=Math.max(1,...values.map(v=>v?.value||0));
+ const descriptions=[];
+ values.forEach((z,i)=>{
+  const column=document.createElement('i');
+  column.title=rkDate(t-(23-i)*HOUR)+' · '+metric(z);descriptions.push(column.title);
+  if(!z)column.className='rkGap';
+  else{
+   column.style.height=100*z.value/top+'%';
+   if(z.partial)column.className='rkPart';
+  }
+  trace.appendChild(column);
+ });
+ trace.setAttribute('aria-label',descriptions.join('；'));
+ $('rkEnds').replaceChildren(rkText('span',date(t-23*HOUR)+' '+hour(t-23*HOUR)),rkText('span','每柱 1 小时 · 斜纹无同侧数据 · 橙边部分可见'),rkText('span',date(t+HOUR)+' '+hour(t+HOUR)));
+ $('rkApply').textContent='上图查看双所'+(side===0?'买单':'卖单');
+}
+function renderRanks(){
+ const cfg=rkConfig(),t=rows[idx].t,key=[idx,cfg.span,cfg.venue,cfg.min,rkOpen].join('/');
+ if(rkCache?.key===key)return;
+ const results=[0,2].map(side=>depthRanks(rows,lows,idx,cfg.span,side,cfg.venue,cfg.min));
+ rkCache={key,results};
+ $('rkTime').textContent=rkDate(t);
+ $('rkBase').textContent='对比 '+rkDate(t-cfg.span*HOUR)+' · 新加坡时间 · 金额单位为美元';
+ $('rkPrev').disabled=idx===0;$('rkLatest').disabled=$('rkNext').disabled=idx===rows.length-1;
+ rkPanel('rkBid','rkBInfo',0,results[0],cfg);
+ rkPanel('rkAsk','rkSInfo',2,results[1],cfg);
+ $('rkMore').hidden=!results.some(z=>[z.up,z.down,z.walls].some(a=>a.length>3));
+ $('rkMore').setAttribute('aria-expanded',String(rkOpen));
+ $('rkMore').textContent=rkOpen?'只看各项前三':'展开全部价档';
+ rkDetail();
+}
+function initRanks(){
+ $('rkSpan').value='4';$('rkVenue').value='all';$('rkMin').value='15000000';
+ for(const id of ['rkSpan','rkVenue','rkMin'])$(id).onchange=()=>renderRanks();
+ $('rkPrev').onclick=()=>show(idx-1);
+ $('rkNext').onclick=()=>show(idx+1);
+ $('rkLatest').onclick=()=>show(rows.length-1,-1,true);
+ $('rkMore').onclick=()=>{rkOpen=!rkOpen;renderRanks()};
+ $('rkClose').onclick=()=>{rkPicked=null;rkCache=null;renderRanks()};
+ $('rkApply').onclick=()=>{
+  if(!rkPicked)return;
+  const {side,j}=rkPicked,p=lows[j];
+  focus=j;
+  if(side===0){$('trendMode').value='bid';choose(p,p+500)}
+  else selectAsks(p,p+500);
+  $('jump').onclick();
+ };
+}
 function init(){
  $('status').textContent=DATA.status;
  $('budget').textContent=DATA.budget;
@@ -981,6 +1230,7 @@ function init(){
  $('chartMode').onchange=()=>show();
  $('wide').onchange=()=>show(idx,focus);
  $('tier').onchange=()=>{const j=+$('tier').value;if(j<view.j0||j>=view.j1)$('wide').checked=true;show(idx,j)};
+ initRanks();
  choose(lower,upper);
 }
 init();
