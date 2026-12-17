@@ -445,7 +445,7 @@ function axis(top){
  return [1,1.5,2,2.5,3,4,5,6,7.5,8,10].find(u=>f*u>=m)*f*4;
 }
 let lower,upper;
-const bandTitle=()=>lower===0?"暂无买档":'$'+usd(lower)+'–'+usd(upper);
+const bandTitle=()=>lower==null?"暂无买档":'$'+usd(lower)+'–'+usd(upper);
 const compact=x=>x>=1e8?num(x/1e8)+' 亿':x>=1e4?amount(x):num(x);
 const decoded=new WeakMap();
 function series(entry){
@@ -460,7 +460,9 @@ function limits(r){
  return [Math.max(a[0],b[0]),Math.min(...r.depth.map(d=>d[0]+series(d).byteLength/8*10))];
 }
 function stats(r,lo=lower,hi=upper){
- const [min,max]=limits(r),n=(hi-lo)/10;
+ const [min,max]=limits(r);
+ if(lo==null||hi==null)return {reason:'无可用区间',min,max};
+ const n=(hi-lo)/10;
  if(hi<=min||lo>=max)return {reason:'超出双所共同范围',min,max};
  const sums=[0,0],side=[0,0,0],counts=[0,0],perVenue=[[0,0,0],[0,0,0]];
  r.depth.forEach((entry,i)=>{
@@ -545,7 +547,7 @@ const colorsT=['#bf6700','#1260ce','#5537a8',sell];
 const labelsT=['Binance','Coinbase','两家合计','对比卖单合计'];
 const modes={all:'全部挂单',bid:'估计买单',ask:'估计卖单'};
 let askLower,askUpper,trend;
-const askTitle=()=>askLower===0?"暂无卖档":'$'+usd(askLower)+'–'+usd(askUpper);
+const askTitle=()=>askLower==null?"暂无卖档":'$'+usd(askLower)+'–'+usd(askUpper);
 function selectAsks(lo,hi){
  const error=priceError(lo,hi);
  if(error){$('askMessage').textContent=error+' 仍使用 '+askTitle();return}
@@ -718,7 +720,7 @@ function layout(){
  }
  const [min,max]=limits(rows[idx]);
  for(const [a,b] of [[lower,upper],[askLower,askUpper]]){
-  if(b<=min||a>=max)continue;
+  if(a==null||b==null||b<=min||a>=max)continue;
   lo=Math.min(lo,Math.max(a,min));hi=Math.max(hi,Math.min(b,max));
  }
  rows[idx].grid.forEach((v,j)=>{if(mustLabel(v)){lo=Math.min(lo,lows[j]);hi=Math.max(hi,lows[j]+500)}});
@@ -885,7 +887,7 @@ function draw(){
  const marks=[{id:'price',at:yy,value:price,partial:false,missing:false,color:ink,title:'收盘价'}];
  for(const a of areas){
   const {lo,hi,color,rail,data}=a;
-  const at=Math.min(B,Math.max(T,Y((Math.max(low,lo)+Math.min(high,hi))/2)));
+  const at=lo==null||hi==null?(a.id==='sell'?T:B):Math.min(B,Math.max(T,Y((Math.max(low,lo)+Math.min(high,hi))/2)));
   marks.push({...a,at,partial:!!data.partial,missing:!!data.reason,reason:data.reason});
   if(data.reason)continue;
   const top=Y(Math.min(high,hi)),bottom=Y(Math.max(low,lo));
@@ -1165,14 +1167,19 @@ function syncZones(r){
   action.className=active?'active':'';
   action.textContent=active?'跟随最大档':'恢复自动';
   if(!active){note.textContent='手动固定区间 · 切换小时不变';continue}
-  const lo=best?.lo??0,hi=best?.hi??500;
+  const lo=best?.lo??null,hi=best?.hi??null;
   if(k){askLower=lo;askUpper=hi}else{lower=lo;upper=hi}
+  const feedback=$(k?'askMessage':'rangeMessage');
+  if(zoneDirty[k]&&feedback.textContent.includes('仍显示 ')){
+   feedback.textContent=feedback.textContent.split('仍显示 ')[0]+'仍显示 '+(k?askTitle():bandTitle());
+  }
   if(!zoneDirty[k]){
    $(k?'askLo':'fromPrice').value=best?usd(lo):'';
    $(k?'askHi':'toPrice').value=best?usd(hi):'';
   }
-  note.textContent=best?'最大档 '+level(best.peak)+'  ·  '+(best.partial?'可见下限 ':'')+compact(best.amount)+' 美元'+((hi-lo)/500<n?' · 仅连续 '+(hi-lo)/500+' 档':''):'本小时没有可识别的单侧价档';
+  note.textContent=best?'最大档 '+level(best.peak)+'  ·  '+(best.partial?'可见下限 ':'')+compact(best.amount)+' 美元'+((hi-lo)/500<n?' · 仅连续 '+(hi-lo)/500+' 档':''):'双所没有可合计的单侧价档';
  }
+ $('match').disabled=lower==null;
 }
 function initZones(){
  for(const k of [0,1]){
@@ -1429,7 +1436,8 @@ function initPressure(){
   selectChange(changeRows.find(a=>x>=a.x0&&x<=a.x1&&y>=a.y&&y<a.y+a.h));
  };
  if(typeof window!=='undefined')window.addEventListener('resize',()=>{
-  if(pressureView&&($('deltaBox').clientWidth<820)!==(changes.width===850))renderPressure();
+  const width=$('deltaBox').clientWidth;
+  if(pressureView&&(width>0&&width<820)!==(changes.width===850))renderPressure();
  });
  $('saveBook').onclick=()=>savePicture(false);$('saveChange').onclick=()=>savePicture(true);
 }
