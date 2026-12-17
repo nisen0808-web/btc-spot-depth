@@ -632,12 +632,12 @@ function describeTrend(h,isSale){
 const panelStep=520;
 function drawTrend(isSale,pen,combined=false){
  const {g,txt,rect,stroke,dot}=pen;
- const topY=combined?1368:trendTop,baseY=combined?1589:trendBottom;
+ const topY=combined?1368:trendTop,baseY=combined?1271+combined.height-130:trendBottom;
  const {start,X,ticks}=view;
  const mode=isSale?'ask':trend.mode;
  const hours=isSale?trend.hours.map(h=>({t:h.t,z:h.ref,values:h.sales})):trend.hours;
  const enabled=isSale?trend.enabled.slice(0,3):trend.enabled;
- g.save();g.translate(0,combined?(isSale?752:386):(isSale?panelStep:0));
+ g.save();g.translate(0,combined?combined.top-1271:(isSale?panelStep:0));
  const selected=(rows[idx].t-start)/HOUR,now=hours[selected];
  let peak=0,available=false;
  for(const h of hours)h.values.forEach((v,k)=>{
@@ -646,7 +646,7 @@ function drawTrend(isSale,pen,combined=false){
  const unit=peak>=1e6?1e6:peak>=1e4?1e4:1;
  const cap=axis(Math.max(1,peak)/unit);
  const y=v=>baseY-v/unit/cap*(baseY-topY);
- stroke(60,1271,g.canvas.width-60,1271);
+ stroke(60,1271,combined?R:g.canvas.width-60,1271);
  txt(L,1324,isSale?'卖单区间走势':mode==='bid'?'买单区间走势':'主区间走势',37,isSale?sell:mode==='bid'?buy:ink,700);
  txt(L+269,1325,(isSale?askTitle():bandTitle())+'   ·   '+modes[mode],31,ink,600,'left',660);
  const partialHours=hours.filter(h=>h.z.partial).length;
@@ -665,16 +665,14 @@ function drawTrend(isSale,pen,combined=false){
  }
  for(const [x,tag] of ticks){
   stroke(x,topY,x,baseY,line,1.5);
-  if(!combined||isSale)txt(x,baseY+38,tag,26,muted,400,'center',150);
+  txt(x,baseY+38,tag,26,muted,400,'center',150);
  }
  const xx=X(selected+.5);
  stroke(xx,topY,xx,baseY,'#4c506c',2,[8,6]);
- stroke(A-8,1306,A-8,combined?1590:1756,line,2);
- if(combined){
-  txt(A+30,1325,'所选小时挂单金额  /  美元',30,ink,600);
-  txt(g.canvas.width-60,1325,'两家交易所  ·  '+(isSale?askTitle():bandTitle()),28,muted,500,'right');
- }else
- txt(A+30,1325,date(now.t)+'   '+rangeLabel(now.t)+'   GMT+8',30,ink,600);
+ if(!combined){
+  stroke(A-8,1306,A-8,1756,line,2);
+  txt(A+30,1325,date(now.t)+'   '+rangeLabel(now.t)+'   GMT+8',30,ink,600);
+ }
  let row=0;
  for(let k=0;k<4;k++){
   if(!enabled[k])continue;
@@ -697,17 +695,18 @@ function drawTrend(isSale,pen,combined=false){
   g.restore();
   const val=now.values[k],z=k===3?now.ref:now.z;
   if(val!=null){dot(xx,y(val),'#fff');g.fillStyle=col;g.beginPath();g.arc(xx,y(val),7,0,Math.PI*2);g.fill()}
-  const baseline=combined?1404+Math.floor(row/2)*121:1400+row*70;
-  const left=combined?(row%2)*735:0;
-  row++;
-  g.save();g.translate(left,0);
-  stroke(A+30,baseline,A+92,baseline,col,width,dash);
-  txt(A+114,baseline,labelsT[k],30,col,600);
   if(combined){
-   txt(A+114,baseline+45,val==null?z.reason:(z.partial?'可见  ':'')+'$'+num(val),34,val==null?muted:ink,700,'left',555);
-   if(k===3)txt(A+338,baseline,askTitle(),25,col,500,'left',330);
-  }else txt(W-60,baseline,val==null?z.reason:(z.partial?'部分  ':'')+'$'+num(val),30,val==null?muted:ink,600,'right',452);
-  g.restore();
+   const x=L+row*370,baseline=baseY+80;
+   stroke(x,baseline,x+38,baseline,col,width,dash);
+   txt(x+48,baseline,labelsT[k],24,col,600,'left',304);
+   txt(x+48,baseline+33,val==null?z.reason:(z.partial?'可见  ':'')+'$'+num(val),25,val==null?muted:ink,600,'left',316);
+  }else{
+   const baseline=1400+row*70;
+   stroke(A+30,baseline,A+92,baseline,col,width,dash);
+   txt(A+114,baseline,labelsT[k],30,col,600);
+   txt(W-60,baseline,val==null?z.reason:(z.partial?'部分  ':'')+'$'+num(val),30,val==null?muted:ink,600,'right',452);
+  }
+  row++;
  }
  if(!available)txt((L+R)/2,(topY+baseY)/2,'该时间段内没有可统计的双所数据',30,muted,600,'center');
  if(!combined){
@@ -1350,15 +1349,25 @@ function pressureViewFor(cfg){
  return {t,now,base,history,cfg,score,change,label,sides,limit,paired,venue:rkNames[cfg.venue]};
 }
 const signedWan=v=>Math.abs(v)<.01?'0':(v>0?'+':'−')+(Math.abs(v)<100?'＜0.01':num(Math.abs(v)/1e4));
-function drawChanges(target,mobile){
- const {t,now,history,score,change,label,cfg,sides,limit,paired,venue}=pressureView;
+function changeLayout(state,mobile,print=false){
  const width=mobile?850:2000,pad=mobile?30:54,inner=width-2*pad;
- const top=mobile?680:460,step=mobile?75:67,head=mobile?116:125,footer=mobile?190:136;
+ const counts=state.sides.map(x=>Math.max(1,x.items.length));
+ const rowsN=Math.max(print?8:1,...counts);
+ const top=mobile?680:460,step=mobile?75:print?Math.min(67,Math.floor(1540/rowsN)):67;
+ const head=mobile?116:125,footer=mobile?190:136;
  const col=mobile?inner:(inner-72)/2;
- const counts=sides.map(x=>Math.max(1,x.items.length));
- const height=top+(mobile?head*2+step*(counts[0]+counts[1])+50:head+step*Math.max(...counts))+footer;
- target.width=width;target.height=height;
- const c=target.getContext('2d');
+ const height=top+(mobile?head*2+step*(counts[0]+counts[1])+50:head+step*rowsN)+footer;
+ return {width,pad,inner,top,step,head,footer,col,counts,height,mobile,print};
+}
+function drawChanges(target,mobile){
+ const layout=changeLayout(pressureView,mobile);
+ target.width=layout.width;target.height=layout.height;
+ const hit=paintChanges(target.getContext('2d'),pressureView,layout);
+ if(target===changes)changeRows=hit;
+}
+function paintChanges(c,state,layout){
+ const {t,now,history,score,change,label,cfg,sides,paired,venue}=state;
+ const {width,pad,inner,top,step,head,footer,col,counts,height,mobile,print}=layout;
  const box=(x,y,w,h,fill)=>{c.fillStyle=fill;c.fillRect(x,y,w,h)};
  const drawText=(x,y,text,size,color=ink,weight=500,align='left',bound=width)=>{
   c.font=weight+' '+size+'px Arial,"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif';
@@ -1367,7 +1376,7 @@ function drawChanges(target,mobile){
  const path=(x,y,x1,y1,color,lw,dashed=false)=>{
   c.beginPath();c.lineWidth=lw;c.strokeStyle=color;c.setLineDash(dashed?[9,7]:[]);c.moveTo(x,y);c.lineTo(x1,y1);c.stroke();c.setLineDash([]);
  };
- box(0,0,width,height,'white');
+ if(!print)box(0,0,width,height,'white');
  const tone=score==null||label==='买卖均衡'?ink:score>50?nearColor:farColor;
  drawText(pad,53,'BTC  买卖盘强弱指数',mobile?43:52,ink,700);
  drawText(width-pad,53,venue,mobile?31:34,muted,600,'right',mobile?260:570);
@@ -1380,7 +1389,7 @@ function drawChanges(target,mobile){
   box(pad,299,sw,20,farColor);box(pad,299,sw*score/100,20,nearColor);box(pad+sw/2-2,293,4,32,'white');
   drawText(pad,356,'买单  '+compact(now.buy)+' 美元',30,nearColor,700,'left',sw*.49);
   drawText(pad+sw,356,'卖单  '+compact(now.sell)+' 美元',30,farColor,700,'right',sw*.49);
- }else drawText(pad,330,'配对价阶或有效金额不足，暂停评分',30,muted);
+ }else drawText(pad,330,print?'覆盖不足，所选小时不评分':'配对价阶或有效金额不足，暂停评分',30,muted);
  const sx=mobile?pad+60:1030,sy=mobile?450:171,ex=width-pad-12,ey=mobile?577:341;
  drawText(sx,sy-47,'近 24 小时  ·  50 分为均衡',mobile?29:32,ink,600);
  const scores=history.map(u=>u.score).filter(x=>x!=null);
@@ -1416,13 +1425,13 @@ function drawChanges(target,mobile){
    if(i%2===0)box(x0,y,col,step,'#f5f7fb');
    path(mid,y,mid,y+step,'#9daabd',2);
    if(Math.abs(row.delta)>=.01){
-    const w=Math.max(2,len);box(row.delta>0?mid:mid-w,cy-14,w,28,color);
+    const w=Math.max(2,len),h=Math.min(28,step*.6);box(row.delta>0?mid:mid-w,cy-h/2,w,h,color);
    }
-   drawText(x0+5,cy,level(lows[row.j])+(row.partial?' *':''),mobile?29:32,ink,600,'left',priceW-10);
-   drawText(x1-4,cy,signedWan(row.delta),mobile?31:34,color,700,'right',numberW-8);
+   drawText(x0+5,cy,level(lows[row.j])+(row.partial?' *':''),mobile?29:Math.min(32,step*.79),ink,600,'left',priceW-10);
+   drawText(x1-4,cy,signedWan(row.delta),mobile?31:Math.min(34,step*.8),color,700,'right',numberW-8);
    hit.push({...row,x0,x1,y,h:step});
   });
-  if(!mobile&&items.length>0&&counts[k]+3<=Math.max(...counts)){
+  if(!mobile&&items.length>0&&(Math.max(...counts)-counts[k])*step>=170){
    const ty=start+head+items.length*step+22;
    box(x0,ty,col,143,'#f5f7fb');
    drawText(x0+24,ty+43,'仅 '+count+' 档可比  /  当小时 '+rkCache.results[k].observed+' 档可见',30,ink,600);
@@ -1433,8 +1442,8 @@ function drawChanges(target,mobile){
  const f=height-footer+31;
  drawText(pad,f,'指数按收盘价上下 5% 配对  ·  买单金额占比  ·  '+now.pairs+'/'+now.total+' 对',mobile?27:29,muted,500,'left',inner);
  drawText(pad,f+47,'每档 500 美元  ·  条长按金额开平方  ·  '+(paired?'* 仅比共同价阶 ≥ 90%':'仅比同侧完整档'),mobile?26:28,muted,500,'left',inner);
- drawText(width-pad,mobile?f+106:f+47,'Glassnode   /   @PhyrexNi',mobile?28:32,ink,700,'right');
- if(target===changes)changeRows=hit;
+ if(!print)drawText(width-pad,mobile?f+106:f+47,'Glassnode   /   @PhyrexNi',mobile?28:32,ink,700,'right');
+ return hit;
 }
 function renderPressure(){
  const cfg=rkConfig();
@@ -1473,55 +1482,56 @@ function initPressure(){
  });
  $('saveBook').onclick=$('saveChange').onclick=savePicture;
 }
-// Render all series with one price scale and one hourly axis, in the selected view.
-const reportWidth=3220,reportHeight=2560;
+// The lower right is the same full, two-column chart as on screen.
+// Fit the time-aligned series on its left, including when all levels are selected.
+const reportWidth=3706,detailLeft=1706,detailTop=1272;
 function drawFullReport(pen,state,chart){
  const {g,txt,rect,stroke,dot}=pen;
- const {t,now,score,change,label,cfg,sides,limit,paired,venue}=state;
+ const {t,score,change,label,cfg,sides,venue}=state;
  const {X,Y,start,count,step,ticks}=chart, selected=(t-start)/HOUR;
- const end=reportWidth-60,margin=2595,mid=2920;
+ const end=reportWidth-60,margin=2610,mid=3190;
  const tone=score==null||label==='买卖均衡'?ink:score>50?nearColor:farColor;
- const scoreText=score==null?'—':score.toFixed(1);
- const scope=cfg.venue==='all'?'两家合计':venue;
  const items=sides.flatMap(s=>s.items);
  const scale=Math.max(.01,...items.map(a=>Math.abs(a.delta)));
  const height=Math.min(32,step*.66),font=Math.min(27,step*.89);
  txt(1710,75,'买卖盘强弱指数',36,ink,700);
- txt(2020,73,scoreText,72,tone,700);
+ txt(2020,73,score==null?'—':score.toFixed(1),72,tone,700);
  txt(2260,75,label,38,tone,700);
- txt(1710,150,scope+'    /    较 '+cfg.span+' 小时前  '+change,31,muted,500,'left',800);
- // Use the same price rows as the order book, without re-sorting by the delta.
+ txt(1710,150,venue+'    /    较 '+cfg.span+' 小时前  '+change,31,muted,500,'left',800);
  stroke(margin-24,214,margin-24,B+53,line,2);
  txt(margin,232,'挂单增减',30,ink,700);
- txt(end,232,scope+'  ·  较 '+cfg.span+' 小时前',26,muted,500,'right',403);
+ txt(end,232,venue+'  ·  较 '+cfg.span+' 小时前',27,muted,500,'right');
  rect(margin,T,end-margin,B-T,'#f8fafd');
  stroke(mid,T,mid,B,'#acb8cc',2);
  for(const item of items){
   const y=Y(lows[item.j]+250),d=item.delta,col=item.side===0?nearColor:farColor;
-  const size=145*Math.sqrt(Math.abs(d)/scale);
+  const size=292*Math.sqrt(Math.abs(d)/scale);
   if(Math.abs(d)>=.01)rect(d>0?mid:mid-Math.max(2,size),y-height/2,Math.max(2,size),height,col);
-  txt(margin+7,y,'$'+usd(lows[item.j])+(item.partial?' *':''),font,muted,600,'left',145);
-  txt(end,y,signedWan(d),font,col,700,'right',142);
+  txt(margin+7,y,level(lows[item.j])+(item.partial?' *':''),font,muted,600,'left',253);
+  txt(end,y,signedWan(d),font,col,700,'right',156);
  }
  if(!items.length)txt((margin+end)/2,(T+B)/2,byTime.has(t-cfg.span*HOUR)?'没有同侧可比价档':'对比小时缺失',31,muted,600,'center');
- txt(margin,B+39,'档位下限',25,muted);txt(mid,B+39,'← 减少    增加 →',25,muted,500,'center');
+ txt(margin,B+39,'价格区间  /  美元',25,muted);txt(mid,B+39,'← 减少    增加 →',25,muted,500,'center');
  txt(end,B+39,'万美元',25,muted,500,'right');
- stroke(60,1271,end,1271);
- const sy=1370,ey=1612,center=(sy+ey)/2;
- txt(L,1325,'买卖盘强弱指数',38,ink,700);
- txt(L+325,1325,scope+'   ·   收盘价上下 5% 配对',30,muted);
- txt(R,1325,'50 分为均衡',28,muted,500,'right');
+ const layout=changeLayout(state,false,true),foot=detailTop+layout.height;
+ const rowH=layout.height/3,sy=detailTop+92,ey=detailTop+rowH-70,center=(sy+ey)/2;
+ stroke(60,detailTop,end,detailTop);
+ stroke(detailLeft,detailTop+26,detailLeft,foot-25,line,2);
+ txt(L,detailTop+49,'买卖盘强弱指数',37,ink,700);
+ txt(L+328,detailTop+49,venue+'   ·   所选时段',29,muted);
+ txt(R,detailTop+49,'50 分为均衡',27,muted,500,'right');
  const seriesScores=Array.from({length:count},(_,i)=>strength(rows[byTime.get(start+i*HOUR)],cfg.venue).score);
  const span=Math.min(50,Math.max(10,Math.ceil(Math.max(0,...seriesScores.filter(v=>v!=null).map(v=>Math.abs(v-50)))/5)*5));
  const py=v=>center+(50-v)*(ey-sy)/(2*span);
  rect(L,sy,R-L,center-sy,'#edf8f5');rect(L,center,R-L,ey-center,'#fff2f6');
  seriesScores.forEach((v,i)=>{if(v==null)rect(X(i),sy,X(i+1)-X(i),ey-sy,gap)});
- for(const [x] of ticks)stroke(x,sy,x,ey,line,1.5);
+ for(const [x,tag] of ticks){
+  stroke(x,sy,x,ey,line,1.5);txt(x,ey+34,tag,26,muted,400,'center',150);
+ }
  for(const v of [50+span,50,50-span]){
   stroke(L,py(v),R,py(v),v===50?'#8e9cb4':line,2,v===50?[10,7]:[]);
   txt(L-18,py(v),v,26,muted,500,'right');
  }
- watermark(g);
  stroke(X(selected+.5),sy,X(selected+.5),ey,'#4c506c',2,[8,6]);
  g.save();g.lineCap='round';g.lineJoin='round';
  seriesScores.forEach((v,i)=>{
@@ -1532,29 +1542,16 @@ function drawFullReport(pen,state,chart){
  });
  if(score!=null){g.beginPath();g.arc(X(selected+.5),py(score),14,0,Math.PI*2);g.fillStyle='white';g.fill();dot(X(selected+.5),py(score),tone)}
  g.restore();
- stroke(A-8,1306,A-8,ey,line,2);
- txt(A+30,1325,'所选小时   ·   '+scope,32,ink,700);
- txt(end,1325,'配对价阶  '+now.pairs+' / '+now.total,27,muted,500,'right');
- if(score==null){
-  txt(A+30,1460,'覆盖不足，所选小时不评分',38,muted,600);
- }else{
-  const x=A+30,w=end-x;
-  txt(x,1423,'买单   '+compact(now.buy)+' 美元',40,nearColor,700,'left',w*.48);
-  txt(end,1423,'卖单   '+compact(now.sell)+' 美元',40,farColor,700,'right',w*.48);
-  rect(x,1479,w,31,farColor);rect(x,1479,w*score/100,31,nearColor);
-  rect(x+w/2-3,1475,6,39,'#fff');
-  txt(x,1566,scoreText+'%',36,nearColor,700);
-  txt(x+w/2,1566,'买单金额占比即指数分数',28,muted,500,'center');
-  txt(end,1566,(100-score).toFixed(1)+'%',36,farColor,700,'right');
- }
- drawTrend(false,pen,true);drawTrend(true,pen,true);
- g.save();g.translate(0,130);
- stroke(60,2306,end,2306);
- txt(60,2347,'挂单为小时均值，方向按各所高低价估计，非成交额。1 USDT 按 1 美元计，Binance 距中间价约 5% 外仅为可见下限。',26,muted);
- txt(60,2396,'灰底为缺失，橙色为部分可见。增减显示'+(limit?'每侧变化最大 '+limit+' 档':'全部可比档')+'，条长按金额开平方。'+(paired?'增减栏 * 表示只比较共同价阶（≥90%）。':'仅对比同侧完整档。'),26,muted);
- txt(end,2347,'Glassnode    /    @PhyrexNi',31,ink,700,'right');
- txt(end,2396,local(start)+'  –  '+local(chart.end+HOUR)+'  GMT+8',26,muted,500,'right');
+ drawTrend(false,pen,{top:detailTop+rowH,height:rowH});
+ drawTrend(true,pen,{top:detailTop+2*rowH,height:rowH});
+ g.save();g.translate(detailLeft,detailTop);
+ paintChanges(g,state,layout);
  g.restore();
+ stroke(60,foot,end,foot);
+ txt(60,foot+45,'挂单为小时均值，方向按各所高低价估计，非成交额。1 USDT 按 1 美元计，Binance 距中间价约 5% 外仅为可见下限。',27,muted);
+ txt(60,foot+92,'灰底为缺失，橙色为部分可见。主图及区间走势为两家合计和分所数据。强弱指数及挂单增减按所选交易所计算。',27,muted);
+ txt(end,foot+45,'Glassnode    /    @PhyrexNi',32,ink,700,'right');
+ txt(end,foot+92,local(start)+'  –  '+local(chart.end+HOUR)+'  GMT+8',27,muted,500,'right');
 }
 function watermark(ctx){
  const w=ctx.canvas.width,h=ctx.canvas.height;
@@ -1572,8 +1569,10 @@ function watermark(ctx){
 }
 function picture(){
  const sheet=document.createElement('canvas');
- sheet.width=reportWidth;sheet.height=reportHeight;
+ const height=detailTop+changeLayout(pressureView,false,true).height+136;
+ sheet.width=reportWidth;sheet.height=height;
  draw(sheet,pressureView);
+ watermark(sheet.getContext('2d'));
  return sheet;
 }
 // BEGIN PNG
