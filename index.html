@@ -6,6 +6,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'none'; connect-src 'self' https://api.github.com/repos/nisen0808-web/btc-spot-depth/issues/1/comments; base-uri 'none'; form-action 'none'">
 <title>BTC 现货挂单与买卖盘强弱 · Binance 与 Coinbase · @PhyrexNi</title>
 <link rel="stylesheet" href="./styles/site.css">
+<link rel="stylesheet" href="./styles/book-lens.css">
+<link rel="stylesheet" href="./styles/wall-history.css">
 <link rel="stylesheet" href="./styles/comments.css">
 <script type="module" src="./js/main.js"></script>
 </head>
@@ -22,7 +24,9 @@
 <select id="span"><option value="1">近 1 小时</option><option value="4">近 4 小时</option><option value="24">近 24 小时</option><option value="72">近 3 天</option><option value="168" selected>近 7 天</option><option value="336">近 14 天</option></select>
 <button id="end">最新已发布小时</button><button id="report">第 50 周样本</button>
 <label><input type="checkbox" id="wide"> 全部价档</label>
-<a id="rankJump" href="#rankings">强弱与增减 ↓</a>
+<a id="obJump" href="#rankings">盘口拆解 ↓</a>
+<a id="obLogJump" href="#obRecords">大额记录 ↓</a>
+<a id="rankJump" href="#obOriginal">强弱与增减 ↓</a>
 <div class="group"><label for="topSpan">强弱与挂单对比</label><select id="topSpan"><option value="1">1 小时前</option><option value="4" selected>4 小时前</option><option value="24">24 小时前</option></select><span id="topMove" aria-live="polite"></span></div>
 </nav>
 <div class="depthLine">
@@ -113,6 +117,9 @@
 <div class="rkClock"><button type="button" id="rkPrev" aria-label="排行上一时段">‹</button>
 <strong id="rkTime"></strong><button type="button" id="rkNext" aria-label="排行下一时段">›</button>
 <button type="button" id="rkLatest">末小时</button><span id="rkBase"></span></div>
+<div id="obLens" aria-label="盘口拆解"></div>
+<div id="obRecords" aria-label="历史频率与大额挂单记录"></div>
+<h3 id="obOriginal">强弱指数与分档变化</h3>
 <div class="deltaTools">
 <label>显示价档 <select id="deltaScope"><option value="8" selected>每侧变化最大 8 档</option><option value="0">全部可比价档</option></select></label>
 <label>增减口径 <select id="deltaPolicy"><option value="paired" selected>共同价阶 ≥ 90%</option><option value="strict">仅完整档</option></select></label>

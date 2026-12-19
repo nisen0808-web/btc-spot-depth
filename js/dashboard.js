@@ -1,6 +1,8 @@
 import { HOUR, WEEK50, local, date, hour, rangeLabel, mark, num, usd, level, amount, total, full } from './format.js';
 import { series, rankValue, depthRanks, pressureZone, strength, samePriceChange } from './metrics.js';
 import { createCharts } from './charts.js';
+import { createLens } from './book-lens.js';
+import { createWallHistory } from './wall-history.js';
 
 // Mount once, after every referenced data part has been checked.
 export function mount(DATA) {
@@ -428,7 +430,7 @@ function selectChange(a){
  $('rkApply').focus?.({preventScroll:true});
 }
 function initPressure(){
- $('deltaPolicy').value='paired';$('deltaPolicy').onchange=()=>{renderPressure();rkDetail()};
+ $('deltaPolicy').value='paired';$('deltaPolicy').onchange=()=>{renderPressure();rkDetail();refreshAnalysis()};
  $('deltaScope').value='8';$('deltaScope').onchange=renderPressure;
  $('deltaPick').onchange=()=>selectChange(changeRows[$('deltaPick').selectedIndex-1]);
  changes.onclick=e=>{
@@ -441,12 +443,27 @@ function initPressure(){
  });
  $('saveBook').onclick=$('saveChange').onclick=savePicture;
 }
+function jumpToHour(index,price){
+ const j=price==null?-1:lows.indexOf(price);
+ if(j>=0)$('wide').checked=true;
+ show(index,j,true);
+ $('stamp').scrollIntoView({block:'start'});
+}
+const renderLens=createLens($('obLens'),{series,rankValue,strength,samePriceChange,onPick:jumpToHour});
+const renderWallLog=createWallHistory($('obRecords'),{rankValue,strength,onPick:jumpToHour});
+function refreshAnalysis(){
+ const cfg=rkConfig();
+ const selection={rows,lows,idx,span:cfg.span,venue:cfg.venue,threshold:cfg.min,paired:$('deltaPolicy').value==='paired'};
+ renderLens(selection);
+ renderWallLog(selection);
+}
 function renderRanks(){
  const cfg=rkConfig(),t=rows[idx].t,key=[idx,cfg.span,cfg.venue,cfg.min,rkOpen].join('/');
  if(rkCache?.key===key)return;
  const results=[0,2].map(side=>depthRanks(rows,lows,idx,cfg.span,side,cfg.venue,cfg.min));
  rkCache={key,results};
  renderPressure();
+ refreshAnalysis();
  $('rkTime').textContent=rkDate(t);
  $('rkBase').textContent='对比 '+rkDate(t-cfg.span*HOUR)+' · GMT+8 · 金额单位为美元';
  $('rkPrev').disabled=idx===0;$('rkLatest').disabled=$('rkNext').disabled=idx===rows.length-1;
