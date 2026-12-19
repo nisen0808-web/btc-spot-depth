@@ -597,4 +597,24 @@ const { layout, draw, drawPhone, drawChanges, savePicture } = createCharts({
  selection: () => ({idx, anchor, focus, view, trend, lower, upper, askLower, askUpper, pressureView, rkCache})
 });
 init();
+// Keep chart closures and selections. Verify the complete prefix before changing any state.
+return next=>{
+ if(next.rows.at(-1).t<=rows.at(-1).t)return;
+ const following=idx===rows.length-1,chosen=rows[idx].t,price=lows[focus];
+ const pos=new Map(next.rows.map((r,i)=>[r.t,i]));
+ if(!rows.every(r=>pos.has(r.t)))throw Error('Archive mismatch');
+ rows.splice(0,rows.length,...next.rows);
+ lows.splice(0,lows.length,...next.lows);
+ byTime.clear();rows.forEach((r,i)=>byTime.set(r.t,i));
+ DATA.generated=next.generated;DATA.target=rows.at(-1).t;
+ $('pickHour').replaceChildren();initHourTools();
+ $('tier').replaceChildren();
+ lows.forEach((p,j)=>{const opt=document.createElement('option');opt.value=j;opt.textContent=level(p);$('tier').appendChild(opt)});
+ $('time').max=rows.length-1;
+ $('dataTime').textContent='数据截至 '+local(DATA.target+HOUR)+' GMT+8';
+ const gap=rows.some((r,i)=>i>0&&r.t!==rows[i-1].t+HOUR);
+ $('generated').textContent='已同步双所小时数据 · 所选小时与数据截至时间请分别查看。'+(gap?' 部分历史缺失，空档未补零。':'');
+ rkCache=rkPicked=null;
+ show(following?rows.length-1:byTime.get(chosen),lows.indexOf(price),true);
+};
 }

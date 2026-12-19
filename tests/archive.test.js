@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { loadSnapshot, checkManifest, readPart, snapshot } from '../js/data.js';
+import { nextHours, loadSnapshot, checkManifest, readPart, snapshot } from '../js/data.js';
 import { strength, samePriceChange } from '../js/metrics.js';
 
 const root = new URL('../data/', import.meta.url);
@@ -109,4 +109,27 @@ test('insufficient depth is missing, and partial changes require 45 shared level
   assert.equal(change(6, true), null);
   const { now, prev, delta, partial } = change(5, true);
   assert.deepEqual([now, prev, delta, partial], [3600, 2700, 900, true]);
+});
+
+
+test('hourly cache appends two saved hours, rejects a broken batch and leaves existing rows intact', async t=>{
+  const part=manifest.parts.at(-1);
+  const rows=JSON.parse(readFileSync(new URL('hours/'+part.start+'-'+part.count+'-'+part.sha256.slice(0,16)+'.json',root),'utf8'));
+  const initial=snapshot([rows[0]],part.start+3600),after=part.start+3600;
+  const tail=[{...rows[0],t:after},{...rows[0],t:after+3600}];
+  const payload={start:after,end:after+7200,rows:tail};
+  t.mock.method(globalThis,'fetch',async (url,opts)=>{
+    assert.match(url,/\/public-hours\/latest\?after=\d+$/);
+    assert.equal(opts.credentials,'omit');assert.equal(opts.method,undefined);
+    return Response.json(payload);
+  });
+  const next=await nextHours(initial);
+  assert.deepEqual(next.rows.map(r=>r.t),[after-3600,after,after+3600]);
+  assert.equal(initial.rows.length,1);
+  payload.rows=tail.slice(1);
+  await assert.rejects(nextHours(initial),/Discontinuous/);
+  payload.rows=[{...tail[0],depth:[]},tail[1]];
+  await assert.rejects(nextHours(initial),/exchanges/);
+  payload.rows=[];
+  assert.equal(await nextHours(next),null);
 });

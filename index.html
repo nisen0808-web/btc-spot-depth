@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'none'; connect-src 'self' https://api.github.com/repos/nisen0808-web/btc-spot-depth/issues/1/comments; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'none'; connect-src 'self' https://btc-spot-minute-sg-0qlf.onrender.com/public-hours/ https://api.github.com/repos/nisen0808-web/btc-spot-depth/issues/1/comments; base-uri 'none'; form-action 'none'">
 <title>BTC 现货挂单与买卖盘强弱 · Binance 与 Coinbase · @PhyrexNi</title>
 <link rel="stylesheet" href="./styles/site.css">
 <link rel="stylesheet" href="./styles/book-lens.css">
 <link rel="stylesheet" href="./styles/wall-history.css">
 <link rel="stylesheet" href="./styles/comments.css">
-<script type="module" src="./js/main.js"></script>
+<script type="module" src="./js/main.js?v=40"></script>
 </head>
 <body>
 <header><strong>BTC 现货挂单</strong><span id="dataTime"></span><span id="status"></span><span id="budget"></span><a id="toComments" href="#comments">留言区 ↓</a></header>
@@ -22,7 +22,7 @@
 <nav aria-label="图表设置">
 <label for="span">显示范围</label>
 <select id="span"><option value="1">近 1 小时</option><option value="4">近 4 小时</option><option value="24">近 24 小时</option><option value="72">近 3 天</option><option value="168" selected>近 7 天</option><option value="336">近 14 天</option></select>
-<button id="end">最新已发布小时</button><button id="report">第 50 周样本</button>
+<button id="end">回到最新小时</button><button id="checkHour">检查新小时</button><button id="report">第 50 周样本</button>
 <label><input type="checkbox" id="wide"> 全部价档</label>
 <a id="obJump" href="#rankings">盘口拆解 ↓</a>
 <a id="obLogJump" href="#obRecords">大额记录 ↓</a>
@@ -149,7 +149,7 @@
 <p>排行按这里选的交易所独立计算，上图仍合并两家。每家每档有 50 个 10 美元价阶，全部在小时最低价下方或最高价上方，并留出 10 美元余量才计入相应方向。Binance 远离市价的挂单只能当作可见下限。</p>
 </details>
 </section>
-<p class="subtle" id="hint">点击走势或挂单图联动选择同一小时，点横条查看该档。右侧「共」包含该区间内方向不明的挂单。页面只显示已保存的数据，打开或刷新不取行情。数据由 @PhyrexNi 手动同步。</p>
+<p class="subtle" id="hint">点击走势或挂单图联动选择同一小时，点横条查看该档。右侧「共」包含该区间内方向不明的挂单。页面只显示已保存的数据，打开或刷新不取行情。页面可见时每分钟检查已保存的新小时。回看历史时保留所选时刻。</p>
 <details><summary>金额、方向和覆盖范围</summary>
 <ul>
 <li>Glassnode 现货挂单热图按小时计算挂单名义金额的时间加权平均。Binance 取 BTC/USDT，Coinbase 取 BTC/USD，深度均为上下 20%，1 USDT 按 1 美元估算，不含 USDC。</li>

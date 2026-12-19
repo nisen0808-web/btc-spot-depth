@@ -65,7 +65,7 @@ export function snapshot(rows, generated) {
   const lows = Array.from({length: 1+(last-first)/500}, (_, i) => first + i*500);
   for (const row of rows) row.grid = lows.map(p => row.grid.get(p) ?? null);
   return { rows, lows, generated, target: rows.at(-1).t, budget: '',
-    status: '@PhyrexNi · Glassnode 数据 · 手动发布' };
+    status: '@PhyrexNi · Glassnode 数据 · 小时缓存' };
 }
 
 async function request(url, cache) {
@@ -101,8 +101,10 @@ export async function readPart(part, storage) {
   }
 }
 
-export async function loadSnapshot(progress = () => {}) {
-  const manifest = await (await request(new URL('manifest.json', ROOT), 'no-store')).json();
+export async function loadSnapshot(progress = () => {}, fresh = false) {
+  const url = new URL('manifest.json', ROOT);
+  if (fresh) url.searchParams.set('v', String(Math.floor(Date.now()/60000)));
+  const manifest = await (await request(url, 'no-store')).json();
   checkManifest(manifest);
   const {parts, generated} = manifest;
   const groups = new Array(parts.length);
@@ -118,4 +120,28 @@ export async function loadSnapshot(progress = () => {}) {
   }
   await Promise.all(Array.from({length: Math.min(parts.length, 4)}, worker));
   return snapshot(groups.flat(), generated);
+}
+
+// A public, read-only tail. No account session, browser-controlled host or market calls.
+const tailURL='https://btc-spot-minute-sg-0qlf.onrender.com/public-hours/latest?after=';
+export async function nextHours(current) {
+  let after=current.rows.at(-1).t+HOUR;
+  const extra=[];
+  for(let batch=0;batch<31;batch++){
+    const r=await fetch(tailURL+after,{credentials:'omit',cache:'no-store',mode:'cors',
+      referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(11000)});
+    check(r.ok,'Hourly cache unavailable');
+    const {start,end,rows}=await r.json();
+    check(Number.isSafeInteger(start)&&start%HOUR===0&&Number.isSafeInteger(end)&&end%HOUR===0&&
+      start<=end&&end-start<=720*HOUR&&Array.isArray(rows)&&rows.length<=24,'Bad window');
+    if(end<=after){check(!rows.length,'Unexpected rows');break}
+    // For a very old static archive show the retained tail, never synthesize missing hours.
+    after=Math.max(after,start);
+    check(rows.length&&rows.every((v,i)=>v.t===after+i*HOUR&&v.t<end),'Discontinuous update');
+    extra.push(...rows);
+    after+=rows.length*HOUR;
+    if(after===end)break;
+  }
+  if(!extra.length)return null;
+  return snapshot(current.rows.map(({t,bo,co,depth})=>({t,bo,co,depth})).concat(extra),after);
 }
