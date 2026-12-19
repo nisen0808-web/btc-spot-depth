@@ -1,0 +1,15 @@
+#comments{margin:24px 0 10px;padding:18px 0;border-top:2px solid #d7ddea;scroll-margin:12px;min-height:210px;color:var(--muted);font-size:15px}
+#comments h2{margin:0 auto 0 0;font-size:21px;color:var(--ink)}
+#comments p{margin:10px 0 15px;line-height:1.65}
+#comments a,#toComments{font-weight:600;color:var(--purple);text-decoration:none}
+#comments a:hover,#toComments:hover{text-decoration:underline}
+#comments a:focus-visible,#toComments:focus-visible{outline:2px solid var(--purple);outline-offset:3px}
+#toComments{margin-left:auto;padding:5px 10px;background:#f4f2ff;border-radius:6px}
+#comments .threadHead{display:flex;align-items:center;flex-wrap:wrap;gap:9px 18px}
+#comments #writeComment{padding:9px 14px;background:var(--purple);border-radius:7px;color:white}
+#comments article{border-top:1px solid var(--border);padding:17px 0 0;margin:16px 0;overflow-wrap:anywhere}
+#comments article b{color:var(--ink)}
+#comments article a{margin-left:auto}
+#comments article p{color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;max-height:18em;overflow:auto;font-size:16px}
+#threadStatus,#comments time{font-size:14px}
+@media(max-width:640px){#comments .threadHead{gap:9px 12px}#comments time,#threadStatus{flex-basis:100%}#comments article time{order:3}#comments #writeComment{font-size:14px}#comments button{min-height:42px}}

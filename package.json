@@ -1,0 +1,6 @@
+{
+  "name": "btc-spot-depth",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test tests/archive.test.js" }
+}
