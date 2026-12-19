@@ -4,3 +4,9 @@ __pycache__/
 .DS_Store
 node_modules/
 .env*
+
+# Retired hourly feed. Keep local archives outside the published tree.
+/data/hours/
+/data/manifest.json
+/scripts/update.py
+/tests/test_update.py
