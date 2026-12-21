@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'none'; connect-src https://btc-spot-minute-sg-0qlf.onrender.com/public-minute/ https://btc-spot-minute-sg-0qlf.onrender.com/public-ten/ https://api.github.com/repos/nisen0808-web/btc-spot-depth/issues/1/comments; base-uri 'none'; form-action 'none'">
 <title>BTC 现货挂单与买卖盘强弱 · 六所分钟图 · @PhyrexNi</title>
-<link rel="stylesheet" href="./styles/site.css?v=86">
+<link rel="stylesheet" href="./styles/site.css?v=87">
 <link rel="stylesheet" href="./styles/book-lens.css?v=86">
 <link rel="stylesheet" href="./styles/wall-history.css?v=86">
 <link rel="stylesheet" href="./styles/comments.css?v=86">
@@ -16,6 +16,14 @@
   <strong>BTC 现货挂单</strong><a id="perpJump" href="./perpetual.html">合约与清算 →</a>
   <span id="dataTime"></span><span id="status" role="status"></span><span id="budget"></span><a id="toComments" href="#comments">留言区 ↓</a>
 </header>
+<details class="release87" id="updates">
+  <summary>更新说明　<span>六所现货新增 1 分钟快照，合约与清算可以单独查看</span></summary>
+  <ul>
+    <li>现货可逐分钟回看近 24 小时，对比 1 分钟前的强弱与挂单变化。查看 3 天或 7 天时，切到 10 分钟均值。</li>
+    <li><a href="./perpetual.html">打开永续合约与清算图</a>，可选单所、双所或六所，查看持仓、潜在清算区和 Binance 实际强平样本。</li>
+    <li>现货和合约均可保存带大水印的 PNG。顶部显示数据时间，分钟数据暂缺时会注明当前显示的粒度。</li>
+  </ul>
+</details>
 <div class="resolutionBar">
   <label for="resolution">数据粒度</label>
   <select id="resolution"><option value="60" selected>1 分钟快照</option><option value="600">10 分钟均值</option></select>

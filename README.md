@@ -1,6 +1,10 @@
 # BTC 现货挂单与买卖盘强弱
 
-[打开六所现货分钟图](https://nisen0808-web.github.io/btc-spot-depth/) · [合约与清算](./perpetual.html) · [留言](https://github.com/nisen0808-web/btc-spot-depth/issues/1)
+[打开六所现货分钟图](https://nisen0808-web.github.io/btc-spot-depth/) · [合约与清算](https://nisen0808-web.github.io/btc-spot-depth/perpetual.html) · [留言](https://github.com/nisen0808-web/btc-spot-depth/issues/1)
+
+## 本次更新
+
+现货在原有 10 分钟均值基础上增加 1 分钟快照和 1 分钟前对比。首页顶部可展开「更新说明」。新增独立的永续合约与清算页，支持单所、双所和六所，区分潜在清算与已观察到的实际强平。两个页面均可导出带加大水印的 PNG。
 
 公开版直接使用六家交易所的 BTC 现货订单簿。Binance、OKX、Bybit 和 Upbit 使用 BTC/USDT，Coinbase 和 Kraken 使用 BTC/USD。按 1 USDT 约合 1 美元估算，时间为 GMT+8。
 

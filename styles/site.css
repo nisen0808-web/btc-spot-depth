@@ -234,3 +234,8 @@ canvas{-webkit-touch-callout:none;user-select:none}
 [hidden]{display:none!important}
 #loading{margin-top:2rem;padding-block:1rem;color:var(--muted);border-block:1px solid var(--border)}
 #loading button{margin-left:1rem}
+.release87{margin:12px 0;padding:9px 14px;border-left:3px solid var(--buy);background:#f3f8f8;font-size:14px}
+.release87 summary{cursor:pointer;color:#006451;font-weight:700}
+.release87 summary span{font-weight:500;color:var(--ink)}
+.release87 ul{margin:.5rem 0 .15rem;padding-left:1.4rem;color:var(--muted);line-height:1.8}
+.release87 a{color:#005fb0}
