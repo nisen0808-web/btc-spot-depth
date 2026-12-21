@@ -1,185 +1,242 @@
-// Shared renderer. The embedding page supplies only its own data reader.
-function modelFast86(v,key,step){
- const venues=['binance','hyperliquid','okx','bybit','deribit','kraken'];
- const ids=key==='six'?venues:key==='dual'?venues.slice(0,2):[key];
- const mean=a=>a.reduce((s,n)=>s+n,0)/a.length;
- return v.rows.map(r=>{
-  const m=ids.map(id=>r.markets.find(x=>x.id===id));
-  if(m.some(x=>!x))return {...r,price:null,btc:null,bins:null};
-  const price=mean(m.map(x=>x.price)),btc=m.reduce((a,x)=>a+x.btc,0);
-  const bins=new Map();
-  for(const x of m)for(const leverage of [5,10,20,50])for(const side of [0,1]){
-   const p=Math.floor(x.price*(1+(side?1:-1)*(1/leverage-.005))/step)*step;
-   if(!bins.has(p))bins.set(p,[0,0]);
-   bins.get(p)[side]+=x.btc*x.price/4;
-  }
-  return {...r,price,btc,bins,partial:m.some(x=>x.n<v.step/5)};
- });
-}
+'use strict';
 function initFast86(root,step,read){
+ if(step!==60)throw Error('Only completed minutes are available');
  root.replaceChildren();root.classList.add('f86');
- const ids=['binance','hyperliquid','okx','bybit','deribit','kraken'],names=['Binance','Hyperliquid','OKX','Bybit','Deribit','Kraken'];
+ const names=['Binance','Hyperliquid','OKX','Bybit','Deribit','Kraken'];
  const add=(p,t,s,css)=>{const n=document.createElement(t);if(s!=null)n.textContent=s;if(css)n.className=css;p.appendChild(n);return n};
- const label=step===5?'5 秒':'1 分钟',bar=add(root,'div',null,'fbar');
- add(bar,'h2','BTC 永续持仓与清算 · '+label);
- function select(s,values,titles){
-  const n=add(add(bar,'label',s),'select');n.setAttribute('aria-label',s);
-  values.forEach((x,i)=>add(n,'option',titles[i]).value=x);
+ const bar=add(root,'div',null,'fbar');
+ add(bar,'h2','BTC 永续持仓与清算 · 1 分钟');
+ function select(label,keys,titles){
+  const n=add(add(bar,'label',label),'select');n.setAttribute('aria-label',label);
+  keys.forEach((x,i)=>add(n,'option',titles[i]).value=x);
   return n;
  }
- const market=select('合约',['binance','dual','six',...ids.slice(1)],['Binance','双所合计','六所合计',...names.slice(1)]);
- const length=step===5?select('最近',[60,12,180,360,720],['5 分钟','1 分钟','15 分钟','30 分钟','1 小时']):
-  select('最近',[60,240,720,1440],['1 小时','4 小时','12 小时','24 小时']);
- const bucket=select('每档',[500,200,100],['500 美元','200 美元','100 美元']);
+ const market=select('合约',['binance','dual','six',...perpVenues90.slice(1)],['Binance','双所合计','六所合计',...names.slice(1)]);
+ const length=select('最近',[60,240,720,1440],['1 小时','4 小时','12 小时','24 小时']);
+ const bucket=select('强平分档',[100,200,500],['100 美元','200 美元','500 美元']);
  const follow=add(bar,'button','回到最新'),save=add(bar,'button','保存 PNG');
  follow.type=save.type='button';save.disabled=true;
- const status=add(root,'p','正在读取已完成的采样…','fstatus');
+ const status=add(root,'p','正在读取已完成的分钟数据…','fstatus');
+ status.setAttribute('role','status');
  const wrap=add(root,'div',null,'fscroll'),c=add(wrap,'canvas');
- const point=add(root,'p','选择图中任一时刻查看该档的多空金额。','fpoint');
- c.width=1920;c.height=1240;c.tabIndex=0;c.setAttribute('aria-label','按左右方向键回看，按上下键切换价格档，按 End 返回最新');
- c.hidden=true;
+ const point=add(root,'p','点击图表锁定分钟，点击下方热图或右侧金额条选择价格区间。','fpoint');
+ c.width=1920;c.height=1510;c.tabIndex=0;c.hidden=true;
+ c.setAttribute('aria-label','左右键逐分钟回看，上下键切换强平价档，End 回到最新');
+ const detail=add(root,'details',null,'bands90'),caption=add(detail,'summary');
+ const table=add(add(detail,'div',null,'fscroll'),'table'),titles=add(add(table,'thead'),'tr'),amountBody=add(table,'tbody');
+ detail.hidden=true;
+ for(const t of ['整段成交价档 / 美元','多单强平','空单强平','多单笔数','空单笔数'])add(titles,'th',t);
  const grid=add(add(root,'div',null,'fscroll'),'table'),head=add(add(grid,'thead'),'tr'),body=add(grid,'tbody');
- for(const t of ['所选时刻','标记价 / 美元','持仓 / BTC','较上格 / BTC','有效采样'])add(head,'th',t);
- const help=add(root,'details');add(help,'summary','模型假设、时效与覆盖范围');
- add(help,'p','双所为 Binance 和 Hyperliquid。组合只在所选交易所齐全时显示，价格取标记价均值，持仓按 BTC 相加。灰色为缺测，浅底为模型未分配金额。美元稳定币按 1 美元折算。');
- add(help,'p','以各所标记价模拟开仓，持仓名义金额每个方向分别均分给 5、10、20、50 倍杠杆。距离按 1 除以杠杆倍数再减 0.5% 估算。两侧是独立情景，不能相加，无法还原真实账户的开仓价、保证金和清算价。');
- add(help,'p','仅下方柱图是 Binance 已收到的强平成交样本，推送可能不全。橙色标识连接覆盖不足。0 表示监测期间未收到样本。'+(step===5?'最近几格可能补入延迟回报。':'每分钟结束后再等 12 秒封存。每所需至少 6 次有效采样，均值按有效采样计算，星号表示不足 12 次。'));
- add(help,'p','有效采样次数按快照计算，持仓发布可能较慢。Binance 和 OKX 需本格标记价及距采样不足 20 秒的持仓。Deribit 持仓披露延迟 8 小时，Hyperliquid 按收到时间记录，Bybit 沿用同一连接中未变的字段。');
- const ink='#152e4a',muted='#516884',green='#007965',red='#bf1850',blue='#235ec9',line='#d9e3ee',grey='#e3eaf2';
+ for(const t of ['所选分钟','标记价 / 美元','持仓 / BTC','较上一分钟 / BTC','有效采样'])add(head,'th',t);
+ const help=add(root,'details');add(help,'summary','如何看图与核对覆盖范围');
+ add(help,'p','标记价与持仓按交易所直采的分钟均值显示。双所为 Binance 和 Hyperliquid，组合的标记价取各所均值，持仓按 BTC 相加。每所至少 6 次有效采样，缺所留空。星号表示部分采样。Binance 和 OKX 持仓可能沿用不到 20 秒，Deribit 持仓延迟约 8 小时。');
+ add(help,'p','强平只统计收到的 Binance BTCUSDT 已成交样本，与上方所选合约独立。分钟结束后等待 12 秒封存。推送覆盖完整也不能保证收到交易所的每笔强平。0 表示覆盖期间没有收到对应方向的样本，未覆盖且无样本时留空。');
+ add(help,'p','按强平订单的成交均价归入每 100 美元档，再合并到所选宽度，含下限、不含上限。笔数和多空金额都与该分钟核对一致才显示价档。灰底缺少可核对的分价数据，橙色表示推送覆盖不足。直线与色格共用分钟轴，线为 Binance 标记价，颜色越深表示已收金额越大。');
+ add(help,'p','整段金额包括无法分档的强平。分价表与右侧横条只统计已核对的样本。1 USDT 按 1 美元折算。这张图只显示过去已经发生的强平，无法据此推算未平仓账户的清算价。');
+ const ink='#142d49',muted='#526987',green='#007966',red='#bb164b',blue='#225ec6',line='#d9e3ee',grey='#dfe6f0',amber='#a85508',purple='#6045af';
  const fmt=(x,n=2)=>Number.isFinite(x)?x.toLocaleString('en-US',{maximumFractionDigits:n}):'—';
- const when=t=>new Date(t+28800000).toISOString().slice(5,step===5?19:16).replace('T',' ').replace('-','/');
+ const money=x=>x==null?'—':x>=10000?fmt(x/10000)+' 万美元':fmt(x)+' 美元';
+ const when=t=>new Date(t+28800000).toISOString().slice(5,16).replace('T',' ').replace('-','/');
  const name=()=>market.options[market.selectedIndex].textContent;
- let data,rows=[],lock=null,focus=null,failed=false,busy=false,timer,rev=0,axis;
- const X=132,W=1400,Y=194,H=544,R=1580,RW=302;
+ let data,rows=[],lock=null,focus=null,failed=false,busy=false,timer,rev=0,axis,lastFile='';
+ const X=138,W=1230,R=1407,RW=472,Y=884,H=408;
  function draw(){
   if(!data)return;
   const b=+bucket.value;
   rows=modelFast86(data,market.value,b);
-  const n=rows.length,dx=W/n,x=i=>X+dx*(i+.5),good=rows.filter(r=>r.bins);
-  if(lock!=null&&lock<rows[0].t)lock=rows[0].t;
-  const sel=lock==null?n-1:rows.findIndex(r=>r.t===lock),i=sel<0?n-1:sel,r=rows[i];
-  const missing=names.filter((s,k)=>!r.markets.some(m=>m.id===ids[k]));
-  const late=Date.now()-data.end>(step===5?20000:95000);
-  status.dataset.error=String(failed||late||!r.bins);
-  status.textContent=(failed?'更新失败，保留上次数据。':late?'数据更新延迟。':'')+(lock==null?'跟随最新':'已锁定')+'　'+when(r.t)+' GMT+8　'+name()+' 齐全 '+good.length+' / '+n+' 格　'+(missing.length?'该格缺 '+missing.join('、'):'该格六所齐全')+'　·　点击图表回看，方向键逐格切换';
+  const n=rows.length,dx=W/n,x=i=>X+dx*(i+.5),good=rows.filter(r=>r.price!=null);
+  const expired=lock!=null&&lock<rows[0].t;
+  if(expired){lock=null;focus=null}
+  const i=lock==null?n-1:(lock-rows[0].t)/60000,r=rows[i];
+  const missing=names.filter((s,k)=>!r.markets.some(m=>m.id===perpVenues90[k]));
+  const late=Date.now()-data.end>95000, fills=summarize90(rows);
+  const range=p=>fmt(p,0)+' 至 '+fmt(p+b,0)+' 美元';
+  const bands=[...fills.bins].sort(([p],[q])=>q-p);
+  const match=!fills.n&&!fills.full?'暂无可核对的数据':'已分档 '+fmt(fills.matched)+' / '+fmt(fills.n)+' 笔';
+  detail.hidden=false;
+  caption.textContent='Binance 强平成交分价表　·　'+match+'　·　每档 '+b+' 美元';
+  amountBody.replaceChildren();
+  for(const [p,[l,s,nl,ns]] of bands){
+   const tr=add(amountBody,'tr');
+   for(const v of [range(p),money(l/100),money(s/100),fmt(nl),fmt(ns)])add(tr,'td',v);
+  }
+  const none=fills.n?'有强平汇总，暂无可核对的成交价档':fills.full?'该时段未收到强平样本':'强平推送覆盖不足，暂无样本';
+  if(!bands.length)add(add(amountBody,'tr'),'td',none).colSpan=5;
+  status.dataset.error=String(failed||late||r.price==null);
+  status.textContent=(failed?'更新失败，保留上次数据。':late?'数据更新延迟。':expired?'锁定时刻已移出窗口。':'')+
+   (lock==null?'跟随最新':'已锁定')+'　'+when(r.t)+' GMT+8　'+name()+' 有效 '+good.length+' / '+n+' 分钟　'+
+   (missing.length?'该分钟缺 '+missing.join('、'):'该分钟六所均有数据')+
+   (good.length&&good[0].t>rows[0].t?'　最早有效 '+when(good[0].t):'')+
+   '　·　强平只计 Binance　·　'+match;
   body.replaceChildren();
-  ids.forEach((id,j)=>{
+  perpVenues90.forEach((id,j)=>{
    const a=r.markets.find(m=>m.id===id),prev=rows[i-1]?.markets.find(m=>m.id===id),tr=add(body,'tr');
    const diff=a&&prev?a.btc-prev.btc:null;
-   [names[j]+(id==='deribit'?'（持仓延迟）':''),fmt(a?.price),fmt(a?.btc),diff>0?'+'+fmt(diff):fmt(diff),(a?.n||0)+' / '+step/5].forEach(s=>add(tr,'td',s));
+   [names[j]+(id==='deribit'?'（持仓延迟）':''),fmt(a?.price),fmt(a?.btc),diff>0?'+'+fmt(diff,4):fmt(diff,4),(a?.n||0)+' / 12'].forEach(s=>add(tr,'td',s));
   });
   c.hidden=false;
   const g=c.getContext('2d');
+  g.lineCap='round';g.lineJoin='round';
   function rect(a,b,w,h,color){g.fillStyle=color;g.fillRect(a,b,w,h)}
   function text(x,y,s,size=20,color=ink,align='left',weight=500,max=1800){
    g.font=weight+' '+size+'px "Microsoft YaHei",Arial,sans-serif';g.textAlign=align;g.textBaseline='middle';g.fillStyle=color;g.fillText(s,x,y,max);
   }
   function rule(a,y,b,z,color=line,w=1){g.beginPath();g.moveTo(a,y);g.lineTo(b,z);g.lineWidth=w;g.strokeStyle=color;g.stroke()}
-  rect(0,0,c.width,c.height,'#fff');
-  text(36,53,'BTC 永续合约与潜在清算',43,ink,'left',750);
-  text(645,54,name()+'   /   '+label+'采样',27,blue,'left',650);
-  text(1880,54,when(rows[0].t)+' 至 '+when(rows.at(-1).t)+' GMT+8',24,ink,'right');
-  text(38,115,'标记价   '+fmt(r.price)+' 美元',27,ink,'left',700);
-  text(590,115,'持仓   '+fmt(r.btc)+' BTC'+(r.partial?' *':''),27,ink,'left',700);
-  text(1880,115,'每档 '+b+' 美元　·　'+good.length+' / '+n+' 格齐全'+(failed||late?'　数据延迟':''),23,muted,'right');
-  rule(36,146,1880,146);
-  text(X,169,'多单情景',21,green,'left',700);text(X+140,169,'空单情景',21,red,'left',700);
-  text(X+290,169,'深色金额较大　灰色缺测　深蓝线为标记价',20,muted);
-  text(R,169,'分价估算 / 百万美元',21,ink,'left',700);
-  const prices=good.flatMap(q=>Array.from(q.bins.keys()));
-  let low=Math.min(...prices)-b,hi=Math.max(...prices)+b*2;
-  if(!good.length){low=0;hi=b}
-  const y=p=>Y+(hi-p)/(hi-low)*H,dy=b*H/(hi-low);
-  axis={low,hi,b,dx};
-  const peak=Math.max(1,...good.map(q=>Math.max(...Array.from(q.bins.values()).flat())));
-  rect(X,Y,W,H,'#f7fafc');rect(R,Y,RW,H,'#f6f8fc');
-  const skip=Math.max(1,Math.ceil(36/dy));
-  if(good.length)for(let p=low;p<hi;p+=skip*b){
-   text(X-12,y(p),fmt(p,0),19,muted,'right');rule(X,y(p),R+RW,y(p));
-  }
-  rows.forEach((q,k)=>{
-   if(!q.bins){rect(X+dx*k,Y,dx+.2,H,grey);return}
-   if(q.partial)rect(X+dx*k,Y,dx,3,'#cc7c24');
-   for(const [p,sides] of q.bins)for(const side of [0,1]){
-    if(!sides[side])continue;
-    g.globalAlpha=.15+.85*Math.sqrt(sides[side]/peak);
-    rect(X+dx*k,y(p+b),dx+.1,Math.max(1,dy-.25),side?red:green);g.globalAlpha=1;
-   }
-  });
-  function series(prop,map,col,width){
-   g.lineJoin='round';g.lineCap='round';let last=null;
-   rows.forEach((q,k)=>{
-    if(!Number.isFinite(q[prop])){last=null;return}
-    const py=map(q[prop]);if(last!=null)rule(x(k-1),last,x(k),py,col,width);
-    else rect(x(k)-2,py-2,4,4,col);last=py;
+  function series(values,y,col,width){
+   let last=null;
+   values.forEach((v,k)=>{
+    if(!Number.isFinite(v)){last=null;return}
+    const py=y(v);
+    if(last!=null)rule(x(k-1),last,x(k),py,col,width);
+    else rect(x(k)-1.5,py-1.5,3,3,col);
+    last=py;
    });
   }
-  series('price',y,'#fff',8);series('price',y,ink,4);
-  if(!r.bins)text(X+W/2,Y+H/2,'所选时刻缺少共同覆盖，可切换至下表中有记录的交易所',25,ink,'center',650);
-  const ranked=Array.from(r.bins||[]).sort((a,b)=>Math.max(...b[1])-Math.max(...a[1]));
-  const labels=[];
-  for(const [p,sides] of ranked){
-   const py=y(p+b/2);
-   for(const side of [0,1])if(sides[side]){
-    rect(R,y(p+b)+side*dy*.5,205*sides[side]/peak,Math.max(1,dy*.5),side?red:green);
-   }
-   if(labels.every(a=>Math.abs(a-py)>22)){
-    const s=sides[1]>sides[0]?1:0;
-    text(R+RW,Math.min(Y+H-9,Math.max(Y+10,py)),fmt(sides[s]/1e6,1),18,s?red:green,'right',650,92);labels.push(py);
+  function ticks(py){
+   for(let j=0;j<6;j++){
+    const k=Math.round((n-1)*j/5);
+    text(x(k),py,when(rows[k].t).slice(6),18,muted,j===0?'left':j===5?'right':'center');
    }
   }
-  if(focus==null||focus<low||focus>=hi)focus=ranked[0]?.[0]??null;
-  const active=focus==null?null:r.bins?.get(focus)||[0,0];
-  if(focus!=null){
-   g.strokeStyle='#624bb8';g.lineWidth=2;g.strokeRect(X,y(focus+b),R+RW-X,dy);
+  const cursor=(a,b)=>{g.setLineDash([6,5]);rule(x(i),a,x(i),b,purple,2);g.setLineDash([])};
+  rect(0,0,c.width,c.height,'#fff');
+  text(36,48,'BTC 永续持仓与清算',40,ink,'left',700);
+  text(510,49,name()+'   /   1 分钟',27,blue,'left',700);
+  text(1880,48,when(rows[0].t)+' 至 '+when(rows.at(-1).t)+' GMT+8',24,ink,'right');
+  rule(36,94,1880,94);
+  text(X,130,'标记价  '+fmt(r.price)+' 美元',26,ink,'left',700);
+  text(X+454,130,'持仓  '+fmt(r.btc)+' BTC'+(r.partial?' *':''),26,blue,'left',700,438);
+  text(X+W,130,good.length+' / '+n+' 分钟有效'+(failed||late?'　数据延迟':''),20,failed||late?amber:muted,'right');
+  text(R,130,'所选分钟   '+when(r.t),23,ink,'left',700);
+  function trend(key,top,h,color){
+   const values=good.map(q=>q[key]);
+   rect(X,top,W,h,'#f5f8fc');
+   rows.forEach((q,k)=>{
+    if(q.price==null)rect(X+k*dx,top,dx+.1,h,grey);
+    else if(q.partial)rect(X+k*dx,top,dx+.1,3,'#db8a30');
+   });
+   if(!values.length){text(X+W/2,top+h/2,'所选交易所缺少共同采样',20,muted,'center');return}
+   const hi=Math.max(...values),lo=Math.min(...values),mid=(hi+lo)/2,span=Math.max(.05,(hi-lo)*.58);
+   const y=v=>top+h/2+(mid-v)/span*h/2;
+   for(const v of [mid+span,mid,mid-span]){
+    rule(X,y(v),X+W,y(v));text(X-12,y(v),fmt(v),18,muted,'right',500,X-20);
+   }
+   const start=rows.indexOf(good[0])*dx;
+   if(key==='price'&&start>=340)text(X+start/2,top+h*.32,when(good[0].t)+' 前缺少所选合约数据',20,muted,'center',500,start-36);
+   cursor(top,top+h);series(rows.map(q=>q[key]),y,color,3);
+   if(r[key]!=null)rect(x(i)-4,y(r[key])-4,8,8,color);
   }
-  const amount=s=>r.bins&&active?fmt(active[s]/10000)+' 万美元':'—';
-  const desc=(focus==null?'未覆盖':fmt(focus,0)+' 至 '+fmt(focus+b,0)+' 美元')+'　多单 '+amount(0)+'　空单 '+amount(1);
-  text(X,771,when(r.t)+'　'+desc,22,ink,'left',650,1680);
-  text(X,818,'永续持仓 / BTC',21,blue,'left',650);
-  const oi=good.map(a=>a.btc),mx=Math.max(...oi),mn=Math.min(...oi),mid=(mx+mn)/2,span=Math.max(1,(mx-mn)*.55);
-  rect(X,842,W,98,'#f3f7fd');
-  if(oi.length){
-   text(X-12,853,fmt(mx),17,muted,'right',500,X-23);text(X-12,927,fmt(mn),17,muted,'right',500,X-23);
-   series('btc',v=>891-(v-mid)/span*45,blue,3);
-  }
-  text(R,850,'所选时刻持仓',19,muted);text(R,902,fmt(r.btc)+' BTC',26,blue,'left',700,RW);
-  text(X,978,'Binance 强平成交样本 / 万美元　·　与上方所选范围独立　·　橙色为覆盖不全',21,ink,'left',650);
-  const maxForce=Math.max(1,...rows.map(q=>Math.max(q.force.long||0,q.force.short||0)));
-  rule(X,1062,X+W,1062);
-  rows.forEach((q,k)=>{
-   const f=q.force,a=X+dx*k;
-   if(f.covered<step/5)rect(a,1004,dx+.1,116,'#ffebd2');
-   if(f.long)rect(a,1062,dx,-55*f.long/maxForce,green);
-   if(f.short)rect(a,1062,dx,55*f.short/maxForce,red);
-  });
+  trend('price',171,209,ink);
   const f=r.force;
-  text(R,1020,'多单   '+fmt(f.long==null?null:f.long/1e4)+' 万',21,green,'left',700,RW);
-  text(R,1064,'空单   '+fmt(f.short==null?null:f.short/1e4)+' 万',21,red,'left',700,RW);
-  text(R,1107,'样本 '+f.n+' 笔　覆盖 '+f.covered+'/'+step/5,19,muted);
-  g.setLineDash([6,5]);rule(x(i),Y,x(i),1120,'#6159a1',2);g.setLineDash([]);
-  for(let j=0;j<6;j++){
-   const k=Math.round((n-1)*j/5);
-   text(x(k),1149,when(rows[k].t).slice(6),19,muted,j===0?'left':j===5?'right':'center');
+  text(R,187,'Binance  ·  本分钟已收强平',22,ink,'left',700);
+  text(R,232,'多单   '+money(f.long),23,green,'left',700,RW);
+  text(R,273,'空单   '+money(f.short),23,red,'left',700,RW);
+  text(R,317,(f.n||f.covered===12?f.n+' 笔':'未确认')+'　推送覆盖 '+f.covered+' / 12',19,f.covered===12?muted:amber);
+  text(R,361,f.n?(r.bins?'本分钟成交价档已核对':'本分钟缺少可核对的成交价档'):f.covered===12?'本分钟未收到强平样本':'覆盖不足，无法判断是否有强平',19,muted);
+  text(X,416,'永续持仓  /  BTC',21,blue,'left',700);
+  text(X+W,416,'灰色缺测　·　橙线或 * 为部分采样',18,muted,'right');
+  trend('btc',443,108,blue);
+  text(R,434,'较上一分钟持仓变化',20,muted);
+  const change=r.btc==null||rows[i-1]?.btc==null?null:r.btc-rows[i-1].btc;
+  text(R,485,(change>0?'+':'')+fmt(change,4)+' BTC',30,blue,'left',700);
+  text(R,532,['six','deribit'].includes(market.value)?'含 Deribit 延迟约 8 小时的持仓':'按有效采样计算分钟均值',19,muted);
+  text(X,594,'Binance  强平成交样本',24,ink,'left',700);
+  text(X+W,594,'上方为多单　下方为空单　·　橙色覆盖不足',19,muted,'right');
+  const maxForce=Math.max(1,...rows.map(q=>Math.max(q.force.long||0,q.force.short||0)));
+  if(fills.n)for(const sign of [-1,1])text(X-12,674+sign*48,money(maxForce),17,sign<0?green:red,'right',500,122);
+  rows.forEach(({force:f},k)=>{
+   const a=X+dx*k;
+   if(f.covered<12)rect(a,615,dx+.1,118,f.covered||f.n?'#ffebd2':grey);
+   if(f.long)rect(a,674,dx,-Math.max(1,56*f.long/maxForce),green);
+   if(f.short)rect(a,674,dx,Math.max(1,56*f.short/maxForce),red);
+  });
+  rule(X,674,X+W,674);cursor(615,733);
+  text(R,589,'Binance  ·  整段已收强平',22,ink,'left',700);
+  text(R,634,'多单   '+money(fills.long),23,green,'left',700,RW);
+  text(R,674,'空单   '+money(fills.short),23,red,'left',700,RW);
+  text(R,718,(fills.n||fills.full?fmt(fills.n)+' 笔':'未确认')+'　完整覆盖 '+fills.full+' / '+n+' 分钟',19,fills.full<n?amber:muted);
+  ticks(761);
+  rule(36,792,1880,792);
+  text(36,830,'Binance  ·  强平成交价档',28,ink,'left',700);
+  text(455,831,'每档 '+b+' 美元',21,blue,'left',700);
+  text(665,831,'多单',20,green,'left',700);text(741,831,'空单',20,red,'left',700);
+  text(X+W,831,'深色金额高　·　深蓝线为 Binance 标记价',18,muted,'right');
+  text(R,831,'整段分价合计',22,ink,'left',700);
+  text(R+RW,831,match,18,fills.matched<fills.n?amber:muted,'right');
+  const marks=rows.map(row=>row.markets.find(m=>m.id==='binance')?.price);
+  const keys=bands.map(([p])=>p).concat(marks.filter(Number.isFinite).map(v=>Math.floor(v/b)*b));
+  const lo=keys.length?Math.min(...keys):0,top=keys.length?Math.max(...keys):0;
+  const low=Math.max(0,lo-Math.max(1,Math.floor((7-(top-lo)/b)/2))*b);
+  const hi=Math.max(low+b*8,top+2*b);
+  const dy=b*H/(hi-low),y=v=>Y+H*(hi-v)/(hi-low);
+  const peak=Math.max(1,...bands.map(([,a])=>a[0]+a[1]));
+  let cellMax=1;
+  for(const q of rows)if(q.bins)for(const side of q.bins.values())cellMax=Math.max(cellMax,side[0],side[1]);
+  rect(X,Y,W,H,'#f7fafc');rect(R,Y,RW,H,'#f7fafc');
+  rows.forEach((q,k)=>{
+   const left=X+dx*k;
+   if(!q.bins)rect(left,Y,dx+.1,H,grey);
+   if(q.force.covered<12)rect(left,Y,dx+.1,4,'#df8b2d');
+   if(q.bins)for(const [p,a] of q.bins){
+    const split=a[0]&&a[1]?2:1;
+    for(let side=0;side<2;side++)if(a[side]){
+     g.globalAlpha=.24+.76*Math.sqrt(a[side]/cellMax);
+     rect(left,y(p+b)+(split===2?side*dy/2:0),Math.max(dx,1),Math.max(.7,dy/split-.6),side?red:green);
+     g.globalAlpha=1;
+    }
+   }
+  });
+  const skip=Math.max(1,Math.ceil(30/dy));
+  if(keys.length)for(let p=low;p<hi;p+=skip*b){
+   text(X-12,y(p+b/2),fmt(p,0),18,muted,'right');rule(X,y(p),R+RW,y(p));
   }
-  rule(36,1177,1880,1177);
-  text(36,1208,'双向独立估算 · 5 / 10 / 20 / 50 倍等权 · 维持保证金率假设 0.5% · Deribit 持仓延迟 · * 部分采样',19,muted);
-  text(1880,1208,'交易所直采    /    @PhyrexNi',20,ink,'right',700);
-  g.save();g.translate(960,630);g.rotate(-.066);g.globalAlpha=.052;
-  text(0,0,'@PhyrexNi',280,ink,'center',750,1720);g.restore();
-  point.textContent=when(r.t)+'　'+desc+'　·　Binance 已收强平 '+f.n+' 笔，覆盖 '+f.covered+' / '+step/5+' 格';
-  save.disabled=!good.length&&!rows.some(q=>q.force.n);
+  const best=bands.reduce((best,item)=>!best||item[1][0]+item[1][1]>best[1][0]+best[1][1]?item:best,null);
+  if(lock==null||focus==null||focus<low||focus>=hi)focus=best?.[0]??null;
+  axis={low,hi,b,dx};
+  cursor(Y,Y+H);series(marks,y,'#fff',7);series(marks,y,ink,3);
+  const labels=[];
+  for(const [p,[l,s]] of [...bands].sort((a,b)=>b[1][0]+b[1][1]-a[1][0]-a[1][1])){
+   const py=y(p+b/2),h=Math.max(1,Math.min(22,dy*.64)),unit=256/peak;
+   if(l)rect(R,py-h/2,l*unit,h,green);
+   if(s)rect(R+l*unit,py-h/2,s*unit,h,red);
+   if(labels.every(l=>Math.abs(py-l)>=22)){
+    text(R+RW-6,py,money((l+s)/100),18,l&&s?ink:l?green:red,'right',700,198);
+    labels.push(py);
+   }
+  }
+  if(!bands.length)text(R+RW/2,Y+H/2,none,20,muted,'center',500,RW-22);
+  if(focus!=null){
+   g.strokeStyle=purple;g.lineWidth=2;g.strokeRect(X,y(focus+b),W,dy);
+   if(dy>5)rect(R-8,y(focus+b),4,dy,purple);
+  }
+  ticks(1323);
+  text(R,1323,'灰底缺分价　·　橙线覆盖不足',18,muted);
+  const desc=a=>a?'多单 '+money(a[0]/100)+'　空单 '+money(a[1]/100)+'　'+fmt(a[2]+a[3])+' 笔':'本档未收到样本';
+  const total=focus==null?none:range(focus)+'　整段已分档　'+desc(fills.bins.get(focus));
+  const local=when(r.t)+'　'+(r.bins?(focus==null?'该分钟未收到强平样本':desc(r.bins.get(focus))):f.n?'本分钟有强平汇总，缺少可核对的价档':'本分钟推送覆盖不足');
+  text(36,1370,total,23,ink,'left',700,1820);
+  text(36,1410,local,20,muted,'left',500,1820);
+  rule(36,1434,1880,1434);
+  text(36,1470,'强平仅统计 Binance 已收样本，按成交均价分档。缺少分价时仍计入整段汇总。时间为 GMT+8。',19,muted,'left',500,1440);
+  text(1880,1470,'交易所直采  /  @PhyrexNi',20,ink,'right',700);
+  g.save();g.translate(960,755);g.rotate(-.066);g.globalAlpha=.046;
+  text(0,0,'@PhyrexNi',270,ink,'center',700,1720);g.restore();
+  point.textContent=total+'　·　'+local+'　·　点击图表锁定，方向键回看，End 回到最新。';
+  save.disabled=!good.length&&!fills.n&&!fills.full;
+  lastFile='BTC-'+market.value+'-1m-'+r.t+'-'+b+'USD.png';
  }
  function move(k,p){
   if(!rows.length)return;
   lock=rows[Math.max(0,Math.min(rows.length-1,k))].t;
-  if(p!=null)focus=p;draw();
+  if(p!=null)focus=Math.max(axis.low,Math.min(axis.hi-axis.b,p));
+  draw();
  }
  c.onclick=e=>{
   const a=c.getBoundingClientRect(),cx=(e.clientX-a.left)*c.width/a.width,cy=(e.clientY-a.top)*c.height/a.height;
-  if(!axis||cx<X||cy<Y||cy>1120)return;
-  const idx=cx>=R?rows.findIndex(r=>r.t===(lock??rows.at(-1).t)):Math.floor((cx-X)/axis.dx);
-  move(idx,cy<Y+H?Math.floor((axis.hi-(cy-Y)/H*(axis.hi-axis.low))/axis.b)*axis.b:null);
+  if(!axis||!rows.length||cx<X||cx>R+RW||(cx>=X+W&&cx<R))return;
+  const k=cx>=R?rows.findIndex(q=>q.t===(lock??rows.at(-1).t)):Math.floor((cx-X)/axis.dx);
+  if(cy>=Y&&cy<Y+H)move(k,Math.floor((axis.hi-(cy-Y)/H*(axis.hi-axis.low))/axis.b)*axis.b);
+  else if(cx<X+W&&cy>=160&&cy<=735)move(k);
  };
  c.onkeydown=e=>{
   if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','End'].includes(e.key)||!rows.length)return;
@@ -188,35 +245,42 @@ function initFast86(root,step,read){
   const k=rows.findIndex(q=>q.t===(lock??rows.at(-1).t));
   move(k+(e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0),focus==null?null:focus+(e.key==='ArrowUp'?1:e.key==='ArrowDown'?-1:0)*axis.b);
  };
- save.onclick=()=>c.toBlob(blob=>{
-  if(!blob)return;
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
-  a.download='BTC-perpetual-'+step+'s-'+(lock??rows.at(-1).t)+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
- },'image/png');
- follow.onclick=()=>{lock=null;focus=null;draw()};
- market.onchange=bucket.onchange=()=>{focus=null;draw()};
+ save.onclick=()=>{
+  const file=lastFile;
+  c.toBlob(blob=>{
+   if(!blob){status.textContent='PNG 生成失败，请重试。';return}
+   const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+   a.download=file;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  },'image/png');
+ };
+ follow.onclick=()=>{lock=focus=null;draw()};
+ market.onchange=()=>draw();
+ bucket.onchange=()=>{focus=null;draw()};
  const visible=()=>!document.hidden&&!root.closest('[hidden]');
  async function poll(){
   clearTimeout(timer);
-  if(!visible()){timer=setTimeout(poll,1200);return}
-  if(busy)return;
+  if(!visible()||busy)return;
   busy=true;const id=rev;
   try{
-   const v=await read(+length.value);
+   const count=+length.value,v=await read(count);
    if(id!==rev)return;
-   if(v.version!==86||v.step!==step||v.rows.length!==+length.value||data&&v.end<data.end)throw Error('stale');
+   validateMinute90(v,count);
+   if(data&&v.end<data.end)throw Error('stale');
    data=v;failed=false;draw();
   }catch{
    if(id===rev){
     failed=true;
     if(data)draw();
-    else{status.dataset.error='true';status.textContent='尚未取得'+label+'合约数据，稍后自动重试。';}
+    else{status.dataset.error='true';status.textContent='尚未取得一分钟合约数据，稍后自动重试。'}
    }
   }finally{
    busy=false;
-   timer=setTimeout(poll,id!==rev?0:failed?Math.min(step*1000,15000):step*1000-(Date.now()-(step===60?13500:450))%(step*1000));
+   if(visible())timer=setTimeout(poll,id!==rev?0:failed||Date.now()-data.end>95000?15000:60000-(Date.now()-13500)%60000);
   }
  }
- length.onchange=()=>{rev++;data=null;lock=focus=null;rows=[];c.hidden=save.disabled=true;body.replaceChildren();point.textContent='';status.textContent='正在切换时段…';poll()};
+ length.onchange=()=>{
+  rev++;data=null;lock=focus=axis=null;rows=[];c.hidden=detail.hidden=save.disabled=true;
+  body.replaceChildren();amountBody.replaceChildren();point.textContent='';status.textContent='正在切换时段…';poll();
+ };
  document.addEventListener('visibilitychange',poll);poll();
 }

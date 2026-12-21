@@ -8,12 +8,19 @@
 .f86 .fstatus,.f86 p{font-size:14px;color:#536b87;margin:10px 0;overflow-wrap:anywhere}
 .f86 .fstatus{border-left:3px solid #007a6c;background:#f1f7fa;padding:8px 12px}
 .f86 .fstatus[data-error="true"]{border-color:#bd6311;color:#8d450f;background:#fff6eb}
-.f86 .fscroll{overflow-x:auto}
+.f86 .fscroll{overflow-x:auto;overscroll-behavior-x:contain}
 .f86 canvas{display:block;width:100%;height:auto;min-width:950px;cursor:crosshair;touch-action:pan-x pan-y}
-.f86 .fpoint{font-size:15px;color:#193550;border-block:1px solid #dde5ef;padding:9px 0}
-.f86 details{margin-top:8px;font-size:14px}
+.f86 .fpoint{font-size:15px;color:#193550;border-block:1px solid #dde5ef;padding:12px 14px;background:#f5f8fb;border-left:3px solid #6045af}
+.f86 details{margin-top:8px;font-size:14px;padding:10px 0}
 .f86 summary{cursor:pointer;font-weight:650}
 .f86 table{font-size:14px;width:100%;border-collapse:collapse;min-width:620px}
 .f86 td,.f86 th{padding:7px;text-align:right;border-bottom:1px solid #e2eaf4}
 .f86 td:first-child,.f86 th:first-child{text-align:left}
+.f86 [hidden]{display:none!important}
+.f86 canvas:focus-visible{outline:2px solid #2462c5;outline-offset:-2px}
+.f86 th{background:#f4f7fb}
+.f86 tr:nth-child(even){background:#fafbfd}
+.f86 .bands90 td:nth-child(2),.f86 .bands90 th:nth-child(2){color:#007966}
+.f86 .bands90 td:nth-child(3),.f86 .bands90 th:nth-child(3){color:#bb164b}
+.f86 .bands90 summary{margin-bottom:9px}
 @media(max-width:650px){.f86 .fbar h2{width:100%}.f86 .fbar{gap:7px}.f86 label{font-size:13px}.f86 button,.f86 select{padding:6px 8px;font-size:14px}}
