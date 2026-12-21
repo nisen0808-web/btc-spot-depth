@@ -1,6 +1,6 @@
 import './comments.js?v=86';
 import { loadSnapshot,nextBatch } from './data.js?v=86';
-import { mount } from './dashboard.js?v=86';
+import { mount } from './dashboard.js?v=87';
 import { local,SLOT,setSlot,sampling } from './format.js?v=86';
 
 const el=id=>document.getElementById(id),main=document.querySelector('main');

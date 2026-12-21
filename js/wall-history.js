@@ -192,6 +192,9 @@ export function createWallHistory(root,{rankValue,strength,onPick}){
     context.textContent=names[venue]+' · 截至 '+at(rows[idx].t+SLOT)+' GMT+8';
     meta.textContent=(regime?'强弱指数 '+regime:'当前指数覆盖不足')+' · 近 '+(idx-first+1)+' 个 '+(SLOT/60)+' 分钟样本 · '+
       (venue==='all'?'中间价中位数':'中间价')+' · 历史发生次数 / 有效样本';
+    const maxWindows=Math.floor((SLOT===60?24:168)*HOUR/(Math.round(span*HOUR)+SLOT));
+    if(maxWindows<whMinSamples)meta.textContent+='。当前粒度的历史最多能取 '+maxWindows+
+      ' 个不重叠样本，未满 10 个不显示比例。可缩短对比时长'+(SLOT===60&&span<=12?'，或切换到 10 分钟均值':'')+'。';
     const labels=['上探 ≥ 0.5%','下探 ≥ 0.5%','振幅 > 0.5%','期末上涨','买单减少 ≥ 30%','卖单增加 ≥ 30%'];
     const colors=['wh-bid','wh-ask','wh-neutral','wh-bid','wh-ask','wh-ask'];
     grid.replaceChildren();

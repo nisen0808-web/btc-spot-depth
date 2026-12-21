@@ -1,8 +1,8 @@
 import { HOUR, SLOT,VENUES,NAMES,spanLabel, local, date, hour, rangeLabel, mark, num, usd, level, amount, total, full } from './format.js?v=86';
 import { stats as rangeStats, band, rankValue, depthRanks, pressureZone, strength, samePriceChange } from './metrics.js?v=86';
 import { createCharts } from './charts.js?v=86';
-import { createLens } from './book-lens.js?v=86';
-import { createWallHistory } from './wall-history.js?v=86';
+import { createLens } from './book-lens.js?v=87';
+import { createWallHistory } from './wall-history.js?v=87';
 
 // Mount once, after every referenced data part has been checked.
 export function mount(DATA) {

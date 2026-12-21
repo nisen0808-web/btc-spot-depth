@@ -35,6 +35,16 @@ test('shared ten-minute pressure, all six and each venue, components sum to scor
   assert.equal(lens.compare(rows[0],undefined,'all'),null);
 });
 
+test('a change of coverage alone must not be explained as a score movement',()=>{
+  const before=frame(0),after=frame(1);
+  for(const m of before.markets)m.extra[1]=[.01,100,100];
+  for(const m of after.markets)m.extra[1]=[.005,80,20];
+  for(const venue of ['all',...VENUES]){
+    assert.equal(lens.levels(after,venue).score,80);
+    assert.equal(lens.compare(after,before,venue),null);
+  }
+});
+
 test('cumulative depth uses the actual common radius, missing tiers stay missing',()=>{
   const r=frame(50);
   const bands=[.5,1,2,5].map(pct=>lens.levels(r,'all',pct));
@@ -100,4 +110,10 @@ test('six series, time-linked price bands and mixed cells are usable in the publ
   node('#obDivergence').onkeydown({key:'ArrowLeft',preventDefault(){}});
   node('#obDivergence').onkeydown({key:'Enter'});
   assert.equal(selections[0][0],299);
+  assert.match(root.innerHTML,/data-hours="12"/);
+  const next=frame(301);
+  for(const m of next.markets)m.extra[1]=[.005,80,20];
+  render({rows:[...rows,next],lows,idx:301,venue:'all',span:1/6,paired:true});
+  assert.match(node('#obInsight').textContent,/统计半径从 ±1.00% 变为 ±0.50%/);
+  assert.match(node('#obAttribution').textContent,/缺少可比数据/);
 });

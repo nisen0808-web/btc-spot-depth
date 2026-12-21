@@ -12,9 +12,9 @@ export function bookModel({rankValue,strength,samePriceChange}){
 
   function compare(current,prior,venue){
     const a=levels(current,venue),b=levels(prior,venue);
-    if(!a||!b)return null;
+    if(!a||!b||a.span!==b.span)return null;
     const basis=(a.buy+a.sell)*(b.buy+b.sell);
-    // Exact symmetric decomposition of 100*B/(B+S), including changes in scope.
+    // Exact symmetric decomposition of 100*B/(B+S), at equal coverage radii.
     const factors=[50*(a.sell+b.sell)/basis,-50*(a.buy+b.buy)/basis];
     const changes=['buy','sell'].map((key,k)=>{
       const delta=a[key]-b[key];

@@ -1,4 +1,4 @@
-import {bookModel} from './book-model.js?v=86';
+import {bookModel} from './book-model.js?v=87';
 import {local,SLOT,VENUES,NAMES,spanLabel} from './format.js?v=86';
 
 // All displayed values come from the selected period or earlier, even during replay.
@@ -27,13 +27,13 @@ export function createLens(root,tools){
   const head='<b>买卖盘变化</b><small>金额单位 · 万美元</small>';
   root.innerHTML=`
     <div class="ob-title"><h3>盘口拆解</h3><span id="obAsOf"></span>
-    <div class="ob-switch" aria-label="分析窗口"><button data-hours="1">1 小时</button><button data-hours="4">4 小时</button><button data-hours="24">24 小时</button><button data-hours="72">3 天</button><button data-hours="168">7 天</button></div></div>
+    <div class="ob-switch" aria-label="分析窗口"><button data-hours="1">1 小时</button><button data-hours="4">4 小时</button><button data-hours="12">12 小时</button><button data-hours="24">24 小时</button><button data-hours="72">3 天</button><button data-hours="168">7 天</button></div></div>
     <div id="obInsight"></div>
     <div class="ob-grid">
       <section class="ob-at"><div class="ob-sub">${head}</div>
         <div id="obScoreline"></div><div id="obAttribution"></div>
         <details><summary>买卖两侧分别贡献了多少？</summary>
-        按两端买卖金额对称拆分指数变化，买单增加或卖单减少会推高指数，四舍五入可能产生尾差。中间价和覆盖范围也可能变化。相同价档的增减见下方热力图。</details>
+        只在两端统计半径相同时拆分指数变化。买单增加或卖单减少会推高指数，四舍五入可能产生尾差。中间价也可能变化。相同价档的增减见下方热力图。</details>
       </section>
       <section class="ob-depth"><div class="ob-sub"><b>中间价附近的挂单</b><small>累计 · 万美元</small></div><div id="obBands"></div>
         <small>按各所中间价向两侧累计。覆盖不足时列出六所实际共同半径，各行可能相同，不能相加。</small>
@@ -76,7 +76,10 @@ export function createLens(root,tools){
     ids('obKey').innerHTML=VENUES.map((v,i)=>'<button type="button" data-series="'+i+'" class="ob-series ob-'+v+'" aria-pressed="'+!hidden.has(i)+'">'+NAMES[i]+'　'+score(latest.scores[i])+'</button>').join('')+'<small>50 分为均衡 · 点名称显隐曲线</small>';
     const out=ids('obAttribution');
     if(!d){
-      ids('obInsight').textContent='当前或对比时段可见挂单不足，无法拆分指数变化。';
+      const prior=model.levels(base?.row,venue);
+      ids('obInsight').textContent=prior&&curr.score!=null?
+        '统计半径从 '+radius(prior.span)+' 变为 '+radius(curr.span)+'，两个时段覆盖的价格范围不同，暂不拆分指数变化。':
+        '当前或对比时段可见挂单不足，无法拆分指数变化。';
       out.textContent='缺少可比数据，保留可见时段。';return;
     }
     const [b,s]=d.changes;

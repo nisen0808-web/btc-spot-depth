@@ -51,6 +51,7 @@ test('six historical counters use completed non-overlapping horizons, correct ve
   render(data,{idx:19,span:4});
   assert.equal(counters()[0],'0 / 0 次 · 样本不足');
   render(data,{idx:19,span:24});
+  assert.match(all('meta')[0].textContent,/最多能取 6 个不重叠样本/);
   assert.equal(counters()[0],'0 / 0 次 · 样本不足');
   const gap=rows(2);
   gap[1].mid=102;
