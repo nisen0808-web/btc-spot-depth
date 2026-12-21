@@ -1,8 +1,8 @@
-import {HOUR,SLOT,NAMES,VENUES,spanLabel,local} from './format.js?v=53';
+import {HOUR,SLOT,NAMES,VENUES,spanLabel,local} from './format.js?v=86';
 
-// Pure, time-bounded calculations. Never read past the selected ten-minute window.
+// Pure, time-bounded calculations. Never read past the selected window.
 function firstWindow(rows,idx){
-  const start=rows[idx].t-7*24*HOUR+SLOT;
+  const start=rows[idx].t-(SLOT===60?1:7)*24*HOUR+SLOT;
   let i=idx;
   while(i&&rows[i-1].t>=start)i--;
   return i;
@@ -123,7 +123,7 @@ export function createWallHistory(root,{rankValue,strength,onPick}){
   const grid=el('div','wh-grid');
   const meta=el('div','wh-meta');
   frequency.append(heading,meta,grid,info('样本怎么选？',
-    '回看所选时段及之前最多 7 天，按强弱指数低于 40、40 至 60、高于 60 分组。只取同组且已走完的连续区间，每次跳过已用起点和整个观察期。各期价格取 10 分钟中间价，六所合计取各所中间价的中位数。涨跌和振幅只反映这些均值的变化，无法捕捉时段内的实际高低点。振幅按最高与最低均值之差除以起点价格计算。买卖金额仅比较两端评分有效、统计半径相同且该侧初始金额大于零的样本。每项至少 10 次才显示比例。历史频率不代表未来概率。'));
+    '回看所选时段及之前的数据，分钟快照最多 24 小时，10 分钟均值最多 7 天，按强弱指数低于 40、40 至 60、高于 60 分组。只取同组且已走完的连续区间，每次跳过已用起点和整个观察期。各期价格取所选粒度的中间价，六所合计取各所中间价的中位数。涨跌和振幅只反映这些价格的变化，无法捕捉时段内的实际高低点。振幅按最高与最低观测价之差除以起点价格计算。买卖金额仅比较两端评分有效、统计半径相同且该侧初始金额大于零的样本。每项至少 10 次才显示比例。历史频率不代表未来概率。'));
 
   const ledger=el('section','wh-ledger');
   const tools=el('div','wh-title');
@@ -142,7 +142,7 @@ export function createWallHistory(root,{rankValue,strength,onPick}){
   prev.type=next.type='button';
   foot.append(prev,count,next);
   ledger.append(tools,summary,header,list,foot,info('如何理解记录中断和金额变化？',
-    '按同侧 500 美元价档统计 10 分钟挂单均值，连续超过门槛记为一段。持续时长按达标窗口数计算，不能证明挂单在窗口内始终存在。金额从首次达标到最近一次观测，不再达标时显示首次回落后的金额。≥ 为可见下限。缺测或覆盖不足以确认是否达标时，记录中断并保留最后可确认的金额。起点不清时标为至少。记录跟踪整个价档，不能据此判断成交或撤单。点一行回看最后达标的时段。'));
+    '按同侧 500 美元价档统计每个时段的挂单金额，连续超过门槛记为一段。持续时长按达标窗口数计算，不能证明挂单在窗口内始终存在。金额从首次达标到最近一次观测，不再达标时显示首次回落后的金额。≥ 为可见下限。缺测或覆盖不足以确认是否达标时，记录中断并保留最后可确认的金额。起点不清时标为至少。记录跟踪整个价档，不能据此判断成交或撤单。点一行回看最后达标的时段。'));
   root.replaceChildren(frequency,ledger);
 
   const scores=new WeakMap();
@@ -190,7 +190,7 @@ export function createWallHistory(root,{rankValue,strength,onPick}){
     const {rows,idx,span,venue}=config;
     title.textContent='同类盘口之后的 '+spanLabel(span);
     context.textContent=names[venue]+' · 截至 '+at(rows[idx].t+SLOT)+' GMT+8';
-    meta.textContent=(regime?'强弱指数 '+regime:'当前指数覆盖不足')+' · 近 '+(idx-first+1)+' 个十分钟样本 · '+
+    meta.textContent=(regime?'强弱指数 '+regime:'当前指数覆盖不足')+' · 近 '+(idx-first+1)+' 个 '+(SLOT/60)+' 分钟样本 · '+
       (venue==='all'?'中间价中位数':'中间价')+' · 历史发生次数 / 有效样本';
     const labels=['上探 ≥ 0.5%','下探 ≥ 0.5%','振幅 > 0.5%','期末上涨','买单减少 ≥ 30%','卖单增加 ≥ 30%'];
     const colors=['wh-bid','wh-ask','wh-neutral','wh-bid','wh-ask','wh-ask'];
@@ -212,15 +212,15 @@ export function createWallHistory(root,{rankValue,strength,onPick}){
     const {idx,rows,lows,venue,threshold}=settings;
     if(!rows?.[idx]){root.hidden=true;return}
     root.hidden=false;
-    const changed=!config||config.rows!==rows||config.idx!==idx||config.lows!==lows||
+    const changed=!config||config.slot!==SLOT||config.rows!==rows||config.idx!==idx||config.lows!==lows||
       config.venue!==venue||config.threshold!==threshold||config.selected!==rows[idx].t||
       config.first!==rows[0].t;
-    config={...settings,selected:rows[idx].t,first:rows[0].t};
+    config={...settings,slot:SLOT,selected:rows[idx].t,first:rows[0].t};
     renderFrequency();
     if(changed){
       events=whEpisodes(config,rankValue);
       summary.textContent=names[venue]+' · 每档超过 '+money.format(threshold/10000)+' 万美元 · 近 '+
-        (idx-firstWindow(rows,idx)+1)+' 个十分钟样本 · 点记录回看最后达标时段';
+        (idx-firstWindow(rows,idx)+1)+' 个 '+(SLOT/60)+' 分钟样本 · 点记录回看最后达标时段';
       page=0;
       renderList();
     }

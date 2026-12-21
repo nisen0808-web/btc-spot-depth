@@ -1,6 +1,6 @@
-import {HOUR,SLOT,VENUES} from './format.js?v=53';
+import {HOUR,SLOT,VENUES} from './format.js?v=86';
 
-// Every amount is an average for a closed ten-minute window. All times are UTC seconds.
+// Closed minute snapshots or ten-minute averages. All times are UTC seconds.
 export function bookModel({rankValue,strength,samePriceChange}){
   let cache=new WeakMap(),cachedLows,cachedLimits;
 

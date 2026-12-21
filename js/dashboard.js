@@ -1,8 +1,8 @@
-import { HOUR, SLOT,VENUES,NAMES,spanLabel, local, date, hour, rangeLabel, mark, num, usd, level, amount, total, full } from './format.js?v=53';
-import { stats as rangeStats, band, rankValue, depthRanks, pressureZone, strength, samePriceChange } from './metrics.js?v=53';
-import { createCharts } from './charts.js?v=53';
-import { createLens } from './book-lens.js?v=53';
-import { createWallHistory } from './wall-history.js?v=53';
+import { HOUR, SLOT,VENUES,NAMES,spanLabel, local, date, hour, rangeLabel, mark, num, usd, level, amount, total, full } from './format.js?v=86';
+import { stats as rangeStats, band, rankValue, depthRanks, pressureZone, strength, samePriceChange } from './metrics.js?v=86';
+import { createCharts } from './charts.js?v=86';
+import { createLens } from './book-lens.js?v=86';
+import { createWallHistory } from './wall-history.js?v=86';
 
 // Mount once, after every referenced data part has been checked.
 export function mount(DATA) {
@@ -55,7 +55,7 @@ function summary(r){
   }));
   $(prefix+'Info').textContent=d.reason?'':'买单 $'+num(d.side[0])+'　卖单 $'+num(d.side[2])+'　全部 $'+num(d.all);
  }
- $('closes').textContent='各所中间价均值　'+marketList(r.markets.map(m=>m.mid))+'　·　同步样本 '+r.n+'/10';
+ $('closes').textContent=(SLOT===60?'各所中间价　':'各所中间价均值　')+marketList(r.markets.map(m=>m.mid))+'　·　同步样本 '+r.n+'/'+(SLOT/60);
 }
 let idx=rows.length-1,anchor=idx,focus=-1,view;
 const trendTop=1398,trendBottom=1706;
@@ -112,7 +112,7 @@ const panelStep=520;
 function describe(r,j){
  const v=r.grid[j];
  if(!v)return level(lows[j])+'   未覆盖';
- return [level(lows[j])+'  '+(full(v)?'合计':'可见')+' $'+num(total(v))+' · '+r.n+'/10 次',
+ return [level(lows[j])+'  '+(full(v)?'合计':'可见')+' $'+num(total(v))+' · '+r.n+'/'+(SLOT/60)+' 次',
   '买单 '+amount(v[0])+'　卖单 '+amount(v[2])+' 美元',
   ...r.markets.map((m,i)=>{const a=band(m,lows[j]);return NAMES[i]+'  '+(!a?'—':(a.full?'':'* ')+'$'+num(a.buy+a.sell))})].join('\n');
 }
@@ -239,7 +239,7 @@ function rkConfig(){
 const rkNames={all:'六所合计',...Object.fromEntries(VENUES.map((id,i)=>[id,NAMES[i]]))};
 const rkShort=x=>Math.abs(x)<10000?'$'+num(Math.abs(x)):compact(Math.abs(x));
 const rkDelta=x=>(x>0?'+':x<0?'−':'')+rkShort(x);
-const rkDuration=a=>(a.limited?'至少 ':'')+a.hours*10+' 分钟';
+const rkDuration=a=>(a.limited?'至少 ':'')+a.hours*SLOT/60+' 分钟';
 const rkText=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el};
 const rkDate=t=>date(t)+' '+rangeLabel(t);
 function rkPanel(target,summary,side,result,cfg){
@@ -294,12 +294,14 @@ function rkDetail(){
  const paired=samePriceChange(rows[idx],rows[byTime.get(t-cfg.span*HOUR)],p,side,cfg.venue,$('deltaPolicy').value==='paired');
  if(paired?.partial)$('rkDetailText').textContent+='（整档） · 共同覆盖 '+paired.coverage+'，从 $'+num(paired.prev)+' 到 $'+num(paired.now)+'，变化 '+rkDelta(paired.delta)+' 美元';
  const trace=$('rkTrace');trace.replaceChildren();
- const values=Array.from({length:144},(_,i)=>check(t-(143-i)*SLOT));
+ const count=24*HOUR/SLOT,begin=t-(count-1)*SLOT;
+ trace.classList.toggle('minute',SLOT===60);
+ const values=Array.from({length:count},(_,i)=>check(begin+i*SLOT));
  const top=Math.max(1,...values.map(v=>v?.value||0));
  const descriptions=[];
  values.forEach((z,i)=>{
   const column=document.createElement('i');
-  column.title=rkDate(t-(143-i)*SLOT)+' · '+metric(z);descriptions.push(column.title);
+  column.title=rkDate(begin+i*SLOT)+' · '+metric(z);descriptions.push(column.title);
   if(!z)column.className='rkGap';
   else{
    column.style.height=100*z.value/top+'%';
@@ -308,15 +310,16 @@ function rkDetail(){
   trace.appendChild(column);
  });
  trace.setAttribute('aria-label',descriptions.join('；'));
- $('rkEnds').replaceChildren(rkText('span',date(t-143*SLOT)+' '+hour(t-143*SLOT)),rkText('span','每柱 10 分钟 · 斜纹无同侧数据 · 橙边部分可见'),rkText('span',date(t+SLOT)+' '+hour(t+SLOT)));
+ $('rkEnds').replaceChildren(rkText('span',date(begin)+' '+hour(begin)),rkText('span','每柱 '+(SLOT/60)+' 分钟 · 斜纹无同侧数据 · 橙边部分可见'),rkText('span',date(t+SLOT)+' '+hour(t+SLOT)));
  $('rkApply').textContent='上图查看六所'+(side===0?'买单':'卖单');
 }
 const changes=$('deltaPlot'),nearColor='#00765f',farColor='#b21850';
 let pressureView,changeRows=[];
 function pressureViewFor(cfg){
  const t=rows[idx].t,at=h=>strength(rows[byTime.get(t-Math.round(h*HOUR))],cfg.venue);
- const history=Array.from({length:145},(_,k)=>at((144-k)/6));
- const now=history[144],base=history[144-Math.round(cfg.span*6)];
+ const count=24*HOUR/SLOT;
+ const history=Array.from({length:count+1},(_,k)=>at((count-k)*SLOT/HOUR));
+ const now=history[count],base=history[count-Math.round(cfg.span*HOUR/SLOT)];
  const score=now.score,delta=score==null||base.score==null||base.span!==now.span?null:score-base.score;
  const limit=Number($('deltaScope').value),paired=$('deltaPolicy').value==='paired';
  const sides=[0,2].map(side=>{
@@ -469,7 +472,7 @@ function init(){
  initHourTools();
  $('status').textContent=DATA.status;
  $('budget').textContent=DATA.budget;
- $('generated').textContent='GMT+8 · 每 10 分钟自动核对，已完成的时段才计入。';
+ $('generated').textContent='GMT+8 · 每 '+(SLOT/60)+' 分钟自动核对，已完成的时段才计入。';
  lows.forEach((p,j)=>{const el=document.createElement('option');el.value=j;el.textContent=level(p);$('tier').appendChild(el)});
  $('trendMode').value='bid';
  initZones();initPressure();
@@ -514,19 +517,21 @@ const { layout, draw, drawPhone, drawChanges, savePicture } = createCharts({
  selection: () => ({idx, anchor, focus, view, trend, lower, upper, askLower, askUpper, pressureView, rkCache})
 });
 init();
-// Preserve the time and price being inspected as the seven-day window rolls.
+// Preserve the inspected time while following updates to the same series.
 return next=>{
- if(next.end<=DATA.end)return;
- const following=idx===rows.length-1,chosen=rows[idx].t,price=lows[focus];
+ const switched=next.slot!==DATA.slot;
+ if(!switched&&next.end<=DATA.end)return;
+ const following=switched||idx===rows.length-1,chosen=rows[idx].t,price=lows[focus];
  rows.splice(0,rows.length,...next.rows);
  lows.splice(0,lows.length,...next.lows);
  byTime.clear();rows.forEach((r,i)=>byTime.set(r.t,i));
+ DATA.slot=next.slot;DATA.status=next.status;
  DATA.generated=next.generated;DATA.target=next.target;DATA.end=next.end;
  $('pickHour').replaceChildren();initHourTools();
  $('tier').replaceChildren();
  lows.forEach((p,j)=>{const opt=document.createElement('option');opt.value=j;opt.textContent=level(p);$('tier').appendChild(opt)});
  $('time').max=rows.length-1;
- $('generated').textContent=!following&&!byTime.has(chosen)?'原时段已超出历史范围，已移至最早可见时段。':'GMT+8 · 每 10 分钟自动核对，已完成的时段才计入。';
+ $('generated').textContent=!following&&!byTime.has(chosen)?'原时段已超出历史范围，已移至最早可见时段。':'GMT+8 · 每 '+(SLOT/60)+' 分钟自动核对，已完成的时段才计入。';
  rkCache=rkPicked=trend=null;
  show(following?rows.length-1:(byTime.get(chosen)??0),lows.indexOf(price),true);
 };

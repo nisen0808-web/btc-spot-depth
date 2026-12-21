@@ -1,0 +1,5 @@
+body{margin:0;background:#f5f8fb;color:#16304c;font:16px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1650px;margin:auto;padding:1vw 2vw}
+nav{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:8px}
+nav a{color:#006a59;text-decoration:none}
+nav span{color:#506581;margin-left:auto}

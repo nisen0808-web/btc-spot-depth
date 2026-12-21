@@ -1,11 +1,31 @@
-import './comments.js?v=53';
-import { loadSnapshot,nextTen } from './data.js?v=53';
-import { mount } from './dashboard.js?v=53';
-import { local,SLOT } from './format.js?v=53';
+import './comments.js?v=86';
+import { loadSnapshot,nextBatch } from './data.js?v=86';
+import { mount } from './dashboard.js?v=86';
+import { local,SLOT,setSlot,sampling } from './format.js?v=86';
 
 const el=id=>document.getElementById(id),main=document.querySelector('main');
 const status=el('status'),loading=el('loading'),button=el('checkHour'),retry=el('retry');
+const resolution=el('resolution');
 let data,apply,busy=false,due=0;
+resolution.value='60';
+function display(next){
+ if(!next)return;
+ if(!data||data.slot!==next.slot){
+  setSlot(next.slot);
+  for(const option of el('span').options)
+   option.hidden=option.disabled=SLOT===60&&Number(option.value)>24;
+  if(SLOT===60&&Number(el('span').value)>24)el('span').value='24';
+  for(const id of ['topSpan','rkSpan']){
+   const select=el(id);
+   for(const option of select.options)
+    option.hidden=option.disabled=Number(option.value)*3600<SLOT;
+   select.value=String(SLOT/3600);
+  }
+ }
+ main.hidden=false;loading.hidden=true;
+ if(!data){apply=mount(next);data=next}
+ else apply(next);
+}
 function freshness(){
  const last=data.rows.at(-1),behind=Math.max(data.target,Math.floor(Date.now()/1000/SLOT)*SLOT-SLOT)-last.t;
  const stamp=el('dataTime');
@@ -14,29 +34,39 @@ function freshness(){
 }
 async function sync(manual=false){
  if(busy||(!manual&&(document.hidden||Date.now()<due)))return;
- busy=true;button.disabled=true;retry.disabled=true;
+ busy=true;button.disabled=retry.disabled=resolution.disabled=true;
+ const requested=Number(resolution.value);
+ const update=slot=>data?.slot===slot?nextBatch(data):loadSnapshot(slot);
  try{
-  if(!data){
-   const first=await loadSnapshot();
-   main.hidden=false;loading.hidden=true;
-   apply=mount(first);data=first;
-  }else{
-   const delta=await nextTen(data);
-   if(delta)apply(delta);
+  let next;
+  try{
+   next=await update(requested);
+  }catch(error){
+   // Never replace an open minute chart with longer averages during an outage.
+   if(requested!==60||data?.slot===60)throw error;
+   if(!data)el('loadingText').textContent='分钟快照暂不可用，正在载入 10 分钟均值…';
+   if(!data||Date.now()>=(data.end+600)*1000)next=await update(600);
   }
+  display(next);
   freshness();
-  status.textContent='六所直采 · 10 分钟均值 · 已核对 '+local(Date.now()/1000).slice(-5);
-  due=Math.max(Date.now()+30000,(data.end+SLOT)*1000+4000);
+  const fallback=requested!==SLOT;
+  status.textContent=(fallback?'1 分钟暂不可用，当前显示 ':'六所直采 · ')+sampling()+' · 已核对 '+local(Date.now()/1000).slice(-5);
+  due=fallback?Date.now()+60000:Math.max(Date.now()+15000,(data.end+SLOT)*1000+4000);
  }catch{
   due=Date.now()+30000;
   if(data){
-   freshness();status.textContent='暂时无法同步 · 保留上次数据，稍后自动重试';
+   freshness();status.textContent=requested/60+' 分钟暂时无法同步 · 保留原有 '+sampling()+'，稍后自动重试';
   }else{
    main.hidden=true;loading.hidden=false;retry.hidden=false;
-   el('loadingText').textContent='暂未收到完整的六所 10 分钟数据，稍后自动重试。';
+   el('loadingText').textContent='暂未收到完整的六所挂单数据，稍后自动重试。';
   }
- }finally{busy=false;button.disabled=false;retry.disabled=false}
+ }finally{
+  if(data)el('resolutionHint').textContent=requested!==SLOT?'当前显示 '+sampling()+' · 自动重试 '+sampling(requested):
+   SLOT===60?'近 24 小时 · 3 天和 7 天请切到 10 分钟':'近 7 天 · 每段至少 8 次同步观测';
+  busy=false;button.disabled=retry.disabled=resolution.disabled=false;
+ }
 }
+resolution.onchange=()=>sync(true);
 button.onclick=retry.onclick=()=>sync(true);
 el('end').addEventListener('click',()=>sync());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});

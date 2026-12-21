@@ -77,6 +77,6 @@
  #obScoreline{gap:6px;font-size:13px}
  #obScoreline strong{font-size:26px}
  #obLens .ob-title h3{width:100%;font-size:19px}
- #obLens .ob-switch{width:100%}
- #obLens .ob-switch button{flex:1}
+ #obLens .ob-switch{width:100%;flex-wrap:wrap}
+ #obLens .ob-switch button{flex:1 0 auto;padding:6px;white-space:nowrap;min-height:40px}
 }

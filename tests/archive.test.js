@@ -1,13 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadSnapshot, parseBatch, mergeBatch, nextTen } from '../js/data.js';
+import { loadSnapshot, parseBatch, mergeBatch, nextBatch } from '../js/data.js';
 import { SLOT, VENUES, rangeLabel, spanLabel } from '../js/format.js';
 import { stats, rankValue, samePriceChange, depthRanks, strength, pressureZone } from '../js/metrics.js';
+import { readFileSync } from 'node:fs';
+import { setSlot, rangeLabel as slotLabel } from '../js/format.js?v=86';
+import { bookModel } from '../js/book-model.js';
 
 const MS = 600000;
 const start = Date.UTC(2024, 0, 1, 15, 50);
 const venues = ['binance','coinbase','okx','bybit','kraken','upbit'];
 const endpoint = 'https://btc-spot-minute-sg-0qlf.onrender.com/public-ten/latest';
+const minuteEndpoint=endpoint.replace('public-ten','public-minute');
+const minute=60000;
+
+function minutes(samples=[1],at=start){
+  const q=batch(samples.map(n=>n?10:0),at);
+  q.interval=minute;
+  q.end=at+samples.length*minute;
+  q.rows.forEach((r,i)=>{r[0]=at+i*minute;r[1]=samples[i]});
+  return q;
+}
 
 // Wire times are milliseconds. The dashboard uses UTC seconds and $500 bins.
 function batch(samples = [10], at = start) {
@@ -65,7 +78,7 @@ test('invalid schemas, unfinished periods, malformed coverage and duplicate pric
   for (const mutate of invalid) {
     const q = batch();
     mutate(q);
-    assert.throws(() => parseBatch(q), /Invalid ten-minute depth/, String(mutate));
+    assert.throws(() => parseBatch(q), /Invalid public depth/, String(mutate));
   }
   assert.throws(() => parseBatch(batch([10], Math.ceil(Date.now()/MS)*MS)));
   assert.throws(() => parseBatch(batch(Array(1009).fill(0))));
@@ -149,13 +162,133 @@ test('refresh reads only the public ten-minute endpoint, appends deltas and pres
     return q ? Response.json(q) : new Response(null,{status:503});
   });
   const first = await loadSnapshot();
-  const next = await nextTen(first);
+  const next = await nextBatch(first);
   assert.deepEqual(next.rows.map(r=>r.t), [start/1000,start/1000+SLOT]);
   assert.equal(next.end, start/1000+3*SLOT);
-  assert.equal(await nextTen(next), null);
-  await assert.rejects(nextTen(next));
-  await assert.rejects(nextTen(next));
+  assert.equal(await nextBatch(next), null);
+  await assert.rejects(nextBatch(next));
+  await assert.rejects(nextBatch(next));
   assert.equal(next.rows.length, 2);
   assert.deepEqual(calls, [endpoint, endpoint+'?after='+(start+MS),
     ...Array(3).fill(endpoint+'?after='+(start+3*MS))]);
+});
+
+test('minute series validates closed six-venue slots and cannot mix resolutions',()=>{
+  assert.throws(()=>parseBatch(minutes(),600));
+  assert.throws(()=>parseBatch(batch(),60));
+  assert.throws(()=>parseBatch(minutes([2]),60));
+  assert.throws(()=>parseBatch(minutes([1],Math.ceil(Date.now()/minute)*minute),60));
+  assert.throws(()=>parseBatch(minutes(Array(1442).fill(0)),60));
+  const q=minutes([0]);
+  q.rows[0][1]=1;
+  assert.throws(()=>parseBatch(q,60));
+  const incomplete=minutes();
+  incomplete.rows[0][3].pop();
+  assert.throws(()=>parseBatch(incomplete,60));
+  const ten=mergeBatch(null,parseBatch(batch()));
+  assert.throws(()=>mergeBatch(ten,parseBatch(minutes(),60)));
+  assert.throws(()=>setSlot(5));
+});
+
+test('minute timeline preserves gaps and wall duration, uses the exact 24h baseline',t=>{
+  setSlot(60);t.after(()=>setSlot(600));
+  assert.equal(spanLabel(1/60),'1 分钟');
+  assert.equal(slotLabel(start/1000+9*60),'23:59–次日 00:00');
+  const q=minutes(Array(1441).fill(1));
+  q.rows[1438]=[start+1438*minute,0,null,null];
+  q.rows.at(-1)[3][0][3][0][1]+=60;
+  const data=mergeBatch(null,parseBatch(q,60));
+  const {rows,lows}=data,idx=rows.length-1;
+  assert.equal(rows.length,1440);
+  assert.equal(data.target-rows[0].t,86400);
+  const ranks=depthRanks(rows,lows,idx,24,0,'all',550);
+  assert.equal(ranks.up[0].delta,60);
+  assert.equal(ranks.walls[0].hours,2);
+  const model=bookModel({rankValue,strength,samePriceChange});
+  const selection={rows,lows,idx,venue:'all',span:1/60,paired:true};
+  const {columns}=model.timeline(selection,1);
+  assert.equal(columns.length,60);
+  assert.equal(columns.at(-3).entry,null);
+  assert.equal(columns.at(-2).cells.size,0);
+  assert.equal(columns.at(-1).cells.get(39500)[0].delta,60);
+  const later=mergeBatch(data,parseBatch(minutes([1],q.end),60));
+  assert.equal(later.rows[0].t,start/1000+60);
+  assert.equal(later.target-later.rows[0].t,86400);
+});
+
+test('minute refresh, temporary ten-minute fallback, switch back, and offline retention',async t=>{
+  t.mock.method(Date,'now',()=>start+10*minute+5000);
+  const replies=[null,batch(),minutes(Array(10).fill(1)),null,minutes([1],start+10*minute),batch()];
+  const calls=[];
+  t.mock.method(globalThis,'fetch',async (url,opts)=>{
+    calls.push(url);
+    assert.equal(opts.credentials,'omit');
+    const data=replies.shift();
+    return data?Response.json(data):new Response(null,{status:503});
+  });
+  // Exercise the real dashboard, mobile chart and controls without a browser or network.
+  const elements=new Map(),labels=[],exports=[];
+  const empty=()=>{};
+  const element=id=>{
+    if(elements.has(id))return elements.get(id);
+    const item={
+      id,children:[],options:[],dataset:{},textContent:'',href:'',width:2560,height:2520,clientWidth:380,
+      style:{setProperty:empty},classList:{toggle:empty},lastElementChild:{setAttribute:empty},
+      append(...children){this.children.push(...children)},appendChild(node){this.append(node)},
+      replaceChildren(...children){this.children=children},
+      setAttribute:empty,addEventListener:empty,querySelectorAll:()=>[],querySelector:selector=>element(selector.slice(1)),
+      getBoundingClientRect:()=>({width:380}),
+      toBlob(callback,type){exports.push({width:this.width,height:this.height,type});callback(null)},
+      getContext(){return new Proxy({canvas:this,fillText:text=>labels.push(text),measureText:()=>({width:500})},
+        {get:(ctx,key)=>ctx[key]??empty})}
+    };
+    elements.set(id,item);return item;
+  };
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  assert.match(html,/href="\.\/perpetual\.html"/);
+  for(const [,id,contents] of html.matchAll(/<select id="(\w+)"[^>]*>([^]*?)<\/select>/g)){
+    const select=element(id);
+    for(const [,value] of contents.matchAll(/<option value="([^"]+)"/g))select.options.push({value});
+  }
+  element('span').value='24';
+  globalThis.document={getElementById:element,querySelector:element,createElement:()=>element(Symbol()),addEventListener:empty};
+  globalThis.window={addEventListener:empty,setInterval:empty};
+  t.after(()=>{delete globalThis.document;delete globalThis.window;setSlot(600)});
+  await import('../js/main.js');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.match(element('status').textContent,/1 分钟暂不可用，当前显示 10 分钟均值/);
+  assert.match(element('resolutionHint').textContent,/当前显示 10 分钟均值/);
+  assert.equal(element('pickHour').children.length,1);
+  assert.equal(element('rkSpan').value,String(1/6));
+  await element('checkHour').onclick();
+  assert.match(element('status').textContent,/1 分钟快照/);
+  assert.equal(element('pickHour').children.length,10);
+  assert.equal(element('rkSpan').value,String(1/60));
+  assert.equal(element('span').options.at(-1).disabled,true);
+  assert.ok(labels.some(text=>text.includes('1 分钟快照')));
+  labels.length=0;
+  element('saveBook').onclick();
+  assert.equal(exports.length,1);
+  assert.equal(exports[0].type,'image/png');
+  assert.ok(labels.includes('@PhyrexNi'));
+  assert.ok(labels.some(text=>text.includes('1 分钟快照')));
+  assert.ok(labels.every(text=>!text.includes('10 分钟均值')));
+  await element('checkHour').onclick();
+  assert.match(element('status').textContent,/保留原有 1 分钟快照/);
+  assert.equal(element('pickHour').children.length,10);
+  Date.now.mock.mockImplementation(()=>start+11*minute+5000);
+  await element('checkHour').onclick();
+  assert.equal(element('pickHour').children.length,11);
+  element('resolution').value='600';
+  await element('resolution').onchange();
+  assert.match(element('status').textContent,/10 分钟均值/);
+  assert.equal(element('pickHour').children.length,1);
+  assert.equal(element('span').options.at(-1).disabled,false);
+  labels.length=0;
+  element('saveChange').onclick();
+  assert.equal(exports.length,2);
+  assert.ok(labels.some(text=>text.includes('10 分钟均值')));
+  assert.ok(labels.every(text=>!text.includes('1 分钟快照')));
+  assert.deepEqual(calls,[minuteEndpoint+'?count=1441',endpoint,minuteEndpoint+'?count=1441',
+    ...Array(2).fill(minuteEndpoint+'?after='+(start+10*minute)),endpoint]);
 });

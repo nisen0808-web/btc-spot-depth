@@ -1,10 +1,11 @@
-import {SLOT,VENUES} from './format.js?v=53';
+import {VENUES,sampling} from './format.js?v=86';
 export const ENDPOINT='https://btc-spot-minute-sg-0qlf.onrender.com/public-ten/latest';
-const MS=SLOT*1000;
+export const MINUTE_ENDPOINT='https://btc-spot-minute-sg-0qlf.onrender.com/public-minute/latest';
+// Include one extra snapshot so the latest minute has an exact 24h reference.
+const limit=slot=>slot===60?1441:1008;
 const price=x=>Number.isFinite(x)&&x>0&&x<1e7;
 const amount=x=>Number.isFinite(x)&&x>=0&&x<=1e14;
-const time=x=>Number.isSafeInteger(x)&&x>0&&x%MS===0;
-const check=ok=>{if(!ok)throw Error('Invalid ten-minute depth')};
+const check=ok=>{if(!ok)throw Error('Invalid public depth')};
 
 function market(entry,i){
  check(Array.isArray(entry)&&entry.length===5);
@@ -24,16 +25,19 @@ function market(entry,i){
  }
  return {id:VENUES[i],mid,lo,hi,bins,extra};
 }
-export function parseBatch(q){
+export function parseBatch(q,slot=600){
+ check(slot===600||slot===60);
+ const MS=slot*1000,minute=slot===60;
+ const time=x=>Number.isSafeInteger(x)&&x>0&&x%MS===0;
  check(q?.version===1&&q.interval===MS&&q.step===500&&Array.isArray(q.venues)&&q.venues.join()===VENUES.join()&&q.venues.length===6);
- check(time(q.start)&&time(q.end)&&q.end<=Date.now()+30000&&Array.isArray(q.rows)&&q.rows.length<=1008&&q.rows.length*MS===q.end-q.start);
+ check(time(q.start)&&time(q.end)&&q.end<=Date.now()+30000&&Array.isArray(q.rows)&&q.rows.length<=limit(slot)&&q.rows.length*MS===q.end-q.start);
  const rows=[];
  for(const [i,r] of q.rows.entries()){
   check(Array.isArray(r)&&r.length===4);
   const [t,n,depth,entries]=r;
-  check(t===q.start+i*MS&&Number.isInteger(n)&&n>=0&&n<=10);
-  if(!entries){check(entries===null&&depth===null);continue}
-  check(n>=8&&Array.isArray(entries)&&entries.length===6);
+  check(t===q.start+i*MS&&Number.isInteger(n)&&n>=0&&n<=slot/60);
+  if(!entries){check(entries===null&&depth===null&&(!minute||n===0));continue}
+  check(n>=(minute?1:8)&&Array.isArray(entries)&&entries.length===6);
   const markets=entries.map(market);
   if(depth!==null){
    check(Array.isArray(depth)&&depth.length===2&&depth[0]>0&&depth[0]<=.01000001&&Array.isArray(depth[1])&&depth[1].length===6);
@@ -42,7 +46,7 @@ export function parseBatch(q){
   const mids=markets.map(m=>m.mid).sort((a,b)=>a-b);
   rows.push({t:t/1000,n,markets,mid:(mids[2]+mids[3])/2,depth});
  }
- return {rows,start:q.start/1000,end:q.end/1000};
+ return {slot,rows,start:q.start/1000,end:q.end/1000};
 }
 // Keep a missing source distinct from a zero inside an observed book.
 function grid(r,p){
@@ -57,10 +61,12 @@ function grid(r,p){
  return seen?[b/100,0,s/100,complete,seen]:null;
 }
 export function mergeBatch(prev,batch){
+ const {slot}=batch;
+ check(!prev||prev.slot===slot);
  if(prev&&batch.end<prev.end)return null;
- const oldest=batch.end-1008*SLOT;
+ const oldest=batch.end-limit(slot)*slot;
  const rows=[...(prev?.rows||[]).filter(r=>r.t>=oldest&&r.t<batch.start),...batch.rows];
- check(rows.length&&rows.length<=1008);
+ check(rows.length&&rows.length<=limit(slot));
  let lo=Infinity,hi=0;
  for(const r of rows)for(const m of r.markets){
   lo=Math.min(lo,Math.floor(m.lo/500)*500);hi=Math.max(hi,Math.ceil(m.hi/500)*500);
@@ -70,21 +76,24 @@ export function mergeBatch(prev,batch){
  for(const r of rows)if(!r.grid||r.base!==lo||r.grid.length!==lows.length){
   r.grid=lows.map(p=>grid(r,p));r.base=lo;
  }
- return {rows,lows,end:batch.end,target:batch.end-SLOT,generated:batch.end,
-  status:'六所直采 · 10 分钟均值',budget:''};
+ return {slot,rows,lows,end:batch.end,target:batch.end-slot,generated:batch.end,
+  status:'六所直采 · '+sampling(slot),budget:''};
 }
-async function fetchBatch(query=''){
- const res=await fetch(ENDPOINT+query,{credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(35000)});
+async function fetchBatch(slot,query=''){
+ check(slot===60||slot===600);
+ const endpoint=slot===60?MINUTE_ENDPOINT:ENDPOINT;
+ const res=await fetch(endpoint+query,{credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(35000)});
  check(res.ok);
- return parseBatch(await res.json());
+ return parseBatch(await res.json(),slot);
 }
-export async function loadSnapshot(){
- return mergeBatch(null,await fetchBatch());
+export async function loadSnapshot(slot=600){
+ return mergeBatch(null,await fetchBatch(slot,slot===60?'?count=1441':''));
 }
-export async function nextTen(state){
- const query=Date.now()/1000-state.end>1007*SLOT?'':'?after='+(state.end*1000);
- const batch=await fetchBatch(query);
+export async function nextBatch(state){
+ const {slot}=state;
+ if(Date.now()/1000-state.end>(limit(slot)-1)*slot)return loadSnapshot(slot);
+ const batch=await fetchBatch(slot,'?after='+(state.end*1000));
  if(batch.end<=state.end)return null;
- if(batch.start>state.end)return loadSnapshot();
+ if(batch.start>state.end)return loadSnapshot(slot);
  return mergeBatch(state,batch);
 }

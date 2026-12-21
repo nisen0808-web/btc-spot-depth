@@ -1,5 +1,5 @@
-import {bookModel} from './book-model.js?v=53';
-import {local,VENUES,NAMES,spanLabel} from './format.js?v=53';
+import {bookModel} from './book-model.js?v=86';
+import {local,SLOT,VENUES,NAMES,spanLabel} from './format.js?v=86';
 
 // All displayed values come from the selected period or earlier, even during replay.
 export function createLens(root,tools){
@@ -27,7 +27,7 @@ export function createLens(root,tools){
   const head='<b>买卖盘变化</b><small>金额单位 · 万美元</small>';
   root.innerHTML=`
     <div class="ob-title"><h3>盘口拆解</h3><span id="obAsOf"></span>
-    <div class="ob-switch" aria-label="分析窗口"><button data-hours="24">24 小时</button><button data-hours="72">3 天</button><button data-hours="168">7 天</button></div></div>
+    <div class="ob-switch" aria-label="分析窗口"><button data-hours="1">1 小时</button><button data-hours="4">4 小时</button><button data-hours="24">24 小时</button><button data-hours="72">3 天</button><button data-hours="168">7 天</button></div></div>
     <div id="obInsight"></div>
     <div class="ob-grid">
       <section class="ob-at"><div class="ob-sub">${head}</div>
@@ -41,19 +41,19 @@ export function createLens(root,tools){
     </div>
     <section class="ob-section"><div class="ob-sub"><b>六所强弱走势</b><span id="obSpread"></span></div>
       <div id="obKey"></div>
-      <svg id="obDivergence" tabindex="0" role="img" aria-label="六所强弱指数，左右键每次移动 10 分钟"></svg>
+      <svg id="obDivergence" tabindex="0" role="img" aria-label="六所强弱指数，左右键每次移动一个时段"></svg>
       <output id="obDivRead"></output></section>
     <section class="ob-section"><div class="ob-sub"><b>价格与最大挂单价档</b><span id="obClose"></span></div>
       <div class="ob-key"><i></i>中间价 <i></i>最大买单档 <i></i>最大卖单档 <small>圆点越大，挂单越多</small></div>
       <div class="ob-walls" id="obWalls"></div>
       <svg id="obFlow" tabindex="0" role="img" aria-label="价格与最大买卖档的移动轨迹，左右键查时刻，点圆点或回车定位"></svg>
       <output id="obFlowRead"></output>
-      <small>每 10 分钟分别找出买卖两侧金额最大的可见 500 美元档。圆点标在价档中间，空心点为覆盖不全。价档移动不能证明同一笔订单改价。</small></section>
+      <small>每个时段分别找出买卖两侧金额最大的可见 500 美元档。圆点标在价档中间，空心点为覆盖不全。价档移动不能证明同一笔订单改价。</small></section>
     <section class="ob-section"><div class="ob-sub"><b>挂单增减热力图</b><button id="obWide" type="button">展开所有价档</button></div>
       <div class="ob-key ob-heat-key"><i></i>增加 <i></i>减少 <i></i>持平 <i></i>不可比 <span id="obPolicy"></span></div>
-      <svg id="obHeat" tabindex="0" role="img" aria-label="每 10 分钟挂单金额增减，上下键查价格，左右键查时间，回车定位"></svg>
+      <svg id="obHeat" tabindex="0" role="img" aria-label="各时段挂单金额增减，上下键查价格，左右键查时间，回车定位"></svg>
       <output id="obHeatRead"></output>
-      <small>每列 10 分钟。买卖两侧都有变化时，上半格显示卖单，下半格显示买单。色深按金额差的平方根缩放，斜线为部分覆盖。点选查看同方向、相同可见范围的变化。</small>
+      <small>每列为一个时段。买卖两侧都有变化时，上半格显示卖单，下半格显示买单。色深按金额差的平方根缩放，斜线为部分覆盖。点选查看同方向、相同可见范围的变化。</small>
     </section>
     <div class="ob-tail"><button id="obLocate" type="button">在主图定位</button><span id="obLocation"></span><a href="#obRecords">大额记录与历史频率 ↓</a></div>`;
   let target=null;
@@ -252,6 +252,8 @@ export function createLens(root,tools){
     if(!settings)return;
     const {idx,rows,venue,span}=settings;
     ids('obAsOf').textContent=names[venue]+' · '+clock(rows[idx].t)+'起 · GMT+8 · 较 '+spanLabel(span)+'前';
+    if(SLOT===60&&hours>24)hours=24;
+    for(const b of root.querySelectorAll('[data-hours]'))b.hidden=SLOT===60&&+b.dataset.hours>24;
     timeSeries=model.timeline(settings,hours);
     for(const b of root.querySelectorAll('[data-hours]'))b.setAttribute('aria-pressed',String(+b.dataset.hours===hours));
     attribution(); depth(); walls(); plots();
@@ -279,7 +281,7 @@ export function createLens(root,tools){
     lastWidth=w;
   }).observe(root);
   return opts=>{
-    const next=[opts.idx,opts.venue,opts.span,opts.paired,opts.rows.length,opts.rows[opts.idx]?.t].join('/');
+    const next=[SLOT,opts.idx,opts.venue,opts.span,opts.paired,opts.rows.length,opts.rows[opts.idx]?.t].join('/');
     if(next===drawKey&&settings?.rows===opts.rows&&settings?.lows===opts.lows)return;
     settings=opts;drawKey=next;render();
   };

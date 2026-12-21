@@ -1,0 +1,19 @@
+.f86{color:#142c48;background:#fff;border:1px solid #d8e2ef;border-radius:12px;padding:clamp(12px,2vw,24px);margin:16px auto 26px;line-height:1.55;min-width:0;font-variant-numeric:tabular-nums}
+.f86 .fbar{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px}
+.f86 .fbar h2{margin:0 auto 0 0;font-size:clamp(21px,2.2vw,31px)}
+.f86 label{display:flex;gap:6px;align-items:center;font-size:14px}
+.f86 button,.f86 select,.f86 a{font:inherit;color:#163956;background:white;border:1px solid #c8d7ea;border-radius:7px;padding:8px 12px;cursor:pointer}
+.f86 button:last-child{background:#173653;color:white}
+.f86 button:disabled{opacity:.5;cursor:default}
+.f86 .fstatus,.f86 p{font-size:14px;color:#536b87;margin:10px 0;overflow-wrap:anywhere}
+.f86 .fstatus{border-left:3px solid #007a6c;background:#f1f7fa;padding:8px 12px}
+.f86 .fstatus[data-error="true"]{border-color:#bd6311;color:#8d450f;background:#fff6eb}
+.f86 .fscroll{overflow-x:auto}
+.f86 canvas{display:block;width:100%;height:auto;min-width:950px;cursor:crosshair;touch-action:pan-x pan-y}
+.f86 .fpoint{font-size:15px;color:#193550;border-block:1px solid #dde5ef;padding:9px 0}
+.f86 details{margin-top:8px;font-size:14px}
+.f86 summary{cursor:pointer;font-weight:650}
+.f86 table{font-size:14px;width:100%;border-collapse:collapse;min-width:620px}
+.f86 td,.f86 th{padding:7px;text-align:right;border-bottom:1px solid #e2eaf4}
+.f86 td:first-child,.f86 th:first-child{text-align:left}
+@media(max-width:650px){.f86 .fbar h2{width:100%}.f86 .fbar{gap:7px}.f86 label{font-size:13px}.f86 button,.f86 select{padding:6px 8px;font-size:14px}}

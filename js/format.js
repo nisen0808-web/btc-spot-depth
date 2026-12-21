@@ -1,7 +1,14 @@
-const HOUR=3600, SLOT=600;
+const HOUR=3600;
+let SLOT=600;
+// Only the dashboard switches this binding, after a new data set has validated.
+export function setSlot(seconds){
+ if(seconds!==60&&seconds!==600)throw Error('Unsupported interval');
+ SLOT=seconds;
+}
+export const sampling=(slot=SLOT)=>slot===60?'1 分钟快照':'10 分钟均值';
 const VENUES=['binance','coinbase','okx','bybit','kraken','upbit'];
 const NAMES=['Binance','Coinbase','OKX','Bybit','Kraken','Upbit'];
-const spanLabel=h=>h<1?'10 分钟':h+' 小时';
+const spanLabel=h=>h<1?Math.round(h*60)+' 分钟':h+' 小时';
 const local=t=>new Date((t+8*HOUR)*1000).toISOString().slice(0,16).replace('T',' ');
 const date=t=>local(t).slice(5,10).replace('-','/'),hour=t=>local(t).slice(-5);
 const rangeLabel=t=>hour(t)+'–'+(hour(t+SLOT)==='00:00'?'次日 ':'')+hour(t+SLOT);
