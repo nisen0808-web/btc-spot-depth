@@ -98,3 +98,145 @@ test('public entry only requests the minute resource, without credentials',async
   assert.deepEqual(requests,['https://btc-spot-minute-sg-0qlf.onrender.com/public-minute/perps?count=60']);
   assert.doesNotMatch(source('fast86')+source('minute90'),/\bfetch\s*\(|glassnode|leverage\s*=/i);
 });
+
+function sixSources(count=60){
+  const v=payload(count);
+  const empty=kind=>({kind,n:0,covered:12,long:0,short:0});
+  for(const r of v.rows){
+    r.force={n:0,covered:12,long:0,short:0};
+    r.liquidations={
+      binance:empty('fill'),kraken:empty('fill'),deribit:empty('fill'),
+      bybit:empty('bankruptcy'),okx:empty('order'),
+      hyperliquid:{kind:'sample',n:0,covered:0,long:null,short:null}
+    };
+  }
+  const r=v.rows.at(-1),d=r.liquidations;
+  r.force={long:16.64,short:1352,n:6,covered:8};
+  d.binance={...r.force,kind:'fill',bands:r.bands};
+  d.deribit={kind:'fill',n:1,long:.23,short:0,covered:12,bands:[[45100,23,0,1,0]]};
+  d.kraken={kind:'fill',n:2,long:1.5,short:2.01,covered:12};
+  d.okx={kind:'order',n:1,long:0,short:2900,covered:12,bands:[[45200,0,290000,0,1]]};
+  d.bybit={kind:'bankruptcy',n:1,long:4000,short:0,covered:12,bands:[[45200,400000,0,1,0]]};
+  d.hyperliquid={kind:'sample',n:12,long:3000,short:0,covered:0,bands:[[45200,300000,0,12,0]]};
+  return v;
+}
+test('minute sources cannot relabel orders, estimates or samples as fills or invent coverage',()=>{
+  validate(sixSources(),60,end+12000);
+  for(const edit of [
+    d=>delete d.kraken,d=>d.kraken.id='raw',d=>d.bybit.kind='fill',d=>d.okx.kind='fill',
+    d=>d.hyperliquid.covered=1,d=>d.hyperliquid.kind='fill',d=>d.hyperliquid.n=13,
+    d=>d.hyperliquid.kind='unsupported',d=>d.deribit.covered=13,d=>d.binance.n=-1,
+    d=>d.deribit.long=.005,d=>d.kraken.short=null,d=>d.binance.short=-1
+  ]){
+    const v=sixSources();edit(v.rows.at(-1).liquidations);
+    assert.throws(()=>validate(v,60,end+12000),/Invalid minute/);
+  }
+  const v=sixSources();
+  for(const r of v.rows)r.liquidations.hyperliquid={kind:'unsupported',covered:0,n:0,long:null,short:null};
+  validate(v,60,end+12000);
+  assert.equal(context.venueStats91(v.rows,'hyperliquid').kind,'unsupported');
+  assert.equal(sum(model(v,'six',100,'hyperliquid')).long,null);
+});
+test('only three fill sources aggregate and each venue reconciles its own bands once',()=>{
+  const v=validate(sixSources(),60,end+12000);
+  for(const width of [100,200,500]){
+    const rows=model(v,'six',width,'fills'),a=sum(rows);
+    assert.equal(a.full,59);assert.equal(a.matched,7);assert.equal(a.n,9);
+    assert.equal(a.long,18.37);assert.equal(a.short,1354.01);
+    assert.equal(rows.at(-1).force.covered,32);
+    assert.deepEqual([...rows.at(-1).complete],['deribit','kraken']);
+    assert.equal(rows.at(-1).price,45025);
+    assert.deepEqual([...a.bins.get(width===100?45100:45000)],
+      width===100?[578,45100,2,1]:width===200?[1131,135200,3,3]:[1687,135200,4,3]);
+  }
+  const read=id=>sum(model(v,'binance',100,id));
+  assert.equal(read('bybit').long,4000);
+  assert.equal(read('okx').short,2900);
+  assert.equal(read('hyperliquid').long,3000);
+  assert.equal(read('hyperliquid').full,0);
+  assert.equal(read('kraken').matched,0);
+  v.rows.at(-1).liquidations.deribit.bands[0][1]++;
+  assert.equal(read('fills').matched,6);
+  assert.equal(read('fills').long,18.37);
+  assert.equal(read('deribit').matched,0);
+  assert.equal(read('deribit').long,.23);
+});
+test('only simultaneous complete minutes count, including in a mixed legacy window',()=>{
+  const v=sixSources(),r=v.rows[0];
+  const last=()=>model(v,'six',100,'fills')[0];
+  assert.equal(last().force.long,0);
+  r.liquidations.kraken={kind:'fill',covered:11,n:0,long:null,short:null};
+  assert.equal(last().force.long,null);assert.equal(last().bins,null);
+  assert.equal(sum(model(v,'dual',100,'fills')).full,58);
+  assert.equal(context.venueStats91(v.rows,'kraken').full,59);
+  assert.equal(context.venueStats91(v.rows,'binance').full,59);
+  delete r.liquidations;
+  assert.equal(last().force.long,null);
+  assert.equal(model(v,'binance',100,'binance')[0].force.long,0);
+  const old=payload();
+  assert.equal(context.venueStats91(old.rows,'deribit').kind,'unsupported');
+  assert.equal(sum(model(old,'six',100,'deribit')).long,null);
+  assert.equal(sum(model(old,'six',100,'fills')).long,16.64);
+  assert.equal(sum(model(old,'six',100,'fills')).full,0);
+});
+
+test('offline chart keeps lock, uses the selected reference and exports that same view',async()=>{
+  const plots=[],requests=[],files=[];
+  class Element{
+    constructor(tag){this.tag=tag;this.children=[];this.classList={add(){}};this.dataset={};this.selectedIndex=0}
+    get options(){return this.children}
+    get value(){return this.tag==='select'?this.options[this.selectedIndex].value:this._value}
+    set value(v){this._value=String(v)}
+    setAttribute(k,v){this[k]=v}
+    appendChild(n){this.children.push(n)}
+    replaceChildren(){this.children=[]}
+    closest(){return null}
+    click(){files.push(this.download)}
+    getContext(){return new Proxy({fillText:v=>plots.push(v)},{get:(o,k)=>o[k]??(()=>{})})}
+    getBoundingClientRect(){return {width:this.width,height:this.height,left:0,top:0}}
+    toBlob(fn,mime){assert.equal(mime,'image/png');fn(new Blob())}
+  }
+  const document={createElement:t=>new Element(t),addEventListener(){}};
+  const api={document,URL:{createObjectURL:()=>'mock'},setTimeout(){},clearTimeout(){},Date:class extends Date{static now(){return end+13000}}};
+  vm.runInNewContext(source('minute90')+'\n'+source('fast86'),api);
+  const root=new Element('section');
+  const all=x=>[x,...x.children.flatMap(all)];
+  const settle=()=>new Promise(r=>setImmediate(r));
+  api.initFast86(root,60,async n=>{requests.push(n);return n===240?payload(n):sixSources(n)});
+  await settle();
+  const canvas=all(root).find(n=>n.tag==='canvas');
+  const picks=all(root).filter(n=>n.tag==='select');
+  assert.deepEqual(picks.map(n=>n['aria-label']),['合约','最近','强平分档','强平来源']);
+  const [market,length,width,feed]=picks;
+  const pick=(el,v)=>{el.selectedIndex=el.options.findIndex(n=>n.value===v);plots.length=0;el.onchange()};
+  const read=()=>all(root).map(n=>n.textContent).join(' ');
+  const save=()=>all(root).find(n=>n.textContent==='保存 PNG').onclick();
+  assert.equal(canvas.hidden,false);assert.equal(feed.value,'binance');
+  assert.ok(plots.includes('@PhyrexNi'));
+  save();assert.equal(files[0],'BTC-binance-1m-'+(end-60000)+'-100USD.png');
+  pick(market,'six');pick(width,'500');
+  for(const [key,label,price] of [['fills','三所合计','Binance'],['okx','强平委托估算','OKX'],
+    ['bybit','破产价估算','Bybit'],['hyperliquid','强平成交抽样','Hyperliquid'],
+    ['kraken','强平成交','Kraken'],['deribit','强平成交','Deribit']]){
+    pick(feed,key);
+    const ink=plots.join(' ');
+    assert.ok(ink.includes(label));assert.ok(ink.includes('深蓝线为 '+price+' 标记价'));
+    assert.ok(ink.includes('六所合计'));assert.doesNotMatch(ink,/NaN|undefined/);
+    if(key==='fills')assert.match(ink,/完整覆盖 2 \/ 3 所.*完整覆盖 59 \/ 60 分钟/);
+    if(key==='hyperliquid')assert.match(ink,/抽样不计覆盖率/);
+    if(key==='bybit'||key==='okx')assert.match(ink,/不计入成交/);
+  }
+  assert.match(read(),/六所强平来源与覆盖/);
+  canvas.onclick({clientX:1350,clientY:900});
+  canvas.onkeydown({key:'ArrowLeft',preventDefault(){}});
+  pick(feed,'okx');
+  assert.match(read(),/已锁定/);assert.deepEqual(requests,[60]);
+  save();assert.equal(files[1],'BTC-six-1m-'+(end-120000)+'-500USD-okx.png');
+  canvas.onkeydown({key:'End',preventDefault(){}});
+  assert.match(read(),/跟随最新/);
+  pick(length,'240');await settle();
+  assert.match(read(),/当前接口仅提供 Binance/);
+  assert.deepEqual(requests,[60,240]);
+  assert.equal(feed.value,'okx');assert.equal(canvas.hidden,false);
+  assert.match(plots.join(' '),/当前时段无此来源/);
+});

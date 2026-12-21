@@ -23,4 +23,11 @@
 .f86 .bands90 td:nth-child(2),.f86 .bands90 th:nth-child(2){color:#007966}
 .f86 .bands90 td:nth-child(3),.f86 .bands90 th:nth-child(3){color:#bb164b}
 .f86 .bands90 summary{margin-bottom:9px}
+.f86 .coverage91{color:#1d4e6a;padding-inline:12px}
+.f86 .coverage91[data-warn="true"]{color:#8d450f}
+.f86 .force91 h3,.f86 .venue91{margin:18px 0 8px;font-size:16px}
+.f86 .force91 table{min-width:845px}
+.f86 .force91 tr[data-selected="true"]{background:#edf4ff;font-weight:600}
+.f86 .force91 td:nth-child(6),.f86 .force91 th:nth-child(6){color:#007966}
+.f86 .force91 td:last-child,.f86 .force91 th:last-child{color:#bb164b}
 @media(max-width:650px){.f86 .fbar h2{width:100%}.f86 .fbar{gap:7px}.f86 label{font-size:13px}.f86 button,.f86 select{padding:6px 8px;font-size:14px}}

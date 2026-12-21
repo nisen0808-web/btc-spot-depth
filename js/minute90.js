@@ -1,9 +1,16 @@
 // Validate the public minute contract. Timestamps are the starts of closed
 // minutes. A missing price profile never invalidates a known minute total.
 const perpVenues90=['binance','hyperliquid','okx','bybit','deribit','kraken'];
+const kinds91={binance:'fill',deribit:'fill',kraken:'fill',okx:'order',bybit:'bankruptcy',hyperliquid:'sample'};
+const fillIds91=Object.keys(kinds91).filter(id=>kinds91[id]==='fill');
 function validateMinute90(v,count,now=Date.now()){
  const check=ok=>{if(!ok)throw Error('Invalid minute data')};
  const positive=x=>Number.isFinite(x)&&x>0&&x<1e7;
+ const checkForce=f=>{
+  check(f&&Number.isSafeInteger(f.n)&&f.n>=0&&Number.isInteger(f.covered)&&f.covered>=0&&f.covered<=12);
+  if(f.n)check([f.long,f.short].every(x=>Number.isFinite(x)&&x>=0&&Number.isSafeInteger(Math.round(x*100))&&Math.round(x*100)/100===x));
+  else check(f.covered===12?f.long===0&&f.short===0:f.long===null&&f.short===null);
+ };
  check([60,240,720,1440].includes(count)&&v?.version===86&&v.step===60&&
   Number.isSafeInteger(v.end)&&v.end>=count*60000&&v.end%60000===0&&v.end<=now&&
   Array.isArray(v.rows)&&v.rows.length===count);
@@ -15,15 +22,21 @@ function validateMinute90(v,count,now=Date.now()){
     positive(m.btc)&&m.price*m.btc<1e13&&Number.isInteger(m.n)&&m.n>=6&&m.n<=12);
    ids.add(m.id);
   }
-  const f=r.force;
-  check(f&&Number.isSafeInteger(f.n)&&f.n>=0&&Number.isInteger(f.covered)&&f.covered>=0&&f.covered<=12);
-  if(f.n)check([f.long,f.short].every(x=>Number.isFinite(x)&&x>=0&&Number.isSafeInteger(Math.round(x*100))&&Math.round(x*100)/100===x));
-  else check(f.covered===12?f.long===0&&f.short===0:f.long===null&&f.short===null);
+  checkForce(r.force);
+  if(!Object.hasOwn(r,'liquidations'))continue;
+  check(r.liquidations&&Object.keys(r.liquidations).length===perpVenues90.length);
+  for(const id of perpVenues90){
+   const f=r.liquidations[id];
+   checkForce(f);
+   check(Object.keys(f).every(k=>['kind','covered','n','long','short','bands'].includes(k)));
+   if(id==='hyperliquid')check(f.covered===0&&(f.kind==='sample'&&f.n<=12||f.kind==='unsupported'&&f.n===0));
+   else check(f.kind===kinds91[id]);
+  }
  }
  return v;
 }
 
-// Only use aggregate execution bands. Never infer an execution price from
+// Only use aggregate bands of the selected type. Never infer a price from
 // the minute mark or allocate open interest to hypothetical leverage tiers.
 function profile90(r,width){
  const {force:f,bands}=r;
@@ -43,11 +56,40 @@ function profile90(r,width){
  if(!totals.every(Number.isSafeInteger)||totals[0]/100!==f.long||totals[1]/100!==f.short||totals[2]+totals[3]!==f.n)return null;
  return merged;
 }
-function modelFast86(v,key,width){
+function venueForce91(row,id){
+ if(row.liquidations)return row.liquidations[id];
+ if(id==='binance')return {...row.force,bands:row.bands,kind:'fill'};
+ return {kind:'unsupported',covered:0,n:0,long:null,short:null};
+}
+function minuteForce91(row,source,width){
+ const ids=source==='fills'?fillIds91:[source];
+ const parts=ids.map(id=>{
+  const force=venueForce91(row,id);
+  return {force,bins:profile90({force,bands:force.bands},width)};
+ });
+ const complete=ids.filter((id,i)=>parts[i].force.covered===12);
+ if(source!=='fills'){
+  const {force,bins}=parts[0];
+  return {force,bins,complete,expected:12,matched:bins?force.n:0};
+ }
+ // Sum each venue's reconciled bands separately. A missing profile must not
+ // discard other venues' prices or attach a guessed price to this total.
+ const {n,covered,bins,matched,long,short}=summarize90(parts);
+ const expected=12*ids.length,known=n>0||covered===expected;
+ return {force:{kind:'fill',n,covered,long:known?long:null,short:known?short:null},
+  bins:matched||!n&&known?bins:null,expected,complete,matched};
+}
+function venueStats91(rows,id){
+ const parts=rows.map(row=>({force:venueForce91(row,id)}));
+ const kind=parts.find(r=>r.force.kind!=='unsupported')?.force.kind??'unsupported';
+ const {n,full,long,short}=summarize90(parts);
+ return {kind,n,full,long,short};
+}
+function modelFast86(v,key,width,source='binance'){
  const ids=key==='six'?perpVenues90:key==='dual'?perpVenues90.slice(0,2):[key];
  return v.rows.map(r=>{
   const selected=ids.map(id=>r.markets.find(x=>x.id===id)),ok=selected.every(Boolean);
-  return {t:r.t,markets:r.markets,force:r.force,bins:profile90(r,width),
+  return {t:r.t,markets:r.markets,...minuteForce91(r,source,width),
    price:ok?selected.reduce((a,x)=>a+x.price,0)/ids.length:null,
    btc:ok?selected.reduce((a,x)=>a+x.btc,0):null,
    partial:ok&&selected.some(x=>x.n<12)};
@@ -59,12 +101,12 @@ function summarize90(rows){
  for(const r of rows){
   const f=r.force;
   totals.covered+=f.covered;
-  if(f.covered===12)totals.full++;
+  if(f.covered===(r.expected??12))totals.full++;
   totals.n+=f.n;
   if(!f.n)continue;
   l+=Math.round(f.long*100);s+=Math.round(f.short*100);
   if(!r.bins)continue;
-  totals.matched+=f.n;
+  totals.matched+=r.matched??f.n;
   for(const [p,a] of r.bins){
    const b=totals.bins.get(p)||[0,0,0,0];
    for(let i=0;i<4;i++)b[i]+=a[i];
