@@ -246,6 +246,11 @@ test('minute refresh, temporary ten-minute fallback, switch back, and offline re
   };
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
   assert.match(html,/href="\.\/perpetual\.html"/);
+  for(const id of ['bidDown','bidUp','sellDown','sellUp']){
+    const button=html.match(new RegExp('<button\\b[^>]*\\bid="'+id+'"[^>]*>'))?.[0];
+    assert.ok(button,id);
+    assert.match(button,/\btype="button"/,id);
+  }
   for(const [,id,contents] of html.matchAll(/<select id="(\w+)"[^>]*>([^]*?)<\/select>/g)){
     const select=element(id);
     for(const [,value] of contents.matchAll(/<option value="([^"]+)"/g))select.options.push({value});
@@ -273,12 +278,81 @@ test('minute refresh, temporary ten-minute fallback, switch back, and offline re
   assert.ok(labels.includes('@PhyrexNi'));
   assert.ok(labels.some(text=>text.includes('1 分钟快照')));
   assert.ok(labels.every(text=>!text.includes('10 分钟均值')));
+
+  // Shift the two one-bin drafts independently, without applying either one.
+  const width=(side,n)=>{
+    const select=element(side+'Width');
+    select.value=String(n);
+    select.onchange();
+  };
+  const drafts=()=>['fromPrice','toPrice','askLo','askHi'].map(id=>Number(element(id).value.replaceAll(',','')));
+  const totals=()=>['bidTotal','sellTotal'].map(id=>element(id).textContent);
+  width('bid',1);
+  width('sell',1);
+  assert.deepEqual(drafts(),[39500,40000,40500,41000]);
+  const singleTotals=['$600.00','$1,200.00'];
+  assert.deepEqual(totals(),singleTotals);
+  element('bidUp').onclick();
+  assert.deepEqual(drafts(),[40000,40500,40500,41000]);
+  assert.deepEqual(totals(),singleTotals);
+  element('sellDown').onclick();
+  assert.deepEqual(drafts(),[40000,40500,40000,40500]);
+  assert.deepEqual(totals(),singleTotals);
   await element('checkHour').onclick();
   assert.match(element('status').textContent,/保留原有 1 分钟快照/);
   assert.equal(element('pickHour').children.length,10);
   Date.now.mock.mockImplementation(()=>start+11*minute+5000);
   await element('checkHour').onclick();
   assert.equal(element('pickHour').children.length,11);
+  assert.deepEqual(drafts(),[40000,40500,40000,40500]);
+  assert.deepEqual(totals(),singleTotals);
+
+  element('rangeForm').onsubmit({preventDefault:empty});
+  assert.deepEqual(totals(),['$315.00','$1,200.00']);
+  element('askForm').onsubmit({preventDefault:empty});
+  const fixedTotals=['$315.00','$420.00'];
+  assert.deepEqual(totals(),fixedTotals);
+  for(const side of ['bid','sell']){
+    assert.notEqual(element(side+'Auto').className,'active');
+    assert.match(element(side+'Peak').textContent,/最大档/);
+  }
+  element('bidDown').onclick();
+  assert.deepEqual(drafts(),[39500,40000,40000,40500]);
+  assert.deepEqual(totals(),fixedTotals);
+  element('sellUp').onclick();
+  assert.deepEqual(drafts(),[39500,40000,40500,41000]);
+  assert.deepEqual(totals(),fixedTotals);
+  element('askForm').onsubmit({preventDefault:empty});
+  assert.deepEqual(totals(),['$315.00','$1,200.00']);
+  element('match').onclick();
+  assert.deepEqual(drafts(),[39500,40000,40000,40500],'copy the applied main range, preserving its draft');
+  assert.deepEqual(totals(),fixedTotals);
+
+  element('fromPrice').value='500';
+  element('toPrice').value='1000';
+  element('fromPrice').oninput();
+  const pending=element('rangeMessage').textContent;
+  element('bidDown').onclick();
+  assert.match(element('rangeMessage').textContent,/不能再下移/);
+  assert.notEqual(element('rangeMessage').textContent,pending);
+  assert.deepEqual(drafts(),[500,1000,40000,40500]);
+  assert.deepEqual(totals(),fixedTotals);
+  element('fromPrice').value='9999500';
+  element('toPrice').value='10000000';
+  element('fromPrice').oninput();
+  element('bidUp').onclick();
+  assert.match(element('rangeMessage').textContent,/不能再上移/);
+  assert.deepEqual(drafts(),[9999500,10000000,40000,40500]);
+  assert.deepEqual(totals(),fixedTotals);
+  width('bid',3);
+  assert.equal(element('rangeMessage').textContent,'');
+  assert.deepEqual(drafts(),[39500,40500,40000,40500]);
+  assert.deepEqual(totals(),['$915.00','$420.00']);
+  width('sell',3);
+  assert.deepEqual(drafts(),[39500,40500,40000,41000]);
+  assert.deepEqual(totals(),['$915.00','$1,620.00']);
+  for(const side of ['bid','sell'])assert.equal(element(side+'Auto').className,'active');
+
   element('resolution').value='600';
   await element('resolution').onchange();
   assert.match(element('status').textContent,/10 分钟均值/);

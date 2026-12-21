@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'none'; connect-src https://btc-spot-minute-sg-0qlf.onrender.com/public-minute/ https://btc-spot-minute-sg-0qlf.onrender.com/public-ten/ https://api.github.com/repos/nisen0808-web/btc-spot-depth/issues/1/comments; base-uri 'none'; form-action 'none'">
 <title>BTC 现货挂单与买卖盘强弱 · 六所分钟图 · @PhyrexNi</title>
-<link rel="stylesheet" href="./styles/site.css?v=87">
+<link rel="stylesheet" href="./styles/site.css?v=104">
 <link rel="stylesheet" href="./styles/book-lens.css?v=86">
 <link rel="stylesheet" href="./styles/wall-history.css?v=86">
 <link rel="stylesheet" href="./styles/comments.css?v=86">
-<script type="module" src="./js/main.js?v=87"></script>
+<script type="module" src="./js/main.js?v=104"></script>
 </head>
 <body>
 <header>
@@ -17,8 +17,9 @@
   <span id="dataTime"></span><span id="status" role="status"></span><span id="budget"></span><a id="toComments" href="#comments">留言区 ↓</a>
 </header>
 <details class="release87" id="updates">
-  <summary>更新说明　<span>合约与清算可独立切换六所强平来源，按分钟查看覆盖和分价金额</span></summary>
+  <summary>更新说明　<span>买卖区间可独立平移，固定价格后仍能查看最大挂单档</span></summary>
   <ul>
+    <li>点「自选买卖区间」，可分别输入价格，或把整个区间上移、下移 500 美元。点「统计」固定区间，点「恢复自动」重新跟随最大档。</li>
     <li>现货和盘口拆解可选近 1、4、12、24 小时，支持逐分钟回看。查看 3 天或 7 天时，切到 10 分钟均值。</li>
     <li>强弱与挂单对比新增 1 分钟前和 12 小时前。两期统计半径不同时会说明原因，避免把覆盖变化当成挂单增减。</li>
     <li><a href="./perpetual.html">打开永续合约与清算图</a>，可选单所、双所或六所查看一分钟标记价和持仓变化。强平可选 Binance、Deribit、Kraken 成交样本及三所合计。OKX 委托估算、Bybit 破产价估算和 Hyperliquid 成交抽样分别展示。</li>
@@ -41,6 +42,7 @@
 <select id="span"><option value="1">近 1 小时</option><option value="4">近 4 小时</option><option value="12">近 12 小时</option><option value="24" selected>近 24 小时</option><option value="72">近 3 天</option><option value="168">近 7 天</option></select>
 <button id="end">回到最新</button><button id="checkHour">检查更新</button>
 <label><input type="checkbox" id="wide"> 全部价档</label>
+<a id="rangeJump" href="#rangePanel">自选买卖区间 ↓</a>
 <a id="obJump" href="#rankings">盘口拆解 ↓</a>
 <a id="obLogJump" href="#obRecords">大额记录 ↓</a>
 <a id="rankJump" href="#obOriginal">强弱与增减 ↓</a>
@@ -57,13 +59,18 @@
 <button id="next" aria-label="下一个有数据的时段">下一段</button>
 </div>
 <div id="jumpHour"><label for="pickHour">跳转时段</label><select id="pickHour" aria-label="跳到指定的时段，GMT+8"></select><button type="button" id="backDay">前一天同时段</button><button type="button" id="nextDay">后一天同时段</button></div>
-<section id="rangePanel" aria-label="所选时段价格区间统计">
+<section id="rangePanel" tabindex="-1" aria-label="所选时段价格区间统计">
 <div class="bands">
 <div class="band">
 <div class="bandTitle"><strong id="primaryTitle">买单区间</strong>
 <select id="trendMode" aria-label="主区间方向"><option value="bid" selected>买单</option><option value="all">全部挂单</option><option value="ask">卖单</option></select></div>
-<div class="peakTools"><button id="bidAuto" type="button">跟随最大档</button><label>自动宽度 <select id="bidWidth" aria-label="主区间自动统计宽度"><option value="1">单档 · $500</option><option value="3" selected>3 档 · $1,500</option><option value="6">6 档 · $3,000</option></select></label></div><div class="peakInfo" id="bidPeak"></div>
-<form id="rangeForm">
+<div class="peakTools">
+ <button id="bidAuto" type="button">跟随最大档</button>
+ <label>自动宽度 <select id="bidWidth" aria-label="主区间自动统计宽度"><option value="1">单档 · 500 美元</option><option value="3" selected>3 档 · 1,500 美元</option><option value="6">6 档 · 3,000 美元</option></select></label>
+ <span class="zoneShift"><button type="button" id="bidDown" aria-label="主区间下移一档，500 美元">下移一档</button><button type="button" id="bidUp" aria-label="主区间上移一档，500 美元">上移一档</button></span>
+</div>
+<div class="peakInfo" id="bidPeak"></div>
+<form id="rangeForm" aria-labelledby="primaryTitle">
 <label>下限（含） <input id="fromPrice" type="text" inputmode="decimal" autocomplete="off" maxlength="16"></label>
 <label>上限（不含） <input id="toPrice" type="text" inputmode="decimal" autocomplete="off" maxlength="16"></label>
 <button id="applyRange" type="submit">统计</button>
@@ -75,8 +82,13 @@
 </div>
 <div class="band sale">
 <div class="bandTitle"><strong>卖单区间</strong><span class="subtle">卖单</span><button type="button" id="match">复制主区间</button></div>
-<div class="peakTools"><button id="sellAuto" type="button">跟随最大档</button><label>自动宽度 <select id="sellWidth" aria-label="卖单自动统计宽度"><option value="1">单档 · $500</option><option value="3" selected>3 档 · $1,500</option><option value="6">6 档 · $3,000</option></select></label></div><div class="peakInfo" id="sellPeak"></div>
-<form id="askForm">
+<div class="peakTools">
+ <button id="sellAuto" type="button">跟随最大档</button>
+ <label>自动宽度 <select id="sellWidth" aria-label="卖单自动统计宽度"><option value="1">单档 · 500 美元</option><option value="3" selected>3 档 · 1,500 美元</option><option value="6">6 档 · 3,000 美元</option></select></label>
+ <span class="zoneShift"><button type="button" id="sellDown" aria-label="卖单区间下移一档，500 美元">下移一档</button><button type="button" id="sellUp" aria-label="卖单区间上移一档，500 美元">上移一档</button></span>
+</div>
+<div class="peakInfo" id="sellPeak"></div>
+<form id="askForm" aria-label="卖单区间">
 <label>下限（含） <input id="askLo" type="text" inputmode="decimal" autocomplete="off" maxlength="16"></label>
 <label>上限（不含） <input id="askHi" type="text" inputmode="decimal" autocomplete="off" maxlength="16"></label>
 <button type="submit">统计</button>
@@ -102,7 +114,7 @@
 <button id="jump" type="button">查看走势</button>
 </div>
 <span id="curveMessage" role="status"></span>
-<div class="subtle">自动区间从该时段六所合计最大的买单档或卖单档开始，向挂单较多的相邻档扩展。下方走势回看这段固定价格。手动设置时按 500 美元一档，含下限、不含上限。挂单可撤，金额不代表成交额。</div>
+<div class="subtle">每档 500 美元，含下限、不含上限。输入或平移价格后点「统计」固定区间。更改自动宽度会放弃该侧输入，重新跟随六所合计最大档，向挂单较多的相邻档扩展。下方走势按选定区间回看。挂单可撤，金额不代表成交额。</div>
 </section>
 <div id="phoneBlock">
 <p><span id="phoneLegend"></span>点分色图查价档，点走势切换时段。</p>

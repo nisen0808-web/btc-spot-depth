@@ -67,7 +67,7 @@ let askLower,askUpper,trend;
 const askTitle=()=>askLower==null?"暂无卖档":'$'+usd(askLower)+'–'+usd(askUpper);
 function selectAsks(lo,hi){
  const error=priceError(lo,hi);
- if(error){$('askMessage').textContent=error+' 仍使用 '+askTitle();return}
+ if(error){$('askMessage').textContent=error+' 当前仍显示 '+askTitle();return}
  zoneAuto[1]=zoneDirty[1]=false;
  askLower=lo;askUpper=hi;
  $('askLo').value=usd(lo);$('askHi').value=usd(hi);
@@ -204,7 +204,9 @@ function syncZones(r){
   action.setAttribute('aria-pressed',String(active));
   action.className=active?'active':'';
   action.textContent=active?'跟随最大档':'恢复自动';
-  if(!active){note.textContent='手动固定区间 · 切换时段不变';continue}
+  const peak=best?(k?'卖单':'买单')+'最大档 '+level(best.peak)+' · '+(best.partial?'可见下限 ':'')+compact(best.amount)+' 美元':'六所没有可合计的单侧价档';
+  note.textContent=active?peak+(best&&(best.hi-best.lo)/500<n?' · 仅连续 '+(best.hi-best.lo)/500+' 档':''):'区间已固定 · '+peak;
+  if(!active)continue;
   const lo=best?.lo??null,hi=best?.hi??null;
   if(k){askLower=lo;askUpper=hi}else{lower=lo;upper=hi}
   const feedback=$(k?'askMessage':'rangeMessage');
@@ -215,7 +217,6 @@ function syncZones(r){
    $(k?'askLo':'fromPrice').value=best?usd(lo):'';
    $(k?'askHi':'toPrice').value=best?usd(hi):'';
   }
-  note.textContent=best?'最大档 '+level(best.peak)+'  ·  '+(best.partial?'可见下限 ':'')+compact(best.amount)+' 美元'+((hi-lo)/500<n?' · 仅连续 '+(hi-lo)/500+' 档':''):'六所没有可合计的单侧价档';
  }
  $('match').disabled=lower==null;
 }
@@ -230,6 +231,25 @@ function initZones(){
    show();
   };
   $(name+'Auto').onclick=follow;width.onchange=follow;
+  const from=$(k?'askLo':'fromPrice'),to=$(k?'askHi':'toPrice');
+  const feedback=$(k?'askMessage':'rangeMessage');
+  from.oninput=to.oninput=()=>{
+   zoneDirty[k]=true;
+   feedback.textContent='点「统计」或按回车应用新价格。当前仍显示 '+(k?askTitle():bandTitle())+'。';
+  };
+  for(const [suffix,delta] of [['Down',-500],['Up',500]]){
+   $(name+suffix).onclick=()=>{
+    const lo=parsePrice(from.value),hi=parsePrice(to.value);
+    const error=priceError(lo,hi);
+    if(error){feedback.textContent='无法移动。'+error;return}
+    if(priceError(lo+delta,hi+delta)){
+     feedback.textContent=delta<0?'不能再下移，下限最低为 500 美元。':'不能再上移，上限最高为 10,000,000 美元。';
+     return;
+    }
+    from.value=usd(lo+delta);to.value=usd(hi+delta);
+    from.oninput();
+   };
+  }
  }
 }
 let rkOpen=false,rkPicked=null,rkCache=null;
@@ -487,7 +507,6 @@ function init(){
  }
  $('trendMode').onchange=()=>{if($('trendMode').value!=='bid')zoneAuto[0]=false;show()};
  $('askForm').onsubmit=e=>{e.preventDefault();selectAsks(parsePrice($('askLo').value),parsePrice($('askHi').value))};
- $('askLo').oninput=$('askHi').oninput=()=>{zoneDirty[1]=true;$('askMessage').textContent='点「统计」或按回车，当前仍显示 '+askTitle()};
  $('match').onclick=()=>selectAsks(lower,upper);
  $('jump').onclick=()=>{
   if($('phoneBlock').clientWidth){$('phoneBlock').scrollIntoView({behavior:'smooth'});return}
@@ -495,9 +514,6 @@ function init(){
   window.scrollBy({top:box.top+box.height*(trendTop-145)/H-16,behavior:'smooth'});
  };
  $('rangeForm').onsubmit=e=>{e.preventDefault();choose(parsePrice($('fromPrice').value),parsePrice($('toPrice').value))};
- $('fromPrice').oninput=$('toPrice').oninput=()=>{zoneDirty[0]=true;
-  $('rangeMessage').textContent='按回车或点「统计」应用新价格。当前仍显示 '+bandTitle()+'。';
- };
  $('end').onclick=()=>show(rows.length-1,-1,true);
  $('time').max=rows.length-1;
  $('time').oninput=()=>show(+$('time').value,focus);
