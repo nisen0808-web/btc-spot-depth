@@ -4,7 +4,7 @@ import {strength,pressureZone} from './metrics.js?v=109';
 // A fixed look at the latest 24 hours for first-time readers. It ignores the
 // replayed period and the chosen comparison, and leaves out what it can't show.
 const FONT='Arial,"Microsoft YaHei","PingFang SC",sans-serif';
-const DAY=24*HOUR,SLACK=600,EXPECTED=36;
+const DAY=24*HOUR,SLACK=600,EXPECTED=36,RADIUS=.01;
 const median=a=>{const s=[...a].sort((x,y)=>x-y),k=s.length>>1;return s.length%2?s[k]:(s[k-1]+s[k])/2};
 
 function change(from,to){return {from,to,delta:to-from,pct:100*(to-from)/from}}
@@ -34,12 +34,13 @@ function liquidations(minutes,end){
  return share<.5?null:{long:long/100,short:short/100,n,share};
 }
 // One minute swings too much, so compare the last hour with the whole day.
+// Shares over a narrower band aren't comparable, so only full 1% minutes count.
 function balance(rows,end){
  const day=[],recent=[];
  for(const r of rows){
   if(r.t<end-DAY)continue;
-  const {score}=strength(r);
-  if(score==null)continue;
+  const {score,span}=strength(r);
+  if(score==null||Math.abs(span-RADIUS)>1e-8)continue;
   day.push(score);if(r.t>=end-HOUR)recent.push(score);
  }
  if(day.length<DAY/SLOT/2||recent.length<HOUR/SLOT/2)return null;
@@ -67,10 +68,11 @@ export function daySentences(m){
  else{
   out.push(!oi?'六所永续持仓数据不齐，暂时不比较。':flat(oi)?'六所永续持仓基本没变。':
    '六所永续持仓'+(oi.delta>0?'增加 ':'减少 ')+usd(Math.abs(oi.delta))+' BTC（'+pct(oi.pct)+'）。');
+  const low=f&&f.share<.95&&'推送只覆盖了 '+Math.floor(f.share*100)+'% 的时间';
   const sides=f&&[['空单',f.short],['多单',f.long]].sort((x,y)=>y[1]-x[1]).map(([k,v])=>v?k+'约 '+money(v):'没有收到'+k);
-  out.push(!f?'强平推送缺得太多，暂时不比较多空。':!f.n?'三所没有收到强平样本。':
+  out.push(!f?'强平推送缺得太多，暂时不比较多空。':!f.n?'三所没有收到强平样本'+(low?'，但'+low+'，可能有漏掉的。':'。'):
    '三所已收到的强平样本里，'+sides.join('，')+
-   (f.share<.95?'，推送只覆盖了 '+Math.floor(f.share*100)+'% 的时间，金额会偏低。':'。'));
+   (low?'，'+low+'，金额会偏低。':'。'));
  }
  if(b){
   const gap=b.now-b.day;

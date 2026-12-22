@@ -38,6 +38,7 @@ test('short history, gaps and incomplete pushes never read as a full-day conclus
  assert.match(say(data({covered:30}))[2],/只覆盖了 83% 的时间，金额会偏低/);
  assert.match(say(data({covered:10}))[2],/缺得太多/);
  assert.match(say(data({n:0}))[2],/没有收到强平样本/);
+ assert.match(say(data({n:0,covered:24}))[2],/没有收到强平样本，但推送只覆盖了 66% 的时间，可能有漏掉的。/);
  assert.match(say(data({long:0}))[2],/空单约 7,200 万美元，没有收到多单。/);
  const empty={...data(),minutes:new Map()};
  assert.match(say(empty)[1],/正在读取/);
@@ -50,4 +51,12 @@ test('reads the newest 24 hours of a week of ten-minute means',()=>{
  const m=dayModel(cfg);
  assert.equal(m.rows.length,145);assert.equal(m.rows[0].t,m.rows.at(-1).t-DAY);
  assert.equal(m.end,end);setSlot(60);
+});
+test('minutes with a narrower common radius stay out of the buy-share comparison',()=>{
+ const narrow=(cfg,when)=>{
+  for(const r of cfg.rows.filter(when))for(const m of r.markets)m.extra[1]=[.005,90,10];
+  return dayModel(cfg).balance;
+ };
+ assert.deepEqual(narrow(data(),r=>r.t%300===0),{now:40,day:55});
+ assert.equal(narrow(data(),r=>r.t>=end-3600),null);
 });
