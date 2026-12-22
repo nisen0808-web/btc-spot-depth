@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {VENUES} from '../js/format.js?v=86';
+import {briefModel106,renderBrief106} from '../js/brief106.js';
+function row(t,now){
+ return {t,mid:41000,markets:VENUES.map((id,i)=>({id,mid:41000,lo:39500,hi:42500,
+  bins:new Map([[39500,[now?5:80,0]],[40000,[now?100:60,0]],[41500,[0,40]],[42000,[0,90]]]),
+  extra:[null,[.01,i?80:now?10:30,i?20:now?90:70]]}))};
+}
+const data=()=>({rows:[row(3600,false),row(7200,true)],idx:1,lows:[39500,40000,40500,41000,41500,42000],span:1,slot:60,venue:'binance'});
+test('breadth, exact comparison time and migration with complete bands',()=>{
+ const {now,delta,walls}=briefModel106(data());
+ assert.equal(now.bid,5);assert.equal(now.ask,1);assert.equal(delta,20);
+ assert.deepEqual(now.opposite,['Binance']);assert.equal(now.topSell,'Binance');
+ assert.equal(walls[0].shift,500);assert.match(walls[0].move,/原档减少 450.00 美元，新档增加 240.00 美元/);
+ assert.equal(walls[1].shift,0);
+ const cfg=data();cfg.rows[0].t-=60;
+ assert.equal(briefModel106(cfg).delta,null);assert.equal(briefModel106(cfg).walls[0].shift,undefined);
+});
+test('sub-cent ranking changes never label unchanged amounts as migration',()=>{
+ const cfg=data();
+ for(const [j,r] of cfg.rows.entries())for(const m of r.markets){
+  m.bins.set(39500,[100-.001*j,0]);m.bins.set(40000,[99.999+.001*j,0]);
+ }
+ const w=briefModel106(cfg).walls[0];
+ assert.equal(w.shift,500);assert.match(w.move,/原档不变，新档不变，仅排名变化/);
+});
+test('partial visible maximum separated from complete maximum and unreliable votes',()=>{
+ const cfg=data(),m=cfg.rows[1].markets;
+ m[1].hi=42000;m[0].hi=42300;m[2].extra[1]=null;
+ const {walls,now}=briefModel106(cfg);assert.equal(now,null);
+ assert.equal(walls[1].full,4);assert.equal(walls[1].partial,1);
+ assert.equal(walls[1].common.p,41500);assert.equal(walls[1].amount,450);
+ assert.match(walls[1].move,/未完整覆盖/);
+});
+test('summary only uses the selected derivatives period, respects zero',()=>{
+ const box=()=>({appendChild(){},replaceChildren(){}});
+ const nodes={};
+ globalThis.document={createElement:box,getElementById:id=>nodes[id]??=box()};
+ try{
+  const cfg={...data(),perp:{t:7200,oi:101,previousOi:100,full:1,total:1,long:0,short:25}};
+  renderBrief106(cfg);
+  assert.match(nodes.oi106.textContent,/增加 1.00 BTC.*多单 0.00 美元/);
+  assert.match(nodes.scope106.textContent,/六所.*Binance/);
+  cfg.perp.full=0;renderBrief106(cfg);
+  assert.match(nodes.oi106.textContent,/推送未齐/);
+  cfg.idx=0;renderBrief106(cfg);assert.match(nodes.oi106.textContent,/缺少同段/);
+ }finally{delete globalThis.document}
+});

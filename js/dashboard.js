@@ -1,6 +1,8 @@
 import { HOUR, SLOT,VENUES,NAMES,spanLabel, local, date, hour, rangeLabel, mark, num, usd, level, amount, total, full } from './format.js?v=86';
 import { stats as rangeStats, band, rankValue, depthRanks, pressureZone, strength, samePriceChange } from './metrics.js?v=86';
-import { createCharts } from './charts.js?v=86';
+import { createCharts } from './charts.js?v=106';
+import { createLink106, locate106, requestedMinute106 } from './link106.js?v=106';
+import { renderBrief106 } from './brief106.js?v=106';
 import { createLens } from './book-lens.js?v=87';
 import { createWallHistory } from './wall-history.js?v=87';
 
@@ -58,6 +60,8 @@ function summary(r){
  $('closes').textContent=(SLOT===60?'各所中间价　':'各所中间价均值　')+marketList(r.markets.map(m=>m.mid))+'　·　同步样本 '+r.n+'/'+(SLOT/60);
 }
 let idx=rows.length-1,anchor=idx,focus=-1,view;
+let inspected=null;
+const link106=createLink106($('linked106'),i=>show(i),renderBrief106);
 const trendTop=1398,trendBottom=1706;
 const controls=['lineB','lineC','lineO','lineY','lineK','lineU','lineT','compare'];
 const colorsT=['#bf6700','#1260ce','#138179','#b74807','#973eb0','#3d7baf','#5537a8',sell];
@@ -116,9 +120,12 @@ function describe(r,j){
   '买单 '+amount(v[0])+'　卖单 '+amount(v[2])+' 美元',
   ...r.markets.map((m,i)=>{const a=band(m,lows[j]);return NAMES[i]+'  '+(!a?'—':(a.full?'':'* ')+'$'+num(a.buy+a.sell))})].join('\n');
 }
-function show(i=idx,j=focus,reset=false){
+function show(i=idx,j=focus,reset=false,at){
+ const prior=idx;
  idx=Math.max(0,Math.min(rows.length-1,i));
  const r=rows[idx];
+ if(at!==undefined)inspected=at;
+ else if(prior!==idx)inspected=idx===rows.length-1?null:r.t;
  if(reset||!view||r.t<view.start||r.t>view.end)anchor=idx;
  syncZones(r);
  view=layout();
@@ -135,12 +142,14 @@ function show(i=idx,j=focus,reset=false){
  $('stamp').textContent=mark(r.t)+'  GMT+8';
  $('prev').disabled=idx===0;
  $('next').disabled=idx===rows.length-1;
- $('end').className=idx===rows.length-1?'active':'';
+ $('end').className=inspected==null?'active':'';
+ $('rkLatest').disabled=inspected==null;
  $('read').textContent=v?(full(v)?'合计 $':'可见 $')+num(total(v))+'　'+v[4]+'/6 所有覆盖':'此档未覆盖';
  $('sides').textContent=v?'买单 '+amount(v[0])+'　卖单 '+amount(v[2])+' 美元':'';
  summary(r);
  draw();
  renderRanks();
+ syncLink106();
  if($('phoneBlock').clientWidth)drawPhone();
 }
 const phone=$('phoneChart'),pLeft=134,pRight=866;
@@ -255,6 +264,9 @@ function initZones(){
 let rkOpen=false,rkPicked=null,rkCache=null;
 function rkConfig(){
  return {span:Number($('rkSpan').value),venue:$('rkVenue').value,min:Number($('rkMin').value)};
+}
+function syncLink106(){
+ link106({rows,lows,idx,view,slot:SLOT,inspected,...rkConfig()});
 }
 const rkNames={all:'六所合计',...Object.fromEntries(VENUES.map((id,i)=>[id,NAMES[i]]))};
 const rkShort=x=>Math.abs(x)<10000?'$'+num(Math.abs(x)):compact(Math.abs(x));
@@ -418,7 +430,7 @@ function renderRanks(){
  refreshAnalysis();
  $('rkTime').textContent=rkDate(t);
  $('rkBase').textContent='对比 '+rkDate(t-cfg.span*HOUR)+' · GMT+8 · 金额单位为美元';
- $('rkPrev').disabled=idx===0;$('rkLatest').disabled=$('rkNext').disabled=idx===rows.length-1;
+ $('rkPrev').disabled=idx===0;$('rkNext').disabled=idx===rows.length-1;
  rkPanel('rkBid','rkBInfo',0,results[0],cfg);
  rkPanel('rkAsk','rkSInfo',2,results[1],cfg);
  $('rkMore').hidden=!results.some(z=>[z.up,z.down,z.walls].some(a=>a.length>3));
@@ -427,11 +439,11 @@ function renderRanks(){
  rkDetail();
 }
 function initRanks(){
- $('rkSpan').value=String(SLOT/HOUR);$('rkVenue').value='all';$('rkMin').value='15000000';
- for(const id of ['rkSpan','rkVenue','rkMin'])$(id).onchange=()=>renderRanks();
+ $('rkVenue').value='all';$('rkMin').value='15000000';
+ for(const id of ['rkSpan','rkVenue','rkMin'])$(id).onchange=()=>{renderRanks();syncLink106()};
  $('rkPrev').onclick=()=>show(idx-1);
  $('rkNext').onclick=()=>show(idx+1);
- $('rkLatest').onclick=()=>show(rows.length-1,-1,true);
+ $('rkLatest').onclick=()=>show(rows.length-1,-1,true,null);
  $('rkMore').onclick=()=>{rkOpen=!rkOpen;renderRanks()};
  $('rkClose').onclick=()=>{rkPicked=null;rkCache=null;renderRanks()};
  $('rkApply').onclick=()=>{
@@ -514,17 +526,18 @@ function init(){
   window.scrollBy({top:box.top+box.height*(trendTop-145)/H-16,behavior:'smooth'});
  };
  $('rangeForm').onsubmit=e=>{e.preventDefault();choose(parsePrice($('fromPrice').value),parsePrice($('toPrice').value))};
- $('end').onclick=()=>show(rows.length-1,-1,true);
+ $('end').onclick=()=>show(rows.length-1,-1,true,null);
  $('time').max=rows.length-1;
  $('time').oninput=()=>show(+$('time').value,focus);
  $('prev').onclick=()=>show(idx-1);
  $('next').onclick=()=>show(idx+1);
  $('span').onchange=()=>show(idx,focus,true);
- $('topSpan').onchange=()=>{$('rkSpan').value=$('topSpan').value;renderRanks()};
+ $('topSpan').onchange=()=>{$('rkSpan').value=$('topSpan').value;renderRanks();syncLink106()};
  $('wide').onchange=()=>show(idx,focus);
  $('tier').onchange=()=>{const j=+$('tier').value;if(j<view.j0||j>=view.j1)$('wide').checked=true;show(idx,j)};
  initRanks();
- show();
+ const at=requestedMinute106();
+ show(locate106(rows,SLOT,at),-1,false,at);
 }
 const { layout, draw, drawPhone, drawChanges, savePicture } = createCharts({
  $, rows, lows, byTime, canvas, phone, W, H, L, R, A, Z, T, B, pLeft, pRight,
@@ -533,11 +546,11 @@ const { layout, draw, drawPhone, drawChanges, savePicture } = createCharts({
  selection: () => ({idx, anchor, focus, view, trend, lower, upper, askLower, askUpper, pressureView, rkCache})
 });
 init();
-// Preserve the inspected time while following updates to the same series.
+// Keep an original minute cursor when temporarily looking at a wider bucket.
 return next=>{
  const switched=next.slot!==DATA.slot;
  if(!switched&&next.end<=DATA.end)return;
- const following=switched||idx===rows.length-1,chosen=rows[idx].t,price=lows[focus];
+ const price=lows[focus],pickedPrice=rkPicked&&lows[rkPicked.j];
  rows.splice(0,rows.length,...next.rows);
  lows.splice(0,lows.length,...next.lows);
  byTime.clear();rows.forEach((r,i)=>byTime.set(r.t,i));
@@ -547,8 +560,12 @@ return next=>{
  $('tier').replaceChildren();
  lows.forEach((p,j)=>{const opt=document.createElement('option');opt.value=j;opt.textContent=level(p);$('tier').appendChild(opt)});
  $('time').max=rows.length-1;
- $('generated').textContent=!following&&!byTime.has(chosen)?'原时段已超出历史范围，已移至最早可见时段。':'GMT+8 · 每 '+(SLOT/60)+' 分钟自动核对，已完成的时段才计入。';
- rkCache=rkPicked=trend=null;
- show(following?rows.length-1:(byTime.get(chosen)??0),lows.indexOf(price),true);
+ $('generated').textContent='GMT+8 · 每 '+(SLOT/60)+' 分钟自动核对，已完成的时段才计入。';
+ rkCache=trend=null;
+ if(rkPicked){
+  const j=lows.indexOf(pickedPrice);
+  rkPicked=j<0?null:{...rkPicked,j};
+ }
+ show(locate106(rows,SLOT,inspected),lows.indexOf(price),true,inspected);
 };
 }

@@ -1,25 +1,29 @@
 import './comments.js?v=86';
 import { loadSnapshot,nextBatch } from './data.js?v=86';
-import { mount } from './dashboard.js?v=104';
+import { mount } from './dashboard.js?v=106';
 import { local,SLOT,setSlot,sampling } from './format.js?v=86';
 
 const el=id=>document.getElementById(id),main=document.querySelector('main');
 const status=el('status'),loading=el('loading'),button=el('checkHour'),retry=el('retry');
 const resolution=el('resolution');
 let data,apply,busy=false,due=0;
-resolution.value='60';
+resolution.value=new URLSearchParams(globalThis.location?.search).get('step')==='600'?'600':'60';
+let requestedCompare=60,requestedHours=Number(el('span').value);
+for(const id of ['topSpan','rkSpan'])
+ el(id).addEventListener('change',()=>{requestedCompare=Math.round(Number(el(id).value)*3600)});
+el('span').addEventListener('change',()=>{requestedHours=Number(el('span').value)});
 function display(next){
  if(!next)return;
  if(!data||data.slot!==next.slot){
   setSlot(next.slot);
   for(const option of el('span').options)
    option.hidden=option.disabled=SLOT===60&&Number(option.value)>24;
-  if(SLOT===60&&Number(el('span').value)>24)el('span').value='24';
+  el('span').value=String(Math.min(requestedHours,SLOT===60?24:168));
   for(const id of ['topSpan','rkSpan']){
    const select=el(id);
    for(const option of select.options)
     option.hidden=option.disabled=Number(option.value)*3600<SLOT;
-   select.value=String(SLOT/3600);
+   select.value=String(Math.max(SLOT,requestedCompare)/3600);
   }
  }
  main.hidden=false;loading.hidden=true;

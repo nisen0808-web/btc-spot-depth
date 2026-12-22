@@ -185,7 +185,7 @@ function draw(target=canvas,combined=null){
  const gapHours=count-points.length;
  rect(0,0,target.width,target.height,'#fff');
  txt(56,79,combined?'BTC 现货挂单分布与买卖盘强弱':'BTC 现货买卖挂单分布',66,ink,700);
- txt(60,153,'六所现货盘口    ·    '+sampling()+'    ·    每档 500 美元    ·    深色线为各所中间价'+(SLOT===60?'':'均值')+'的中位数',32,muted,400,'left',1590);
+ txt(60,153,'六所合计热图与价档    ·    '+sampling()+'    ·    每档 500 美元    ·    深色线为各所中间价'+(SLOT===60?'':'均值')+'的中位数',32,muted,400,'left',1590);
  txt(target.width-60,74,local(t).slice(0,10).replaceAll('-',' / '),43,ink,700,'right');
  txt(target.width-60,154,'GMT+8    '+rangeLabel(t),32,muted,400,'right');
  stroke(60,190,target.width-60,190);
@@ -451,7 +451,7 @@ function paintChanges(c,state,layout){
  history.forEach(({score:v},i)=>{
   if(v==null)return;
   const prior=history[i-1]?.score;
-  if(prior!=null)path(X(i-1),Y(prior),X(i),Y(v),'#5144a6',5);
+  if(prior!=null&&history[i-1].span===history[i].span)path(X(i-1),Y(prior),X(i),Y(v),'#5144a6',5);
   c.beginPath();c.arc(X(i),Y(v),i===last?10:last>200?1:2,0,2*Math.PI);c.fillStyle=i===last?tone:'#5144a6';c.fill();
  });
  for(const i of [0,last/2,last])drawText(X(i),ey+36,date(t+(i-last)*SLOT)+' '+hour(t+(i-last)*SLOT),mobile?25:26,muted,500,i===0?'left':i===last?'right':'center');
@@ -537,7 +537,8 @@ function drawFullReport(pen,state,chart){
  txt(L,detailTop+49,'买卖盘强弱指数',37,ink,700);
  txt(L+328,detailTop+49,venue+'   ·   所选时段',29,muted);
  txt(R,detailTop+49,'50 分为均衡',27,muted,500,'right');
- const seriesScores=Array.from({length:count},(_,i)=>strength(rows[byTime.get(start+i*SLOT)],cfg.venue).score);
+ const measurements=Array.from({length:count},(_,i)=>strength(rows[byTime.get(start+i*SLOT)],cfg.venue));
+ const seriesScores=measurements.map(r=>r.score);
  const span=Math.min(50,Math.max(10,Math.ceil(Math.max(0,...seriesScores.filter(v=>v!=null).map(v=>Math.abs(v-50)))/5)*5));
  const py=v=>center+(50-v)*(ey-sy)/(2*span);
  rect(L,sy,R-L,center-sy,'#edf8f5');rect(L,center,R-L,ey-center,'#fff2f6');
@@ -554,8 +555,8 @@ function drawFullReport(pen,state,chart){
  seriesScores.forEach((v,i)=>{
   if(v==null)return;
   const x=X(i+.5),y=py(v),prev=seriesScores[i-1];
-  if(prev!=null)stroke(X(i-.5),py(prev),x,y,'#5144a6',5);
-  else if(seriesScores[i+1]==null)dot(x,y,'#5144a6');
+  if(prev!=null&&measurements[i-1].span===measurements[i].span)stroke(X(i-.5),py(prev),x,y,'#5144a6',5);
+  else if(seriesScores[i+1]==null||measurements[i+1].span!==measurements[i].span)dot(x,y,'#5144a6');
  });
  if(score!=null){g.beginPath();g.arc(X(selected+.5),py(score),14,0,Math.PI*2);g.fillStyle='white';g.fill();dot(X(selected+.5),py(score),tone)}
  g.restore();

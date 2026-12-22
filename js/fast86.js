@@ -51,6 +51,17 @@ function initFast86(root,step,read){
  const venue=id=>names[perpVenues90.indexOf(id)];
  const classify={fill:'强平成交',order:'强平委托估算',bankruptcy:'破产价估算',sample:'强平成交抽样',unsupported:'暂无数据'};
  let data,rows=[],lock=null,focus=null,failed=false,busy=false,timer,rev=0,axis,lastFile='';
+ const back=document.getElementById?.('spotJump');
+ const query=back?new URLSearchParams(globalThis.location?.search):null;
+ const originStep=query?.get('step')==='600'?600:60;
+ const at=Number(query?.get('at'));
+ if(Number.isSafeInteger(at)&&at>0&&at%60===0&&at<=Date.now()/1000){
+  lock=at*1000;
+  length.value='1440';
+  market.value='six';
+  forceSource.value='fills';
+ }
+ let waiting=null;
  const X=138,W=1230,R=1407,RW=472,Y=884,H=408;
  function draw(){
   if(!data)return;
@@ -59,9 +70,12 @@ function initFast86(root,step,read){
   const ref=combined?'binance':src;
   rows=modelFast86(data,market.value,b,src);
   const n=rows.length,dx=W/n,x=i=>X+dx*(i+.5),good=rows.filter(r=>r.price!=null);
+  if(waiting!=null&&waiting<=rows.at(-1).t){lock=waiting;waiting=null}
   const expired=lock!=null&&lock<rows[0].t;
-  if(expired){lock=null;focus=null}
+  if(expired){lock=rows[0].t;focus=null}
+  if(lock!=null&&lock>rows.at(-1).t){waiting=lock;lock=null}
   const i=lock==null?n-1:(lock-rows[0].t)/60000,r=rows[i];
+  if(back)back.href='./?at='+((waiting??r.t)/1000)+'&step='+originStep;
   const missing=names.filter((s,k)=>!r.markets.some(m=>m.id===perpVenues90[k]));
   const late=Date.now()-data.end>95000, fills=summarize90(rows);
   const stats=Object.fromEntries(perpVenues90.map(id=>[id,venueStats91(data.rows,id)]));
@@ -103,7 +117,8 @@ function initFast86(root,step,read){
    sample?'该时段未核实到强平样本':fills.full?'该时段未收到强平样本':'强平推送覆盖不足，暂无样本';
   if(!bands.length)add(add(amountBody,'tr'),'td',none).colSpan=5;
   status.dataset.error=String(failed||late||r.price==null);
-  status.textContent=(failed?'更新失败，保留上次数据。':late?'数据更新延迟。':expired?'锁定时刻已移出窗口。':'')+
+  status.textContent=(failed?'更新失败，保留上次数据。':late?'数据更新延迟。':'')+
+   (waiting!=null?'所选 '+when(waiting)+' 尚未封存，暂时显示最新分钟。':expired?'原时刻超出窗口，已定位最早一分钟。':'')+
    (lock==null?'跟随最新':'已锁定')+'　'+when(r.t)+' GMT+8　'+name()+' 有效 '+good.length+' / '+n+' 分钟　'+
    (missing.length?'该分钟持仓缺 '+missing.join('、'):'该分钟六所持仓均有数据')+
    (good.length&&good[0].t>rows[0].t?'　最早有效 '+when(good[0].t):'')+
@@ -268,6 +283,7 @@ function initFast86(root,step,read){
  }
  function move(k,p){
   if(!rows.length)return;
+  waiting=null;
   lock=rows[Math.max(0,Math.min(rows.length-1,k))].t;
   if(p!=null)focus=Math.max(axis.low,Math.min(axis.hi-axis.b,p));
   draw();
@@ -294,7 +310,7 @@ function initFast86(root,step,read){
    a.download=file;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
   },'image/png');
  };
- follow.onclick=()=>{lock=focus=null;draw()};
+ follow.onclick=()=>{waiting=lock=focus=null;draw()};
  market.onchange=()=>draw();
  bucket.onchange=forceSource.onchange=()=>{focus=null;draw()};
  const visible=()=>!document.hidden&&!root.closest('[hidden]');
@@ -320,7 +336,7 @@ function initFast86(root,step,read){
   }
  }
  length.onchange=()=>{
-  rev++;data=null;lock=focus=axis=null;rows=[];c.hidden=detail.hidden=save.disabled=true;
+  rev++;data=null;axis=null;rows=[];c.hidden=detail.hidden=save.disabled=true;
   body.replaceChildren();amountBody.replaceChildren();venueBody.replaceChildren();coverage.textContent=point.textContent='';
   forceTitle.textContent='六所强平来源与覆盖';status.textContent='正在切换时段…';poll();
  };
