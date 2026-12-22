@@ -24,17 +24,24 @@
 <link rel="stylesheet" href="./styles/comments.css?v=86">
 <link rel="stylesheet" href="./styles/brief106.css?v=106">
 <link rel="stylesheet" href="./styles/link106.css?v=106">
+<link rel="stylesheet" href="./styles/day110.css?v=110">
 <script defer src="./js/minute90.js?v=108"></script>
-<script type="module" src="./js/main.js?v=109"></script>
+<script type="module" src="./js/main.js?v=110"></script>
 </head>
 <body>
 <header>
   <strong>BTC 现货挂单</strong><a id="perpJump" href="./perpetual.html">合约与清算 →</a>
   <span id="dataTime"></span><span id="status" role="status"></span><span id="budget"></span><a id="toComments" href="#comments">留言区 ↓</a>
 </header>
+<section id="day110" aria-label="近 24 小时概况" hidden>
+  <p id="dayLead"></p>
+  <p id="dayRest"></p>
+  <div><span id="dayTime"></span><button type="button" id="saveTweet" disabled>保存推文图</button><span id="dayMsg" role="status"></span></div>
+</section>
 <details class="release87" id="updates">
-  <summary>更新说明　<span>最大挂单档优先看六所完整覆盖，手机先看图，可以复制此刻链接</span></summary>
+  <summary>更新说明　<span>打开先看近 24 小时结论，可以保存推文图和复制此刻链接</span></summary>
   <ul>
+    <li>页面最上面多了近 24 小时的结论，价格、持仓和强平放在一起说。它一直看最新数据，回看其它时段时不会跟着变。点「保存推文图」，可以存一张适合发推的图。</li>
     <li>最大买档和最大卖档现在优先看六所都完整覆盖的价档，只有一两家能看到的远档不会再突然排到第一。如果覆盖不全的价档里有更大的挂单，会在速览的详情里单独列出来。</li>
     <li>手机上主图提到了速览下面，买卖区间放到图的后面，不用滑很久才能看到图。</li>
     <li>点「复制此刻链接」，可以把正在看的时段直接发给别人。1 分钟图的链接大约能用 24 小时，10 分钟均值大约 7 天。</li>

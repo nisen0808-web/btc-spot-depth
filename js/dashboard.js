@@ -1,8 +1,9 @@
 import { HOUR, SLOT,VENUES,NAMES,spanLabel, local, date, hour, rangeLabel, mark, num, usd, level, amount, total, full } from './format.js?v=86';
 import { stats as rangeStats, band, rankValue, depthRanks, pressureZone, strength, samePriceChange } from './metrics.js?v=109';
 import { createCharts } from './charts.js?v=109';
-import { createLink106, locate106, requestedMinute106 } from './link106.js?v=109';
+import { createLink106, locate106, requestedMinute106 } from './link106.js?v=110';
 import { renderBrief106 } from './brief106.js?v=109';
+import { renderDay } from './day110.js?v=110';
 import { createLens } from './book-lens.js?v=109';
 import { createWallHistory } from './wall-history.js?v=87';
 
@@ -61,7 +62,7 @@ function summary(r){
 }
 let idx=rows.length-1,anchor=idx,focus=-1,view;
 let inspected=null;
-const link106=createLink106($('linked106'),i=>show(i),renderBrief106);
+const link106=createLink106($('linked106'),i=>show(i),cfg=>{renderDay(cfg);renderBrief106(cfg)});
 const trendTop=1398,trendBottom=1706;
 const controls=['lineB','lineC','lineO','lineY','lineK','lineU','lineT','compare'];
 const colorsT=['#bf6700','#1260ce','#138179','#b74807','#973eb0','#3d7baf','#5537a8',sell];

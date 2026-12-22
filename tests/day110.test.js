@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {setSlot,VENUES} from '../js/format.js?v=86';
+import {dayModel,daySentences} from '../js/day110.js';
+
+const DAY=86400,end=1797980400;
+function data({from=45000,to=48600,count=1441,perps=1440,late=0,oi=[250000,244000],long=1e4,short=5e4,covered=36,n=1}={}){
+ setSlot(60);
+ const rows=Array.from({length:count},(_,i)=>{
+  const t=end-(count-i)*60,mid=from+(to-from)*i/(count-1),score=t>=end-3600?40:55;
+  return {t,mid,markets:VENUES.map(id=>({id,mid,lo:40000,hi:52000,bins:new Map([[44000,[9e6,0]],[49500,[0,8e6]]]),extra:[null,[.01,score,100-score]]}))};
+ });
+ const stop=end-late*60;
+ const minutes=new Map(Array.from({length:perps},(_,i)=>{
+  const t=(stop-(perps-i)*60)*1000;
+  return [t,{t,btc:oi[0]+(oi[1]-oi[0])*i/(perps-1),expected:36,force:{n,covered,long:n?long:0,short:n?short:0}}];
+ }));
+ return {rows,lows:[44000,49500],minutes};
+}
+const say=cfg=>daySentences(dayModel(cfg));
+
+test('one day of price, open interest, liquidations and balance in plain words',()=>{
+ const text=say(data());
+ assert.equal(text[0],'近 24 小时 BTC 从 45,000 美元涨到 48,600 美元，涨 8.0%。');
+ assert.equal(text[1],'六所永续持仓减少 6,000 BTC（2.4%）。');
+ assert.equal(text[2],'三所已收到的强平样本里，空单约 7,200 万美元，多单约 1,440 万美元。');
+ assert.equal(text[3],'近 1 小时近价买单占比中位数 40.0%，低于近 24 小时的 55.0%。');
+ assert.match(say(data({from:48600,to:45000,oi:[100,110]})).join(''),/跌到 45,000 美元，跌 7\.4%。六所永续持仓增加 10 BTC（10\.0%）/);
+ assert.match(say(data({to:45001}))[0],/基本没变/);
+ assert.match(say(data({long:2e5}))[2],/多单约 2\.88 亿美元，空单约/);
+});
+test('short history, gaps and incomplete pushes never read as a full-day conclusion',()=>{
+ const brief=dayModel(data({count:1200}));
+ assert.equal(brief.price,null);assert.match(daySentences(brief)[0],/不满 24 小时/);
+ assert.match(say(data({perps:700}))[1],/暂时不比较/);
+ assert.match(say(data({perps:700}))[2],/缺得太多/);
+ assert.match(say(data({late:15}))[1],/暂时不比较/);
+ assert.match(say(data({covered:30}))[2],/只覆盖了 83% 的时间，金额会偏低/);
+ assert.match(say(data({covered:10}))[2],/缺得太多/);
+ assert.match(say(data({n:0}))[2],/没有收到强平样本/);
+ assert.match(say(data({long:0}))[2],/空单约 7,200 万美元，没有收到多单。/);
+ const empty={...data(),minutes:new Map()};
+ assert.match(say(empty)[1],/正在读取/);
+ const failed=say({...empty,failed:true}).join('');
+ assert.match(failed,/持仓数据不齐.*缺得太多/);
+});
+test('reads the newest 24 hours of a week of ten-minute means',()=>{
+ const cfg=data();setSlot(600);
+ cfg.rows=Array.from({length:1008},(_,i)=>({...cfg.rows[0],t:end-(1008-i)*600,mid:i<864?30000:40000+i-864}));
+ const m=dayModel(cfg);
+ assert.equal(m.rows.length,145);assert.equal(m.rows[0].t,m.rows.at(-1).t-DAY);
+ assert.equal(m.end,end);setSlot(60);
+});
