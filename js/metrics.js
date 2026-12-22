@@ -43,6 +43,18 @@ export function strength(row,venue='all',cap=1){
  const total=venue==='all'?6:1;
  return {score:pairs===total&&buy+sell>0?100*buy/(buy+sell):null,buy,sell,pairs,total,span};
 }
+// A venue with a negligible share of the pooled depth swings on tiny orders.
+// List its score, but never let it set the spread or count as a vote.
+export const MIN_SHARE=.005;
+export function breadth(row){
+ const near=strength(row),list=VENUES.map((id,i)=>({...strength(row,id),name:NAMES[i]}));
+ const pool=list.reduce((sum,v)=>sum+v.buy+v.sell,0);
+ for(const v of list)v.thin=v.score!=null&&v.buy+v.sell<pool*MIN_SHARE;
+ const counted=list.filter(v=>v.score!=null&&!v.thin),scores=counted.map(v=>v.score);
+ return {near,list,counted,thin:list.filter(v=>v.thin).map(v=>v.name),
+  bid:scores.filter(v=>v>50).length,ask:scores.filter(v=>v<50).length,
+  spread:scores.length>1?Math.max(...scores)-Math.min(...scores):null};
+}
 export function stats(r,lo,hi){
  const min=Math.min(...r.markets.map(m=>m.lo)),max=Math.max(...r.markets.map(m=>m.hi));
  if(lo==null||hi==null)return {reason:'无可用区间',min,max};

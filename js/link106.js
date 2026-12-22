@@ -1,8 +1,11 @@
 import {hour,num,date} from './format.js?v=86';
-import {strength} from './metrics.js?v=86';
+import {strength} from './metrics.js?v=107';
 
 const endpoint='https://btc-spot-minute-sg-0qlf.onrender.com/public-minute/perps?count=';
 const minute=60,day=86400;
+// The API returns one day. Hold on to the minutes that age out while the page
+// stays open, so that the latest bucket keeps its reference 24 hours earlier.
+const keep=day+1200;
 const startOf=(t,slot)=>Math.floor(t/slot)*slot;
 
 export function requestedMinute106(search=globalThis.location?.search){
@@ -46,7 +49,7 @@ export function aggregate106(minutes,slot){
 
 export function merge106(minutes,rows,end){
  for(const r of rows)minutes.set(r.t,r);
- for(const t of minutes.keys())if(t<end-day*1000||t>=end)minutes.delete(t);
+ for(const t of minutes.keys())if(t<end-keep*1000||t>=end)minutes.delete(t);
 }
 
 const formatTime=t=>date(t)+' '+hour(t);

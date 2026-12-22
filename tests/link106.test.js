@@ -70,13 +70,16 @@ test('ten-minute open interest is a mean, liquidation fills are cumulative cents
  assert.equal(aggregate106(bad,60).get(at).full,0);
 });
 
-test('perpetual minutes are upserted by UTC start, retaining exactly one day at most',()=>{
+test('perpetual minutes are upserted by UTC start, keeping a 24-hour reference for the latest bucket',()=>{
  const history=new Map(),recent=minutes(60,end+120000);
  merge106(history,from(minutes(1440)),end);
  merge106(history,from(recent),recent.end);
- assert.equal(history.size,1440);
- assert.equal(history.has(end-1440*60000),false);
- assert.equal(history.get(end-60000).btc,58*6);
+ assert.equal(history.size,1442);
+ const latest=(recent.end-60000)/1000;
+ assert.equal(aggregate106(history,60).get(latest-86400).oi,2*6);
+ const later=minutes(60,end+1800000);
+ merge106(history,from(later),later.end);
+ assert.equal(Math.min(...history.keys()),later.end-1460*60000);
 });
 
 const none=()=>{};
@@ -201,10 +204,17 @@ test('real dashboard keeps custom ranges, original minute and comparison on reso
   ]);
   return Response.json({version:1,interval,step:500,start,end,rows,venues:['binance','coinbase','okx','bybit','kraken','upbit']});
  });
- await import('../js/main.js?v=106');
+ await import('../js/main.js?v=107');
  await settle();
  assert.match(get('status').textContent,/1 分钟快照/);
  get('time').value='17';get('time').oninput();
+ // The figures follow at once. Charts and links settle after the slider rests.
+ const moving=get('stamp').textContent,before=get('perpJump').href;
+ assert.match(moving,/18:47/);
+ assert.doesNotMatch(before,new RegExp('at='+(end/1000-13*60)+'&'));
+ await new Promise(resolve=>setTimeout(resolve,200));
+ assert.equal(get('stamp').textContent,moving);
+ assert.match(get('perpJump').href,new RegExp('at='+(end/1000-13*60)+'&'));
  get('topSpan').value='4';get('topSpan').listeners.change();get('topSpan').onchange();
  get('fromPrice').value='41500';get('toPrice').value='42000';
  get('rangeForm').onsubmit({preventDefault:none});

@@ -5,6 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'none'; connect-src https://btc-spot-minute-sg-0qlf.onrender.com/public-minute/ https://btc-spot-minute-sg-0qlf.onrender.com/public-ten/ https://api.github.com/repos/nisen0808-web/btc-spot-depth/issues/1/comments; base-uri 'none'; form-action 'none'">
 <title>BTC 现货挂单与买卖盘强弱 · 六所分钟图 · @PhyrexNi</title>
+<meta name="description" content="六所 BTC 现货的买卖挂单，每分钟更新，可以看大额挂单在哪个价位，以及买卖盘谁更强。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://nisen0808-web.github.io/btc-spot-depth/">
+<meta property="og:title" content="BTC 现货挂单与买卖盘强弱">
+<meta property="og:description" content="六所 BTC 现货的买卖挂单，每分钟更新，可以看大额挂单在哪个价位，以及买卖盘谁更强。">
+<meta property="og:image" content="https://nisen0808-web.github.io/btc-spot-depth/share-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@PhyrexNi">
+<meta name="twitter:title" content="BTC 现货挂单与买卖盘强弱">
+<meta name="twitter:description" content="六所 BTC 现货的买卖挂单，每分钟更新，可以看大额挂单在哪个价位，以及买卖盘谁更强。">
+<meta name="twitter:image" content="https://nisen0808-web.github.io/btc-spot-depth/share-card.png">
 <link rel="stylesheet" href="./styles/site.css?v=104">
 <link rel="stylesheet" href="./styles/book-lens.css?v=86">
 <link rel="stylesheet" href="./styles/wall-history.css?v=86">
@@ -12,7 +25,7 @@
 <link rel="stylesheet" href="./styles/brief106.css?v=106">
 <link rel="stylesheet" href="./styles/link106.css?v=106">
 <script defer src="./js/minute90.js?v=91"></script>
-<script type="module" src="./js/main.js?v=106"></script>
+<script type="module" src="./js/main.js?v=107"></script>
 </head>
 <body>
 <header>
@@ -57,7 +70,7 @@
  <details><summary id="detail106">查看交易所分歧和挂单迁移</summary>
   <div id="votes106"></div>
   <div id="peaks106"></div>
-  <p class="subtle">分歧用六所买单占比的最高值减最低值，以百分点表示。占比统计各所中间价附近共同可见的深度。最大档按每 500 美元汇总，金额为可见下限。迁移只比较两期共同覆盖的同档金额，无法确认属于同一批资金。</p>
+  <p class="subtle">分歧用各所买单占比的最高值减最低值，以百分点表示。近价挂单不到六所合计 0.5% 的交易所不计入。占比统计各所中间价附近共同可见的深度。最大档按每 500 美元汇总，金额为可见下限。迁移只比较两期共同覆盖的同档金额，无法确认属于同一批资金。</p>
  </details>
 </section>
 <div class="depthLine">
