@@ -11,7 +11,7 @@ function validateMinute90(v,count,now=Date.now()){
   if(f.n)check([f.long,f.short].every(x=>Number.isFinite(x)&&x>=0&&Number.isSafeInteger(Math.round(x*100))&&Math.round(x*100)/100===x));
   else check(f.covered===12?f.long===0&&f.short===0:f.long===null&&f.short===null);
  };
- check([60,240,720,1440].includes(count)&&v?.version===86&&v.step===60&&
+ check([60,240,720,1440,1460].includes(count)&&v?.version===86&&v.step===60&&
   Number.isSafeInteger(v.end)&&v.end>=count*60000&&v.end%60000===0&&v.end<=now&&
   Array.isArray(v.rows)&&v.rows.length===count);
  for(const [i,r] of v.rows.entries()){
