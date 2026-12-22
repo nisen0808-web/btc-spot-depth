@@ -1,9 +1,9 @@
 import { HOUR, SLOT,VENUES,NAMES,spanLabel, local, date, hour, rangeLabel, mark, num, usd, level, amount, total, full } from './format.js?v=86';
-import { stats as rangeStats, band, rankValue, depthRanks, pressureZone, strength, samePriceChange } from './metrics.js?v=86';
-import { createCharts } from './charts.js?v=106';
-import { createLink106, locate106, requestedMinute106 } from './link106.js?v=106';
-import { renderBrief106 } from './brief106.js?v=106';
-import { createLens } from './book-lens.js?v=87';
+import { stats as rangeStats, band, rankValue, depthRanks, pressureZone, strength, samePriceChange } from './metrics.js?v=107';
+import { createCharts } from './charts.js?v=107';
+import { createLink106, locate106, requestedMinute106 } from './link106.js?v=107';
+import { renderBrief106 } from './brief106.js?v=107';
+import { createLens } from './book-lens.js?v=107';
 import { createWallHistory } from './wall-history.js?v=87';
 
 // Mount once, after every referenced data part has been checked.
@@ -120,7 +120,30 @@ function describe(r,j){
   '买单 '+amount(v[0])+'　卖单 '+amount(v[2])+' 美元',
   ...r.markets.map((m,i)=>{const a=band(m,lows[j]);return NAMES[i]+'  '+(!a?'—':(a.full?'':'* ')+'$'+num(a.buy+a.sell))})].join('\n');
 }
+// While the slider moves, only follow with the cursor and the figures. The
+// charts and rankings are redrawn once it rests.
+let settleTimer;
+function scrub(i){
+ const r=rows[i];
+ if(!r||!view||r.t<view.start||r.t>view.end){show(i);return}
+ clearTimeout(settleTimer);
+ settleTimer=setTimeout(()=>show(),120);
+ if(i!==idx)inspected=i===rows.length-1?null:r.t;
+ idx=i;
+ syncZones(r);
+ syncHourTools();
+ $('stamp').textContent=mark(r.t)+'  GMT+8';
+ summary(r);
+ tip.hidden=true;
+ placeGuide(r.t);
+}
+function placeGuide(t){
+ const guide=$('guide');
+ guide.hidden=false;guide.style.left=view.X((t-view.start)/SLOT+.5)*100/W+'%';
+ guide.style.top=T*100/H+'%';guide.style.height=(trendBottom+panelStep-T)*100/H+'%';
+}
 function show(i=idx,j=focus,reset=false,at){
+ clearTimeout(settleTimer);
  const prior=idx;
  idx=Math.max(0,Math.min(rows.length-1,i));
  const r=rows[idx];
@@ -190,8 +213,7 @@ canvas.onpointermove=e=>{
  const u=point(e),guide=$('guide');guide.hidden=true;
  if(!u){tip.hidden=true;return}
  if(u.x*W/u.q.width<R){
-  guide.hidden=false;guide.style.left=view.X((u.t-view.start)/SLOT+.5)*100/W+'%';
-  guide.style.top=T*100/H+'%';guide.style.height=(trendBottom+panelStep-T)*100/H+'%';
+  placeGuide(u.t);
  }
  tip.textContent=mark(u.t)+'   GMT+8\n'+(u.hint?u.hint:u.h?describeTrend(u.h,u.isSale):u.i==null?'此时段数据不全':describe(rows[u.i],u.j));
  tip.hidden=false;
@@ -528,7 +550,7 @@ function init(){
  $('rangeForm').onsubmit=e=>{e.preventDefault();choose(parsePrice($('fromPrice').value),parsePrice($('toPrice').value))};
  $('end').onclick=()=>show(rows.length-1,-1,true,null);
  $('time').max=rows.length-1;
- $('time').oninput=()=>show(+$('time').value,focus);
+ $('time').oninput=()=>scrub(+$('time').value);
  $('prev').onclick=()=>show(idx-1);
  $('next').onclick=()=>show(idx+1);
  $('span').onchange=()=>show(idx,focus,true);

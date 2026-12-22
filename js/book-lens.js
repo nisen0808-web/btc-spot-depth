@@ -1,4 +1,5 @@
 import {bookModel} from './book-model.js?v=87';
+import {breadth} from './metrics.js?v=107';
 import {local,SLOT,VENUES,NAMES,spanLabel} from './format.js?v=86';
 
 // All displayed values come from the selected period or earlier, even during replay.
@@ -36,7 +37,7 @@ export function createLens(root,tools){
         只在两端统计半径相同时拆分指数变化。买单增加或卖单减少会推高指数，四舍五入可能产生尾差。中间价也可能变化。相同价档的增减见下方热力图。</details>
       </section>
       <section class="ob-depth"><div class="ob-sub"><b>中间价附近的挂单</b><small>累计 · 万美元</small></div><div id="obBands"></div>
-        <small>按各所中间价向两侧累计。覆盖不足时列出六所实际共同半径，各行可能相同，不能相加。</small>
+        <small>按各所中间价向两侧累计。覆盖不足时列出实际共同半径，范围相同的上限合并成一行。各行不能相加。</small>
       </section>
     </div>
     <section class="ob-section"><div class="ob-sub"><b>六所强弱走势</b><span id="obSpread"></span></div>
@@ -69,9 +70,8 @@ export function createLens(root,tools){
     const curr=tools.strength(latest.row,venue);
     ids('obScoreline').innerHTML='<strong class="'+color(curr.score==null?0:curr.score-50)+'">'+score(curr.score)+'</strong> / 100　'+
       (d?'较 '+spanLabel(span)+'前 <b class="'+color(d.diff)+'">'+sign(d.diff)+' 分</b>':'对比数据不足');
-    const scores=latest.scores.filter(Number.isFinite);
-    const bulls=scores.filter(v=>v>50).length,bears=scores.filter(v=>v<50).length;
-    const spread=scores.length>1?' · 最大分差 '+fmt(Math.max(...scores)-Math.min(...scores),1):'';
+    const {bid:bulls,ask:bears,spread:gap,thin}=breadth(latest.row);
+    const spread=(gap==null?'':' · 最大分差 '+fmt(gap,1))+(thin.length?' · '+thin.join('、')+' 深度太小未计入':'');
     ids('obSpread').textContent='买单占优 '+bulls+' 所 · 卖单占优 '+bears+' 所'+spread;
     ids('obKey').innerHTML=VENUES.map((v,i)=>'<button type="button" data-series="'+i+'" class="ob-series ob-'+v+'" aria-pressed="'+!hidden.has(i)+'">'+NAMES[i]+'　'+score(latest.scores[i])+'</button>').join('')+'<small>50 分为均衡 · 点名称显隐曲线</small>';
     const out=ids('obAttribution');
@@ -92,12 +92,21 @@ export function createLens(root,tools){
       items.map(([k,v,w],j)=>'<div class="ob-tr'+(j>=2?' ob-em':'')+'"><span>'+k+'</span><span>'+v+'</span><span>'+w+'</span></div>').join('')+
       '<small>实际共同半径　'+radius(d.priorSpan)+' → '+radius(d.span)+'</small>';
   }
+  // Limits beyond the shallowest book share one radius and the same totals.
+  function depthSteps(row){
+    const steps=[];
+    for(const pct of [.5,1,2,5]){
+      const z=model.levels(row,settings.venue,pct),last=steps.at(-1);
+      if(z&&last?.z?.span===z.span)last.label+=' / ±'+pct+'%';
+      else steps.push({z,label:'±'+pct+'%'});
+    }
+    return steps;
+  }
   function depth(){
     const row=timeSeries.latest.row;
     ids('obBands').innerHTML='<div class="ob-step ob-thead"><span>上限 / 实际</span><span>买单</span><span>买单占比</span><span>卖单</span></div>'+
-    [.5,1,2,5].map(pct=>{
-      const z=model.levels(row,settings.venue,pct);
-      return '<div class="ob-step"><b>±'+pct+'%<small>'+radius(z?.span)+'</small></b>'+(z?
+    depthSteps(row).map(({z,label})=>{
+      return '<div class="ob-step"><b>'+label+'<small>'+radius(z?.span)+'</small></b>'+(z?
         '<span class="ob-pos">'+value(z.buy)+'</span><div>'+fmt(z.score)+'%<svg viewBox="0 0 100 4" preserveAspectRatio="none"><rect width="100" height="4" fill="'+red+'"/><rect width="'+z.score+'" height="4" fill="'+green+'"/></svg></div><span class="ob-neg">'+value(z.sell)+'</span>':
         '<span class="ob-thin">可见范围不足</span>')+'</div>';
     }).join('');

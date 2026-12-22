@@ -1,5 +1,5 @@
 import {NAMES,local,num,usd,spanLabel} from './format.js?v=86';
-import {strength,pressureZone,rankValue,band,samePriceChange} from './metrics.js?v=86';
+import {breadth,pressureZone,rankValue,band,samePriceChange} from './metrics.js?v=107';
 
 const label=p=>usd(p)+' 至 '+usd(p+500)+' 美元';
 const money=v=>Math.abs(v)<10000?num(v)+' 美元':num(v/10000)+' 万美元';
@@ -9,15 +9,12 @@ const scoreText=n=>valid(n)?n.toFixed(1)+'%':'缺测';
 
 // Never use an individual venue outside the common six-market depth.
 function votes(row){
- const near=strength(row);
- if(!valid(near.score))return null;
- const list=row.markets.map((m,i)=>({...strength(row,m.id),name:NAMES[i]}));
+ const all=breadth(row),{near,list,counted}=all;
+ if(!valid(near.score)||!valid(all.spread))return null;
  if(!list.every(v=>valid(v.score)&&Math.abs(v.span-near.span)<1e-8))return null;
- const scores=list.map(v=>v.score);
  const top=k=>list.filter(v=>v[k]===Math.max(...list.map(m=>m[k]))&&v[k]>0).map(v=>v.name).join('、')||'无';
- return {list,near,spread:Math.max(...scores)-Math.min(...scores),
-  bid:list.filter(v=>v.score>50).length,ask:list.filter(v=>v.score<50).length,
-  opposite:list.filter(v=>(v.score-50)*(near.score-50)<0).map(v=>v.name),
+ return {...all,
+  opposite:counted.filter(v=>(v.score-50)*(near.score-50)<0).map(v=>v.name),
   topBuy:top('buy'),topSell:top('sell')};
 }
 
@@ -54,7 +51,8 @@ function wall(row,prior,lows,side){
 export function briefModel106({rows,lows,idx,span}){
  const row=rows[idx],at=s=>rows.find(r=>r.t===row.t-s);
  const now=votes(row),prev=votes(at(3600));
- const delta=now&&prev&&Math.abs(now.near.span-prev.near.span)<1e-8?now.spread-prev.spread:null;
+ // A different set of counted venues would show up as a change in spread.
+ const delta=now&&prev&&now.thin.join()===prev.thin.join()&&Math.abs(now.near.span-prev.near.span)<1e-8?now.spread-prev.spread:null;
  const prior=at(Math.round(span*3600));
  return {now,delta,walls:[0,2].map(side=>wall(row,prior,lows,side))};
 }
@@ -71,7 +69,7 @@ export function renderBrief106(cfg){
  const diff=!valid(delta)?'与 1 小时前不可比':Math.abs(delta)<.05?'较 1 小时前基本不变':
   '较 1 小时前'+(delta>0?'扩大 ':'缩小 ')+Math.abs(delta).toFixed(1)+' 个百分点';
  get('breadth106').textContent=now?'近价买单占 '+scoreText(now.near.score)+'，'+now.bid+' 家买单多，'+now.ask+
-  ' 家卖单多'+(6-now.bid-now.ask?'，其余均衡':'')+'。六所分歧 '+now.spread.toFixed(1)+' 个百分点，'+diff+'。':'六所近价数据不足或统计范围不同，暂不比较强弱。';
+  ' 家卖单多'+(now.counted.length-now.bid-now.ask?'，其余均衡':'')+(now.thin.length?'，'+now.thin.join('、')+' 深度太小未计入':'')+'。'+(now.thin.length?now.counted.length+' 所':'六所')+'分歧 '+now.spread.toFixed(1)+' 个百分点，'+diff+'。':'六所近价数据不足或统计范围不同，暂不比较强弱。';
  const wallName=i=>i?'卖':'买';
  get('wall106').textContent=walls.map((w,i)=>'最大'+wallName(i)+'档'+(w?' '+label(w.p)+'（'+w.full+'/6 所完整）'+
   (w.shift==null?'缺对照':'较'+ref+(!w.shift?'未移位':(w.shift>0?'上移 ':'下移 ')+usd(Math.abs(w.shift))+' 美元')):'暂无可见金额')).join('，')+'。';
@@ -93,7 +91,7 @@ export function renderBrief106(cfg){
   add(votesBox,'p','共同范围 ±'+num(now.near.span*100)+'% · 买单金额最多 '+now.topBuy+' · 卖单金额最多 '+now.topSell+
    (now.opposite.length?' · 与合计方向相反 '+now.opposite.join('、'):''));
   const line=add(votesBox,'div','','exchange106');
-  for(const v of now.list)add(line,'span',v.name+' '+scoreText(v.score),v.score===50?'':v.score>50?'bid106':'ask106');
+  for(const v of now.list)add(line,'span',v.name+' '+scoreText(v.score)+(v.thin?'（未计入分歧）':''),v.thin||v.score===50?'':v.score>50?'bid106':'ask106');
  }
  walls.forEach((w,i)=>{
   if(!w)return;

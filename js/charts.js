@@ -1,5 +1,5 @@
 import { SLOT,HOUR,sampling,spanLabel, local, date, hour, rangeLabel, mark, num, usd, level, amount, total, full } from './format.js?v=86';
-import { strength } from './metrics.js?v=86';
+import { strength } from './metrics.js?v=107';
 
 // The desktop view, mobile view and PNG share the same canvas drawing functions.
 export function createCharts({
@@ -168,6 +168,33 @@ function depthBands(x,y,w,h,v,scale,{g,rect}){
  }
  if(!full(v))rect(x,y+h-2,Math.max(1,w*.5),1.5,'#d39236');
 }
+// The heatmap depends on the visible window, not on the selected minute.
+// Keep the last one, so that moving the cursor does not repaint every cell.
+let heat,heatKey='',heatRow;
+function heatLayer({start,count,points,low,high,j0,j1,X,Y,maxHeat}){
+ const key=[SLOT,start,count,points.length,low,high,lows[0],maxHeat].join('/');
+ if(heat&&key===heatKey&&heatRow===rows.at(-1))return heat;
+ heat??=document.createElement('canvas');
+ heat.width=R-L;heat.height=B-T;
+ const pen=brush(heat.getContext('2d'));
+ pen.g.translate(-L,-T);
+ paintHeat(pen,{points,j0,j1,X,Y,maxHeat});
+ heatKey=key;heatRow=rows.at(-1);
+ return heat;
+}
+function paintHeat(pen,{points,j0,j1,X,Y,maxHeat}){
+ const {rect}=pen;
+ rect(L,T,R-L,B-T,gap);
+ for(const [n,h] of points){
+  const x=Math.round(X(n)),dx=Math.round(X(n+1))-x;
+  for(let j=j0;j<j1;j++){
+   const v=h.grid[j];if(!v)continue;
+   const y=Math.round(Y(lows[j]+500)),dy=Math.round(Y(lows[j]))-y;
+   rect(x,y,dx,dy,'#ffffff');
+   depthBands(x,y,dx,dy,v,maxHeat,pen);
+  }
+ }
+}
 function draw(target=canvas,combined=null){
  const {view, idx, focus, lower, upper, askLower, askUpper}=selection();
  const pen=brush(target.getContext('2d')), {g,txt,rect,stroke,dot}=pen;
@@ -206,16 +233,8 @@ function draw(target=canvas,combined=null){
  for(let [x,c,s] of [[1926,buy,'买单'],[2124,sell,'卖单'],[2322,muted,'可见下限 *']]){
   dot(x,232,c);txt(x+20,232,s,26,muted);
  }
- rect(L,T,R-L,B-T,gap);
- for(const [n,h] of points){
-  const x=Math.round(X(n)),dx=Math.round(X(n+1))-x;
-  for(let j=j0;j<j1;j++){
-   const v=h.grid[j];if(!v)continue;
-   const y=Math.round(Y(lows[j]+500)),dy=Math.round(Y(lows[j]))-y;
-   rect(x,y,dx,dy,'#ffffff');
-   depthBands(x,y,dx,dy,v,maxHeat,pen);
-  }
- }
+ if(combined)paintHeat(pen,chart);
+ else g.drawImage(heatLayer(chart),L,T);
  const tick=[500,1000,1500,2000,2500,3000,4000,5000,10000,15000,20000,25000,50000,100000,200000].find(n=>n>=(high-low)/9)||Math.ceil((high-low)/4500)*500;
  for(let p=Math.ceil(low/tick)*tick;p<=high;p+=tick){
   const y=Y(p);txt(L-18,y,'$'+usd(p),29,muted,400,'right',150);stroke(L-10,y,L,y,muted,2);

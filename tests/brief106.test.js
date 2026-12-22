@@ -17,6 +17,18 @@ test('breadth, exact comparison time and migration with complete bands',()=>{
  const cfg=data();cfg.rows[0].t-=60;
  assert.equal(briefModel106(cfg).delta,null);assert.equal(briefModel106(cfg).walls[0].shift,undefined);
 });
+test('a venue with negligible depth is listed but never sets the spread or votes',()=>{
+ const cfg=data();
+ for(const r of cfg.rows)r.markets[5].extra[1]=[.01,0,.5];
+ const {now,delta}=briefModel106(cfg);
+ assert.deepEqual(now.thin,['Upbit']);
+ assert.equal(now.list[5].score,0);
+ assert.equal(now.bid,4);assert.equal(now.ask,1);
+ assert.equal(now.spread,70);assert.equal(delta,20);
+ assert.deepEqual(now.opposite,['Binance']);
+ cfg.rows[0].markets[5].extra[1]=[.01,80,20];
+ assert.equal(briefModel106(cfg).delta,null);
+});
 test('sub-cent ranking changes never label unchanged amounts as migration',()=>{
  const cfg=data();
  for(const [j,r] of cfg.rows.entries())for(const m of r.markets){
