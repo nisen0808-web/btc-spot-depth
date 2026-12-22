@@ -167,7 +167,7 @@ export function createLink106(host,pick,brief){
   const loading=(t+slot)*1000>end&&busy;
   const perp={t,total,oi:chosen?.oi??null,previousOi:prior?.oi??null,partialOi:!!chosen?.partialOi,
    previousPartialOi:!!prior?.partialOi,long:chosen?.long??null,short:chosen?.short??null,full:chosen?.full??0,loading};
-  brief({...data,perp});
+  brief({...data,perp,minutes,failed});
   const selected=inspected!=null&&startOf(inspected,slot)===t?inspected:t;
   for(const link of links)if(link)link.href='./perpetual.html?at='+selected+'&step='+slot;
   ui.stamp.textContent=formatTime(t)+' 至 '+hour(t+slot)+' GMT+8';
