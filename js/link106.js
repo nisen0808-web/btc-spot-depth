@@ -2,10 +2,10 @@ import {hour,num,date} from './format.js?v=86';
 import {strength} from './metrics.js?v=107';
 
 const endpoint='https://btc-spot-minute-sg-0qlf.onrender.com/public-minute/perps?count=';
-const minute=60,day=86400;
-// The API returns one day. Hold on to the minutes that age out while the page
-// stays open, so that the latest bucket keeps its reference 24 hours earlier.
-const keep=day+1200;
+const minute=60;
+// The latest bucket needs its reference 24 hours earlier, so read and keep 20
+// minutes beyond one day. A server that only offers one day answers 400.
+const full=1460,older=1440,keep=full*minute;
 const startOf=(t,slot)=>Math.floor(t/slot)*slot;
 
 export function requestedMinute106(search=globalThis.location?.search){
@@ -152,7 +152,7 @@ function drawTrack(el,i,points,cursor){
 export function createLink106(host,pick,brief){
  const ui=build(host),minutes=new Map();
  const links=[document.getElementById('perpJump'),ui.more,...(document.querySelectorAll?.('a[href="./perpetual.html"]')||[])];
- let data,cache,cacheSlot,end=0,busy=false,failed=false,points=[],cursor,timer;
+ let data,cache,cacheSlot,end=0,oldest=0,busy=false,failed=false,points=[],cursor,timer;
  function redraw(){
   if(!points.length)return;
   ui.tracks.forEach(({canvas},i)=>drawTrack(canvas,i,points,cursor));
@@ -177,7 +177,7 @@ export function createLink106(host,pick,brief){
   }
   if(failed)info.push('合约暂时未更新，保留已核对的数据。');
   else if(loading)info.push('正在核对合约。');
-  else if(t*1000<end-day*1000)info.push('公开合约只显示近 24 小时，所选时段未完整覆盖。');
+  else if(t*1000<oldest)info.push('公开合约只显示近 24 小时，所选时段未完整覆盖。');
   else if((t+slot)*1000>end)info.push('所选时段合约尚未封存。');
   ui.note.textContent=info.join(' ');
   const byTime=new Map(rows.map((r,i)=>[r.t,i]));
@@ -226,17 +226,20 @@ export function createLink106(host,pick,brief){
   const now=Date.now();
   const missing=(Math.floor((now-12000)/60000)*60000-end)/60000;
   if(missing>0){
-   const count=[60,240,720].find(n=>n>missing)??1440;
+   let count=[60,240,720].find(n=>n>missing)??full;
    busy=true;
    try{
-    const res=await fetch(endpoint+count,{credentials:'omit',cache:'no-cache',redirect:'error',
-     referrerPolicy:'no-referrer',signal:AbortSignal.timeout(24000)});
+    const signal=AbortSignal.timeout(24000);
+    const get=n=>fetch(endpoint+n,{credentials:'omit',cache:'no-cache',redirect:'error',
+     referrerPolicy:'no-referrer',signal});
+    let res=await get(count);
+    if(res.status===400&&count===full)res=await get(count=older);
     if(!res.ok)throw Error('minute unavailable');
     const q=globalThis.validateMinute90(await res.json(),count);
     if(q.end<end)throw Error('stale minutes');
     const current=globalThis.modelFast86(q,'six',100,'fills');
     merge106(minutes,current,q.end);
-    end=q.end;failed=false;cache=null;
+    end=q.end;oldest=Math.min(...minutes.keys());failed=false;cache=null;
    }catch{failed=true}
    busy=false;
    paint();

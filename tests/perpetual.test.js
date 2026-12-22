@@ -23,7 +23,7 @@ function payload(count=60){
   return {version:86,step:60,end,rows};
 }
 test('only closed, aligned minute windows with unique eligible venues',()=>{
-  for(const n of [60,240,720,1440])validate(payload(n),n,end+12000);
+  for(const n of [60,240,720,1440,1460])validate(payload(n),n,end+12000);
   for(const edit of [
     v=>v.step=5,v=>v.rows.pop(),v=>v.rows[5].t+=5000,v=>v.end+=60000,
     v=>v.rows.at(-1).markets[1].id='binance',v=>v.rows.at(-1).markets[0].n=5,

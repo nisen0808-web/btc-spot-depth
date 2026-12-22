@@ -1,7 +1,7 @@
 import { HOUR, SLOT,VENUES,NAMES,spanLabel, local, date, hour, rangeLabel, mark, num, usd, level, amount, total, full } from './format.js?v=86';
 import { stats as rangeStats, band, rankValue, depthRanks, pressureZone, strength, samePriceChange } from './metrics.js?v=107';
 import { createCharts } from './charts.js?v=107';
-import { createLink106, locate106, requestedMinute106 } from './link106.js?v=107';
+import { createLink106, locate106, requestedMinute106 } from './link106.js?v=108';
 import { renderBrief106 } from './brief106.js?v=107';
 import { createLens } from './book-lens.js?v=107';
 import { createWallHistory } from './wall-history.js?v=87';

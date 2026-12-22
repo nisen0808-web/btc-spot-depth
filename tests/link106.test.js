@@ -122,11 +122,11 @@ test('linked chart aligns delayed responses to the current cursor without extra 
  const rows=[0,1,3].map(i=>({t:end/1000-240+i*60,n:1,mid:45000,markets:[]}));
  const select=idx=>update({idx,rows,view:{start:rows[0].t,end:rows.at(-1).t,count:4},slot:60,span:1/60});
  select(2);select(1);
- assert.equal(calls.length,1);assert.match(calls[0][0],/public-minute\/perps\?count=1440$/);
+ assert.equal(calls.length,1);assert.match(calls[0][0],/public-minute\/perps\?count=1460$/);
  assert.equal(calls[0][1],'omit');assert.ok(rendered.at(-1).loading);
- replies[0](minutes(1440));await settle();
- assert.equal(rendered.at(-1).oi,1438*6);
- assert.equal(rendered.at(-1).previousOi,1437*6);
+ replies[0](minutes(1460));await settle();
+ assert.equal(rendered.at(-1).oi,1458*6);
+ assert.equal(rendered.at(-1).previousOi,1457*6);
  assert.equal(jump.href,'./perpetual.html?at='+rows[1].t+'&step=60');
  const plots=flatten(host).filter(n=>n.tag==='canvas');
  assert.equal(plots.length,4);
@@ -143,6 +143,45 @@ test('linked chart aligns delayed responses to the current cursor without extra 
  replies[1](minutes(60,end+60000));await pending;
  assert.equal(rendered.at(-1).oi,57*6);
  assert.equal(calls.length,2);
+});
+
+test('first read covers the 24-hour reference and steps down only for a server without 1,460 minutes',async t=>{
+ const environment={
+  modelFast86:api.modelFast86,validateMinute90:api.validateMinute90,
+  document:{createElement:tag=>new Element(tag),getElementById:()=>null,addEventListener:none},
+  window:{addEventListener:none}
+ };
+ Object.assign(globalThis,environment);
+ t.after(()=>{for(const k of Object.keys(environment))delete globalThis[k]});
+ t.mock.method(Date,'now',()=>end+14000);
+ t.mock.method(globalThis,'setTimeout',none);
+ async function load(reply,slot=60){
+  const calls=[],shown=[];
+  t.mock.method(globalThis,'fetch',async url=>{
+   const n=Number(new URL(url).searchParams.get('count'));
+   calls.push(n);return reply(n);
+  });
+  const at=Math.floor(end/1000/slot)*slot-slot,host=new Element('section');
+  createLink106(host,none,v=>shown.push(v.perp))({idx:0,rows:[{t:at,n:slot/60,mid:45000,markets:[]}],
+   view:{start:at,end:at,count:1},slot,span:24});
+  await settle();await settle();
+  return {calls,perp:shown.at(-1),text:flatten(host).map(n=>n.textContent).join(' ')};
+ }
+ const fail=status=>Response.json({},{status});
+ for(const slot of [60,600]){
+  const {calls,perp}=await load(n=>Response.json(minutes(n)),slot);
+  assert.deepEqual(calls,[1460]);
+  assert.ok(Number.isFinite(perp.oi)&&Number.isFinite(perp.previousOi));
+ }
+ const old=await load(n=>n===1460?fail(400):Response.json(minutes(n)));
+ assert.deepEqual(old.calls,[1460,1440]);
+ assert.ok(Number.isFinite(old.perp.oi));assert.equal(old.perp.previousOi,null);
+ assert.doesNotMatch(old.text,/暂时未更新/);
+ for(const status of [429,503]){
+  const down=await load(()=>fail(status));
+  assert.deepEqual(down.calls,[1460]);
+  assert.equal(down.perp.oi,null);assert.match(down.text,/暂时未更新/);
+ }
 });
 
 test('perpetual chart opens matching minute, combined sources, and linked back navigation',async()=>{
@@ -204,7 +243,7 @@ test('real dashboard keeps custom ranges, original minute and comparison on reso
   ]);
   return Response.json({version:1,interval,step:500,start,end,rows,venues:['binance','coinbase','okx','bybit','kraken','upbit']});
  });
- await import('../js/main.js?v=107');
+ await import('../js/main.js?v=108');
  await settle();
  assert.match(get('status').textContent,/1 分钟快照/);
  get('time').value='17';get('time').oninput();
