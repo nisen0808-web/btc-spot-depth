@@ -18,14 +18,14 @@
 <meta name="twitter:title" content="BTC 现货挂单与买卖盘强弱">
 <meta name="twitter:description" content="六所 BTC 现货的买卖挂单，每分钟更新，可以看大额挂单在哪个价位，以及买卖盘谁更强。">
 <meta name="twitter:image" content="https://nisen0808-web.github.io/btc-spot-depth/share-card.png">
-<link rel="stylesheet" href="./styles/site.css?v=104">
+<link rel="stylesheet" href="./styles/site.css?v=109">
 <link rel="stylesheet" href="./styles/book-lens.css?v=86">
 <link rel="stylesheet" href="./styles/wall-history.css?v=86">
 <link rel="stylesheet" href="./styles/comments.css?v=86">
 <link rel="stylesheet" href="./styles/brief106.css?v=106">
 <link rel="stylesheet" href="./styles/link106.css?v=106">
 <script defer src="./js/minute90.js?v=108"></script>
-<script type="module" src="./js/main.js?v=108"></script>
+<script type="module" src="./js/main.js?v=109"></script>
 </head>
 <body>
 <header>
@@ -33,11 +33,14 @@
   <span id="dataTime"></span><span id="status" role="status"></span><span id="budget"></span><a id="toComments" href="#comments">留言区 ↓</a>
 </header>
 <details class="release87" id="updates">
-  <summary>更新说明　<span>新增六所分歧、最大挂单覆盖与迁移、现货与合约同步回看</span></summary>
+  <summary>更新说明　<span>最大挂单档优先看六所完整覆盖，手机先看图，可以复制此刻链接</span></summary>
   <ul>
+    <li>最大买档和最大卖档现在优先看六所都完整覆盖的价档，只有一两家能看到的远档不会再突然排到第一。如果覆盖不全的价档里有更大的挂单，会在速览的详情里单独列出来。</li>
+    <li>手机上主图提到了速览下面，买卖区间放到图的后面，不用滑很久才能看到图。</li>
+    <li>点「复制此刻链接」，可以把正在看的时段直接发给别人。1 分钟图的链接大约能用 24 小时，10 分钟均值大约 7 天。</li>
+    <li>深度太小的交易所不再计入六所分歧，但占比还是会照常列出来。拖动时间轴也更顺了。</li>
     <li>点「自选买卖区间」，可分别输入价格，或把整个区间上移、下移 500 美元。点「统计」固定区间，点「恢复自动」重新跟随最大档。</li>
     <li>现货和盘口拆解可选近 1、4、12、24 小时，支持逐分钟回看。查看 3 天或 7 天时，切到 10 分钟均值。</li>
-    <li>强弱与挂单对比新增 1 分钟前和 12 小时前。两期统计半径不同时会说明原因，避免把覆盖变化当成挂单增减。</li>
     <li><a href="./perpetual.html">打开永续合约与清算图</a>，可选单所、双所或六所查看一分钟标记价和持仓变化。强平可选 Binance、Deribit、Kraken 成交样本及三所合计。OKX 委托估算、Bybit 破产价估算和 Hyperliquid 成交抽样分别展示。</li>
     <li>现货和合约均可保存带大水印的 PNG。顶部显示数据时间，分钟数据暂缺时会注明当前显示的粒度。</li>
   </ul>
@@ -70,18 +73,24 @@
  <details><summary id="detail106">查看交易所分歧和挂单迁移</summary>
   <div id="votes106"></div>
   <div id="peaks106"></div>
-  <p class="subtle">分歧用各所买单占比的最高值减最低值，以百分点表示。近价挂单不到六所合计 0.5% 的交易所不计入。占比统计各所中间价附近共同可见的深度。最大档按每 500 美元汇总，金额为可见下限。迁移只比较两期共同覆盖的同档金额，无法确认属于同一批资金。</p>
+  <p class="subtle">分歧用各所买单占比的最高值减最低值，以百分点表示。近价挂单不到六所合计 0.5% 的交易所不计入。占比统计各所中间价附近共同可见的深度。最大档按每 500 美元汇总，优先取六所都完整覆盖的价档，没有才取可见最大档，金额为可见下限。迁移只比较两期共同覆盖的同档金额，无法确认属于同一批资金。</p>
  </details>
 </section>
 <div class="depthLine">
 <a href="#rankings" id="strengthTop" aria-live="polite"></a>
 <span>买单金额占比 · 50 为均衡 · 各所中间价上下最多 1%</span>
-<button type="button" id="saveBook">保存完整图 PNG</button><span id="bookMsg" role="status"></span>
+<span class="shareTools"><button type="button" id="copyLink">复制此刻链接</button><button type="button" id="saveBook">保存完整图 PNG</button></span><span id="linkMsg" role="status"></span><span id="bookMsg" role="status"></span>
 </div>
 <div class="controls">
 <span id="stamp"></span><button id="prev" aria-label="上一个有数据的时段">上一段</button>
 <input aria-label="选择时段" type="range" step="1" min="0" id="time">
 <button id="next" aria-label="下一个有数据的时段">下一段</button>
+</div>
+<div id="phoneBlock">
+<p><span id="phoneLegend"></span>点分色图查价档，点走势切换时段。</p>
+<canvas id="phoneChart" width="900" height="1550" role="img" aria-label="BTC 挂单深度与两段价格区间走势"></canvas>
+<p id="phoneValues" aria-live="polite"></p>
+<button id="fullView" type="button" aria-expanded="false" aria-controls="frame">展开完整图与右侧分布</button>
 </div>
 <div id="jumpHour"><label for="pickHour">跳转时段</label><select id="pickHour" aria-label="跳到指定的时段，GMT+8"></select><button type="button" id="backDay">前一天同时段</button><button type="button" id="nextDay">后一天同时段</button></div>
 <section id="rangePanel" tabindex="-1" aria-label="所选时段价格区间统计">
@@ -126,7 +135,7 @@
 </div>
 <div class="coverageLine"><span id="coverageNote" role="status"></span>
 <span>＊仅统计可见挂单。覆盖范围缩小时，显示金额也可能减少。</span></div>
-<div id="curves" role="group" aria-label="下方挂单走势图">
+<div id="curves" role="group" aria-label="挂单走势图">
 <strong>区间走势</strong>
 <label class="line-0"><input id="lineB" type="checkbox" checked>Binance</label>
 <label class="line-1"><input id="lineC" type="checkbox" checked>Coinbase</label>
@@ -139,14 +148,8 @@
 <button id="jump" type="button">查看走势</button>
 </div>
 <span id="curveMessage" role="status"></span>
-<div class="subtle">每档 500 美元，含下限、不含上限。输入或平移价格后点「统计」固定区间。更改自动宽度会放弃该侧输入，重新跟随六所合计最大档，向挂单较多的相邻档扩展。下方走势按选定区间回看。挂单可撤，金额不代表成交额。</div>
+<div class="subtle">每档 500 美元，含下限、不含上限。输入或平移价格后点「统计」固定区间。更改自动宽度会放弃该侧输入，重新跟随六所合计最大档，向挂单较多的相邻档扩展。走势图按选定区间回看。挂单可撤，金额不代表成交额。</div>
 </section>
-<div id="phoneBlock">
-<p><span id="phoneLegend"></span>点分色图查价档，点走势切换时段。</p>
-<canvas id="phoneChart" width="900" height="1550" role="img" aria-label="BTC 挂单深度与两段价格区间走势"></canvas>
-<p id="phoneValues" aria-live="polite"></p>
-<button id="fullView" type="button" aria-expanded="false" aria-controls="frame">展开完整图与右侧分布</button>
-</div>
 <div id="frame"><div id="wrap">
 <canvas id="chart" width="2560" height="2520" role="img" aria-label="六所挂单热图、中间价中位数、所选时段分档分布与买卖区间走势"></canvas>
 <div id="guide" hidden></div>

@@ -1,5 +1,5 @@
 import { SLOT,HOUR,sampling,spanLabel, local, date, hour, rangeLabel, mark, num, usd, level, amount, total, full } from './format.js?v=86';
-import { strength } from './metrics.js?v=107';
+import { strength } from './metrics.js?v=109';
 
 // The desktop view, mobile view and PNG share the same canvas drawing functions.
 export function createCharts({

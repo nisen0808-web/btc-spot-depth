@@ -1,9 +1,9 @@
 import { HOUR, SLOT,VENUES,NAMES,spanLabel, local, date, hour, rangeLabel, mark, num, usd, level, amount, total, full } from './format.js?v=86';
-import { stats as rangeStats, band, rankValue, depthRanks, pressureZone, strength, samePriceChange } from './metrics.js?v=107';
-import { createCharts } from './charts.js?v=107';
-import { createLink106, locate106, requestedMinute106 } from './link106.js?v=108';
-import { renderBrief106 } from './brief106.js?v=107';
-import { createLens } from './book-lens.js?v=107';
+import { stats as rangeStats, band, rankValue, depthRanks, pressureZone, strength, samePriceChange } from './metrics.js?v=109';
+import { createCharts } from './charts.js?v=109';
+import { createLink106, locate106, requestedMinute106 } from './link106.js?v=109';
+import { renderBrief106 } from './brief106.js?v=109';
+import { createLens } from './book-lens.js?v=109';
 import { createWallHistory } from './wall-history.js?v=87';
 
 // Mount once, after every referenced data part has been checked.
@@ -163,6 +163,7 @@ function show(i=idx,j=focus,reset=false,at){
  $('tier').value=focus;
  syncHourTools();
  $('stamp').textContent=mark(r.t)+'  GMT+8';
+ $('linkMsg').textContent='';
  $('prev').disabled=idx===0;
  $('next').disabled=idx===rows.length-1;
  $('end').className=inspected==null?'active':'';
@@ -429,6 +430,20 @@ function initPressure(){
  });
  $('saveBook').onclick=$('saveChange').onclick=savePicture;
 }
+// Closed minutes stay readable for about a day, ten-minute means for a week.
+async function copyLink(){
+ const t=rows[idx].t,note=$('linkMsg'),kept=(SLOT===60?24:168)*HOUR;
+ const url=location.origin+location.pathname+'?at='+t+'&step='+SLOT;
+ const left=Math.floor((t+kept-Date.now()/1000)/HOUR);
+ try{
+  await navigator.clipboard.writeText(url);
+  note.textContent='已复制 '+date(t)+' '+rangeLabel(t)+' 的链接，'+
+   (left<1?'不到 1 小时后':'约 '+(left<48?left+' 小时':Math.floor(left/24)+' 天')+'后')+'失效。';
+ }catch{
+  const link=rkText('a',url);link.href=url;
+  note.replaceChildren('没能自动复制，请手动复制 ',link);
+ }
+}
 function jumpToHour(index,price){
  const j=price==null?-1:lows.indexOf(price);
  if(j>=0)$('wide').checked=true;
@@ -557,6 +572,7 @@ function init(){
  $('topSpan').onchange=()=>{$('rkSpan').value=$('topSpan').value;renderRanks();syncLink106()};
  $('wide').onchange=()=>show(idx,focus);
  $('tier').onchange=()=>{const j=+$('tier').value;if(j<view.j0||j>=view.j1)$('wide').checked=true;show(idx,j)};
+ $('copyLink').onclick=copyLink;
  initRanks();
  const at=requestedMinute106();
  show(locate106(rows,SLOT,at),-1,false,at);

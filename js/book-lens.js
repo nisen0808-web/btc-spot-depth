@@ -1,5 +1,5 @@
-import {bookModel} from './book-model.js?v=87';
-import {breadth} from './metrics.js?v=107';
+import {bookModel} from './book-model.js?v=109';
+import {breadth} from './metrics.js?v=109';
 import {local,SLOT,VENUES,NAMES,spanLabel} from './format.js?v=86';
 
 // All displayed values come from the selected period or earlier, even during replay.
@@ -49,7 +49,7 @@ export function createLens(root,tools){
       <div class="ob-walls" id="obWalls"></div>
       <svg id="obFlow" tabindex="0" role="img" aria-label="价格与最大买卖档的移动轨迹，左右键查时刻，点圆点或回车定位"></svg>
       <output id="obFlowRead"></output>
-      <small>每个时段分别找出买卖两侧金额最大的可见 500 美元档。圆点标在价档中间，空心点为覆盖不全。价档移动不能证明同一笔订单改价。</small></section>
+      <small>每个时段分别找出买卖两侧金额最大的 500 美元档，六所合计时优先取六所都完整覆盖的价档，没有才取可见最大档。圆点标在价档中间，空心点为覆盖不全。价档移动不能证明同一笔订单改价。</small></section>
     <section class="ob-section"><div class="ob-sub"><b>挂单增减热力图</b><button id="obWide" type="button">展开所有价档</button></div>
       <div class="ob-key ob-heat-key"><i></i>增加 <i></i>减少 <i></i>持平 <i></i>不可比 <span id="obPolicy"></span></div>
       <svg id="obHeat" tabindex="0" role="img" aria-label="各时段挂单金额增减，上下键查价格，左右键查时间，回车定位"></svg>
@@ -116,10 +116,12 @@ export function createLens(root,tools){
     ids('obClose').textContent=(settings.venue==='all'?'六所中间价中位数':names[settings.venue]+' 中间价')+'　'+usd(latest.price);
     ids('obWalls').innerHTML=latest.peaks.map((peak,k)=>{
       const prev=base?.peaks[k];
-      const shift=prev&&peak?peak.p-prev.p:null;
+      // In the pooled book a complete and a partial peak are different measures.
+      const mixed=settings.venue==='all'&&prev&&peak&&prev.partial!==peak.partial;
+      const shift=prev&&peak&&!mixed?peak.p-prev.p:null;
       return '<div><b class="'+(k?'ob-neg':'ob-pos')+'">'+sideName(k)+'单　'+(peak?band(peak.p):'无覆盖')+'</b>'+
         (peak?'　'+(peak.partial?'≥ ':'')+value(peak.value)+' 万美元':'')+
-        '<small>'+(shift==null?'无可比档':spanLabel(settings.span)+'前 '+band(prev.p)+(prev.partial?' *':'')+'　'+
+        '<small>'+(shift==null?(mixed?'两期覆盖不同，不比较移动':'无可比档'):spanLabel(settings.span)+'前 '+band(prev.p)+(prev.partial?' *':'')+'　'+
          (shift?'向'+(shift>0?'上':'下')+'移动 '+usd(Math.abs(shift)):'位置不变'))+'</small></div>';
     }).join('');
   }

@@ -106,12 +106,20 @@ export function depthRanks(rows,lows,idx,lookback,side,venue,threshold=15000000)
  walls.sort((a,b)=>b.hours-a.hours||b.now-a.now||a.j-b.j);
  return {up,down,walls,observed,pairs,partialCount,hasBase:!!then};
 }
+// Rank bands for the largest wall. In the pooled book a band every venue sees
+// in full comes first. A far band only one deep venue covers would otherwise
+// take the lead for a minute and read as a wall that jumped thousands of dollars.
+export function outranks(v,best,pooled){
+ if(!(v?.value>0))return false;
+ if(!best)return true;
+ if(pooled&&v.partial!==best.partial)return !v.partial;
+ return v.value>best.value||v.value===best.value&&best.partial&&!v.partial;
+}
 export function pressureZone(row,side,n,lows){
  const values=lows.map(p=>rankValue(row,p,side,'all'));
  let peak=-1;
  for(let j=0;j<values.length;j++){
-  const v=values[j],best=values[peak];
-  if(v?.value>0&&(!best||v.value>best.value||(v.value===best.value&&best.partial&&!v.partial)))peak=j;
+  if(outranks(values[j],values[peak],true))peak=j;
  }
  if(peak<0)return null;
  let a=peak,b=peak;

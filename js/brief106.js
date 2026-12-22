@@ -1,5 +1,5 @@
 import {NAMES,local,num,usd,spanLabel} from './format.js?v=86';
-import {breadth,pressureZone,rankValue,band,samePriceChange} from './metrics.js?v=107';
+import {breadth,pressureZone,rankValue,band,samePriceChange} from './metrics.js?v=109';
 
 const label=p=>usd(p)+' 至 '+usd(p+500)+' 美元';
 const money=v=>Math.abs(v)<10000?num(v)+' 美元':num(v/10000)+' 万美元';
@@ -23,14 +23,21 @@ function wall(row,prior,lows,side){
  if(!peak)return null;
  const p=peak.peak,parts=row.markets.map(m=>band(m,p));
  const full=parts.filter(v=>v?.full).length,partial=parts.filter(v=>v&&!v.full).length;
- let common=null;
+ // A larger wall may still sit where only some venues are visible.
+ let wider=null;
  for(const k of lows){
   const v=rankValue(row,k,side,'all');
-  if(v&&!v.partial&&v.value>(common?.amount??0))common={p:k,amount:v.value};
+  if(v?.value>(wider?.amount??peak.amount))wider={p:k,amount:v.value,
+   full:row.markets.filter(m=>band(m,k)?.full).length};
  }
  const old=prior&&pressureZone(prior,side,1,lows);
- const w={p,amount:peak.amount,full,partial,common,old:old?.peak,move:'缺对照时段'};
+ const w={p,amount:peak.amount,full,partial,wider,old:old?.peak,move:'缺对照时段'};
  if(!old)return w;
+ // A complete peak and a merely visible one are not the same measure.
+ if(old.partial!==peak.partial){
+  w.move='两期覆盖不同，不比较最大档的移动';
+  return w;
+ }
  const delta=k=>samePriceChange(row,prior,k,side,'all',true);
  const a=delta(old.peak),b=delta(p);
  const dist=p-old.peak;
@@ -72,16 +79,16 @@ export function renderBrief106(cfg){
   ' 家卖单多'+(now.counted.length-now.bid-now.ask?'，其余均衡':'')+(now.thin.length?'，'+now.thin.join('、')+' 深度太小未计入':'')+'。'+(now.thin.length?now.counted.length+' 所':'六所')+'分歧 '+now.spread.toFixed(1)+' 个百分点，'+diff+'。':'六所近价数据不足或统计范围不同，暂不比较强弱。';
  const wallName=i=>i?'卖':'买';
  get('wall106').textContent=walls.map((w,i)=>'最大'+wallName(i)+'档'+(w?' '+label(w.p)+'（'+w.full+'/6 所完整）'+
-  (w.shift==null?'缺对照':'较'+ref+(!w.shift?'未移位':(w.shift>0?'上移 ':'下移 ')+usd(Math.abs(w.shift))+' 美元')):'暂无可见金额')).join('，')+'。';
+  (w.shift==null?(w.old==null?'缺对照':'与 '+ref+'覆盖不同，不比较移动'):'较 '+ref+(!w.shift?'未移位':(w.shift>0?'上移 ':'下移 ')+usd(Math.abs(w.shift))+' 美元')):'暂无可见金额')).join('，')+'。';
  const oi=perp?.t===r.t?perp:null;
  const oiChange=valid(oi?.oi)&&valid(oi.previousOi)?oi.oi-oi.previousOi:null;
  get('oi106').textContent=oi?.loading?'正在核对同一时段的持仓和强平…':
   (!valid(oi?.oi)?'缺少同段六所持仓':('六所永续持仓 '+num(oi.oi)+' BTC'+(valid(oiChange)?
-  '，较'+ref+(Math.abs(oiChange)<.005?'持平':(oiChange>0?'增加 ':'减少 ')+num(Math.abs(oiChange))+' BTC'):'，缺少'+ref+'对照')+
+  '，较 '+ref+(Math.abs(oiChange)<.005?'持平':(oiChange>0?'增加 ':'减少 ')+num(Math.abs(oiChange))+' BTC'):'，缺少 '+ref+'对照')+
   (oi.partialOi||oi.previousPartialOi?'（部分采样）':'')+'，含 Deribit 延迟持仓'))+
   (valid(oi?.long)&&valid(oi?.short)?'。三所已收强平样本中，多单 '+money(oi.long)+'，空单 '+money(oi.short)+
   (oi.full<oi.total?'，推送未齐。':'。'):'。三所强平暂无完整记录。');
- get('detail106').textContent='查看分所占比和最大档覆盖 · 挂单迁移对比'+ref;
+ get('detail106').textContent='查看分所占比和最大档覆盖 · 挂单迁移对比 '+ref;
  const votesBox=get('votes106'),peaks=get('peaks106');
  votesBox.replaceChildren();peaks.replaceChildren();
  const add=(parent,tag,s,cls)=>{
@@ -98,7 +105,8 @@ export function renderBrief106(cfg){
   const card=add(peaks,'div','',i?'ask106':'bid106');
   add(card,'strong',wallName(i)+'单 '+label(w.p)+' · '+(w.full===6?'合计 ':'可见至少 ')+money(w.amount));
   add(card,'p','完整 '+w.full+' 所，部分 '+w.partial+' 所，未覆盖 '+(6-w.full-w.partial)+' 所。'+
-   (w.full===6?'也是六所完整档中最大的一档。':w.common?'完整档中最大为 '+label(w.common.p)+'，合计 '+money(w.common.amount)+'。':'没有六所完整覆盖的非空档。'));
+   (w.full===6?'':'没有六所完整覆盖的非空档，暂列可见最大档。')+
+   (w.wider?'另有 '+label(w.wider.p)+' 可见至少 '+money(w.wider.amount)+'，'+(w.wider.full?'只有 '+w.wider.full+' 所':'没有交易所')+'能完整看到，不参与比较。':''));
   add(card,'p',(w.old!=null?'原最大档 '+label(w.old)+'，':'')+w.move+'。');
  });
 }

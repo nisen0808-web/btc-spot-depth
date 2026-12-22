@@ -1,4 +1,5 @@
 import {HOUR,SLOT,VENUES} from './format.js?v=86';
+import {outranks} from './metrics.js?v=109';
 
 // Closed minute snapshots or ten-minute averages. All times are UTC seconds.
 export function bookModel({rankValue,strength,samePriceChange}){
@@ -32,8 +33,7 @@ export function bookModel({rankValue,strength,samePriceChange}){
       let best=null;
       for(const p of lows){
         const r=rankValue(row,p,side,venue);
-        if(r?.value>0&&(!best||r.value>best.value||
-          (r.value===best.value&&best.partial&&!r.partial)))best={...r,p,side};
+        if(outranks(r,best,venue==='all'))best={...r,p,side};
       }
       return best;
     });
