@@ -1,5 +1,5 @@
 import {hour,num,date} from './format.js?v=86';
-import {strength} from './metrics.js?v=107';
+import {strength} from './metrics.js?v=109';
 
 const endpoint='https://btc-spot-minute-sg-0qlf.onrender.com/public-minute/perps?count=';
 const minute=60;

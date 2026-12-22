@@ -243,7 +243,7 @@ test('real dashboard keeps custom ranges, original minute and comparison on reso
   ]);
   return Response.json({version:1,interval,step:500,start,end,rows,venues:['binance','coinbase','okx','bybit','kraken','upbit']});
  });
- await import('../js/main.js?v=108');
+ await import('../js/main.js?v=109');
  await settle();
  assert.match(get('status').textContent,/1 分钟快照/);
  get('time').value='17';get('time').oninput();
@@ -258,6 +258,13 @@ test('real dashboard keeps custom ranges, original minute and comparison on reso
  get('fromPrice').value='41500';get('toPrice').value='42000';
  get('rangeForm').onsubmit({preventDefault:none});
  const stamp=get('stamp').textContent,href=get('perpJump').href;
+ const copied=[];
+ t.mock.getter(globalThis,'navigator',()=>({clipboard:{writeText:async s=>{copied.push(s)}}}));
+ globalThis.location={origin:'https://example.test',pathname:'/book/',search:''};
+ await get('copyLink').onclick();
+ assert.deepEqual(copied,['https://example.test/book/?at='+(end/1000-13*60)+'&step=60']);
+ assert.match(get('linkMsg').textContent,/已复制.*约 23 小时后失效/);
+ delete globalThis.location;
  assert.match(href,new RegExp('at='+(end/1000-13*60)+'&step=60'));
  const switchTo=async slot=>{
   get('resolution').value=slot;await get('resolution').onchange();
