@@ -5,7 +5,7 @@
 function initOrders112(){
  const el=id=>document.getElementById(id),body=el('o112Body');
  // Markets this page leaves out. The page's connect-src has to follow this list.
- const hidden=['spot:coinbase','spot:okx','perp:okx'];
+ const hidden=[];
  for(const key of hidden)delete feeds112.venues[key];
  let machines=false,out=null,drawn=0,cost=0,due=null,events=[];
  const opened=Date.now();

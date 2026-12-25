@@ -20,7 +20,7 @@
 
 ## 实时订单簿与大单（公开测试）
 
-`orders.html` 把 Binance、Bybit、Kraken、Upbit 的现货和 Binance、Bybit、Hyperliquid 的合约放在一本订单簿里，行情一到就更新。每一笔按真实价格放，不对齐。上下各 25%，看不到的地方写「没有数据」，不写 0。
+`orders.html` 把六所现货（Binance、Coinbase、OKX、Bybit、Kraken、Upbit）和四所合约（Binance、OKX、Bybit、Hyperliquid）放在一本订单簿里，行情一到就更新。每一笔按真实价格放，不对齐。上下各 25%，看不到的地方写「没有数据」，不写 0。
 
 - 访客的浏览器直接连接各交易所的公开推送，不经过云端服务，也不保存。页面不含密钥、账户、地址或 AI，`connect-src` 只列出用到的交易所。
 - 大单真假、几所同单和疑似对冲都是推断，从打开页面开始计时，刷新后重来。页面底部写了判断方法。

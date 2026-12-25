@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'none'; connect-src https://data-api.binance.vision https://fapi.binance.com wss://data-stream.binance.vision wss://fstream.binance.com wss://stream.bybit.com wss://ws.kraken.com wss://api.upbit.com wss://api.hyperliquid.xyz; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'none'; connect-src https://data-api.binance.vision https://fapi.binance.com https://www.okx.com wss://data-stream.binance.vision wss://fstream.binance.com wss://ws-feed.exchange.coinbase.com wss://ws.okx.com wss://stream.bybit.com wss://ws.kraken.com wss://api.upbit.com wss://api.hyperliquid.xyz; base-uri 'none'; form-action 'none'">
 <title>BTC 实时订单簿与大单 · 公开测试 · @PhyrexNi</title>
 <meta name="description" content="几家交易所的 BTC 现货和合约挂单放在一本订单簿里，行情一到就更新，顺便看看大单是真是假。">
 <meta property="og:type" content="website">
@@ -95,10 +95,10 @@
   <p><b>几所同单（疑似同一套程序）</b>：两家交易所在 0.1 秒内出现同方向、同数量的成交或挂单，数量相差不超过 0.05%。成交从 2,500 美元起比，挂单从 20 万美元起比，而且要 1.5 秒后还在。一两位的整数量不比，因为人手也常这样下。同一时刻两边都挂的写成「两边挂」，那是做市，不是对冲。</p>
   <p><b>疑似对冲</b>：同一时刻、同样数量，一家买、另一家卖，而且不是两边同时挂的做市单。</p>
   <p><b>怎么排除碰巧</b>：数量相同也可能只是巧合。页面拿同一批数据做对照，把时间错开再配一次，看碰巧能配上多少。每两家交易所分开算，近 30 分钟至少配上 10 组、碰巧的不超过两成才标。所以刚打开的几分钟不会有标记，「没认出来」也不等于没有对冲。拆成几笔、数量不等、隔几秒再做的对冲，这里都认不出。</p>
-  <p>净主动买入是主动买减主动卖，只算达到门槛的成交，同一所 0.03 秒内同方向的连续成交合成一笔。强平只有合约，Bybit 按破产价计，Hyperliquid 没有公开推送。</p>
+  <p>净主动买入是主动买减主动卖，只算达到门槛的成交，同一所 0.03 秒内同方向的连续成交合成一笔。强平只有合约，OKX 按接管价、Bybit 按破产价计，Hyperliquid 没有公开推送。</p>
   <p>挂单随时能撤，这一页不能用来预测涨跌。</p>
  </details>
- <p class="o112-note p112-source">行情来源：<a href="https://www.binance.com/" target="_blank" rel="noopener noreferrer">Binance</a>、<a href="https://www.bybit.com/" target="_blank" rel="noopener noreferrer">Bybit</a>、<a href="https://www.kraken.com/" target="_blank" rel="noopener noreferrer">Kraken</a>、<a href="https://upbit.com/" target="_blank" rel="noopener noreferrer">Upbit</a>、<a href="https://hyperliquid.xyz/" target="_blank" rel="noopener noreferrer">Hyperliquid</a> 的公开接口，数据权利归各交易所。本页是免费的个人测试，和这些交易所没有合作关系。时间为 GMT+8。</p>
+ <p class="o112-note p112-source">行情来源：<a href="https://www.binance.com/" target="_blank" rel="noopener noreferrer">Binance</a>、<a href="https://www.coinbase.com/" target="_blank" rel="noopener noreferrer">Coinbase</a>、<a href="https://www.okx.com/" target="_blank" rel="noopener noreferrer">OKX</a>、<a href="https://www.bybit.com/" target="_blank" rel="noopener noreferrer">Bybit</a>、<a href="https://www.kraken.com/" target="_blank" rel="noopener noreferrer">Kraken</a>、<a href="https://upbit.com/" target="_blank" rel="noopener noreferrer">Upbit</a>、<a href="https://hyperliquid.xyz/" target="_blank" rel="noopener noreferrer">Hyperliquid</a> 的公开接口，数据权利归各交易所。本页是免费的个人测试，和这些交易所没有合作关系。时间为 GMT+8。</p>
 </section>
 </body>
 </html>
