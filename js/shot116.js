@@ -71,7 +71,7 @@ function board(s){
  }
  const [buy,sell]=near,score=ok&&buy+sell>0?100*buy/(buy+sell):null;
  return {mid,rows,buy,sell,span,score,lean:score===null?null:score>=50.05?'buy':score<=49.95?'sell':'even',names:list.map(b=>b.name),kind:list[0].key.slice(0,4),
-  ago:s.before?Math.round((s.at-s.before.at)/1000):null,blocks:{sell:block(rows,'sell',mid),buy:block(rows,'buy',mid)}};
+  ago:s.before?Math.round((s.at-s.before.at)/1000):null,apart:s.before?list.filter(b=>!old.has(b.key)).map(b=>b.name):[],blocks:{sell:block(rows,'sell',mid),buy:block(rows,'buy',mid)}};
 }
 const leans={buy:'买单较多',sell:'卖单较多',even:'买卖均衡'};
 // The figures of a moment in one line of text.
@@ -108,7 +108,7 @@ function draw(s,report=null,canvas=document.createElement('canvas'),scale=2){
  // The table: bids to the left of their prices, offers to the right, then the change.
  const top=264,ROW=report?35:42,foot=top+ROW*b.rows.length,mid=490,LAST=1300,rail=LAST+14,most=Math.max(1,...b.rows.flatMap(r=>[r.buy??0,r.sell??0])),swing=Math.max(1,...b.rows.flatMap(r=>[Math.abs(r.change?.buy??0),Math.abs(r.change?.sell??0)]));
  write(LEFT,222,['','一','两','三','四','五','六'][b.names.length]+'所'+group[kind]+'挂单，每档 '+STEP+' 美元',21);write(880,222,'单位 万美元',18,muted,400,'right');
- write(930,222,'挂单增减',21);write(LAST,222,b.ago===null?'刚打开，还没有可比的时刻':'和 '+(b.ago>=55?'1 分钟':b.ago+' 秒')+'前比',18,muted,400,'right');
+ write(930,222,'挂单增减',21);write(LAST,222,b.ago===null?'刚打开，还没有可比的时刻':'和 '+(b.ago>=55?'1 分钟':b.ago+' 秒')+'前比'+(b.apart.length?'，不含 '+b.apart.join('、'):''),18,muted,400,'right');
  write(LEFT,252,'买单',18,tone.buy);write(mid,252,'价格区间',18,muted,400,'center');write(880,252,'卖单',18,tone.sell,700,'right');write(930,252,'买单',18,tone.buy);write(1122,252,'卖单',18,tone.sell);
  b.rows.forEach((r,i)=>{
   const y=top+i*ROW,at=y+ROW/2+7,here=r.p<=b.mid&&b.mid<r.p+STEP;

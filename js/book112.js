@@ -639,9 +639,12 @@ function initBook112(el,hooks){
   if(!active)return null;
   slow=foundAt=0;draw();
   if(!views.some(Boolean))return null;
-  const on=markets,read=facts(),books=counted(table(on)),used=new Set(books.map(b=>b.key)),off=x=>Math.abs(read.now-BACK-x.at);
+  const on=markets,read=facts(),books=counted(table(on)),used=new Set(books.map(b=>b.key));
   if(!books.length)return null;
-  const before=past.filter(x=>read.now-x.at>=LEAST&&books.every(b=>x.books.some(o=>o.key===b.key))).sort((a,b)=>off(a)-off(b))[0]??null;
+  // A minute back is what to compare with. A market that was missing then counts as much
+  // as a quarter of a minute off.
+  const lost=x=>books.filter(b=>!x.books.some(o=>o.key===b.key)).length,off=x=>Math.abs(read.now-BACK-x.at)+BACK/4*lost(x);
+  const before=past.filter(x=>read.now-x.at>=LEAST&&lost(x)<books.length).sort((a,b)=>off(a)-off(b))[0]??null;
   const tag=w=>{const [name,,brief]=hooks.labels[w.label];return w.hedge?'疑似对冲':w.label==='known'?'已知地址':brief??name};
   return {at:read.now,books,before,venues:on.map((key,j)=>({group:group(key),name:feeds112.venues[key].name,used:table(on).includes(key)?used.has(key):!!views[j]})),
    orders:read.rows.filter(w=>w.label!=='machine').map(w=>({key:w.key,venue:w.venue,side:w.side,price:w.price,usd:w.usd,tag:tag(w)})),facts:read};
