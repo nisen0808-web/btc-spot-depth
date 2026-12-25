@@ -223,3 +223,15 @@ test('without the service the page keeps asking, politely, and only while somebo
  assert.equal(r.failed(),true);assert.equal(r.read().whales.known,900);
  clock+=600000;assert.equal(r.read(),null);
 });
+
+test('the picture names the markets that are missing and says nothing of an AI',()=>{
+ const c=vm.createContext({URL});vm.runInContext(read('js/shot116.js')+'\nglobalThis.shot116=shot116',c);
+ const said=[],pen=new Proxy({},{get:(o,k)=>k==='measureText'?t=>({width:20*t.length}):k==='fillText'?t=>said.push(String(t)):()=>{},set:()=>true}),canvas={getContext:()=>pen};
+ const row=price=>({price,home:[1,2],cross:[0,1],sum:'15.0',total:'≥ 40'});
+ c.shot116.draw({at:Date.UTC(2026,11,25,21,30,7),mid:50000,spread:'',step:10,unit:'usd',venues:[{group:'spot',name:'Kraken',state:'live'},{group:'perp',name:'Bybit',state:'down'}],rows:[[row(49990)],[row(50010)]],
+  orders:[{key:'spot:kraken',venue:'Kraken 现货',side:'sell',price:50400,usd:1.3e7,bps:80,tag:'未考验',age:'≥ 1 分钟'}],stats:[['近 1 分钟净主动买入','+20.0 万']]},null,canvas);
+ assert.deepEqual([canvas.width,canvas.height],[3200,1800]);
+ for(const t of ['2026-12-26 05:30:07 GMT+8','算入：现货 Kraken','没连上，没算入：合约 Bybit','卖 50,400','1,300 万美元','下方没有机器单以外的大单','@PhyrexNi'])assert.ok(said.includes(t),t);
+ assert.ok(!said.some(t=>/AI|当前总结/.test(t)));
+ assert.match(read('index.html'),/id="s116Png"/);
+});
