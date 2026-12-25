@@ -24,7 +24,7 @@ const apart=(a,b)=>Math.abs(a-b)/Math.max(a,b);
 // rests tells whether an order is still there. Most of them last for less than a
 // second, match everything and matter to nobody.
 function finder(rests=()=>true){
- const wait=[],done={trade:[],order:[]},recent=[],pairs=[],tally=new Map();let from=0;
+ const wait=[],done={trade:[],order:[]},recent=[],pairs=[],tally=new Map(),spent=new Map();let last=0;
  const named=new Set(),type=(x,y,kind)=>[x.what,kind,...[x.key,y.key].sort()].join(' ');
  const count=(now,x,y,n)=>{
   const minute=Math.floor(now/60000),key=type(x,y,sort(x,y));
@@ -49,11 +49,15 @@ function finder(rests=()=>true){
  return {
   // side is the direction: of the one who took the trade, or of the resting order.
   add(what,key,side,price,btc,t,now=Date.now()){
-   from||=now;
    if(price*btc<RULES[what].min||plain(btc))return;
    const x={what,key,side,price,btc,usd:price*btc,t,seen:now};wait.push(x);if(what==='order')recent.push(x);
   },
-  read(now){
+  // listening says whether anything is coming in. A page that was away for half of
+  // the time has seen half as much, and must not claim the whole.
+  read(now,listening=true){
+   const minute=Math.floor(now/60000);
+   if(listening&&last&&now-last<5000)spent.set(minute,(spent.get(minute)??0)+now-last);
+   last=now;
    // In the order of arrival, and never before the slower exchanges had their say.
    while(wait.length&&now-wait[0].seen>=SETTLE){
     const x=wait.shift();
@@ -62,7 +66,7 @@ function finder(rests=()=>true){
    }
    while(recent.length&&now-recent[0].seen>2*SETTLE)recent.shift();
    for(const k in done){let n=0;while(n<done[k].length&&now-done[k][n].seen>KEEP)n++;if(n)done[k].splice(0,n)}
-   for(const m of tally.keys())if(m*60000<now-LONG)tally.delete(m);
+   for(const a of [tally,spent])for(const m of a.keys())if(m*60000<now-LONG)a.delete(m);
    let n=0;while(n<pairs.length&&(now-pairs[n].seen>300000||pairs.length-n>500))n++;
    if(n)pairs.splice(0,n);
    // Per pair of exchanges, because a program works on the same few of them.
@@ -82,7 +86,7 @@ function finder(rests=()=>true){
     const x=whole[what+kind]??{real:0,late:0,near:0},n=x.real,lucky=luck(what,x);
     (chance[what]??={})[kind]={n,luck:lucky,share:n>=ENOUGH?Math.min(1,lucky/n):null};
    }
-   return {pairs:pairs.filter(p=>named.has(type(p.a,p.b,p.kind))),chance,age:from?Math.min(LONG,now-from):0};
+   return {pairs:pairs.filter(p=>named.has(type(p.a,p.b,p.kind))),chance,age:Math.min(LONG,[...spent.values()].reduce((a,b)=>a+b,0))};
   }};
 }
 // One program often reaches three or four exchanges at once. Pairs that share an

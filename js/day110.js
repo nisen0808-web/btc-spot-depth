@@ -1,16 +1,19 @@
 import {SLOT,HOUR,num,usd,date,hour,local,sampling} from './format.js?v=86';
 import {strength,pressureZone} from './metrics.js?v=109';
+import {fetchBatch,mergeBatch} from './data.js?v=113';
 
 // A fixed look at the latest 24 hours for first-time readers. It ignores the
 // replayed period and the chosen comparison, and leaves out what it can't show.
+// The latest figures are minute snapshots. Ten-minute means are enough for the
+// day behind them, an eighth of the download.
 const FONT='Arial,"Microsoft YaHei","PingFang SC",sans-serif';
 const DAY=24*HOUR,SLACK=600,EXPECTED=36,RADIUS=.01;
 const median=a=>{const s=[...a].sort((x,y)=>x-y),k=s.length>>1;return s.length%2?s[k]:(s[k-1]+s[k])/2};
 
 function change(from,to){return {from,to,delta:to-from,pct:100*(to-from)/from}}
 
-function price(rows){
- const last=rows.at(-1),first=rows.find(r=>r.t>=last.t-DAY);
+function price(rows,past=rows){
+ const last=rows.at(-1),first=past.find(r=>r.t>=last.t-DAY)??last;
  return first.t<=last.t-DAY+SLACK?change(first.mid,last.mid):null;
 }
 // The first readable minute may sit a little after the exact reference.
@@ -35,24 +38,20 @@ function liquidations(minutes,end){
 }
 // One minute swings too much, so compare the last hour with the whole day.
 // Shares over a narrower band aren't comparable, so only full 1% minutes count.
-function balance(rows,end){
- const day=[],recent=[];
- for(const r of rows){
-  if(r.t<end-DAY)continue;
-  const {score,span}=strength(r);
-  if(score==null||Math.abs(span-RADIUS)>1e-8)continue;
-  day.push(score);if(r.t>=end-HOUR)recent.push(score);
- }
- if(day.length<DAY/SLOT/2||recent.length<HOUR/SLOT/2)return null;
+function balance(rows,end,step,past=rows,wide=step){
+ const scores=(list,from)=>list.filter(r=>r.t>=from&&r.t<end).map(r=>strength(r)).filter(s=>s.score!=null&&Math.abs(s.span-RADIUS)<=1e-8).map(s=>s.score);
+ const day=scores(past,end-DAY),recent=scores(rows,end-HOUR);
+ if(day.length<DAY/wide/2||recent.length<HOUR/step/2)return null;
  return {now:median(recent),day:median(day)};
 }
-export function dayModel({rows,lows,minutes,failed}){
- const last=rows.at(-1),end=last.t+SLOT;
+export function dayModel({rows,lows,minutes,failed,past}){
+ const step=past?60:SLOT,last=rows.at(-1),end=last.t+step;
  const wall=side=>pressureZone(last,side,1,lows);
  const loading=!minutes?.size&&!failed;
- return {end,loading,rows:rows.filter(r=>r.t>=last.t-DAY),price:price(rows),
+ return {end,step,mixed:!!past,loading,price:price(rows,past),
+  rows:[...(past??[]).filter(r=>r.t<rows[0].t),...rows].filter(r=>r.t>=last.t-DAY),
   oi:loading?null:interest(minutes,end),force:loading?null:liquidations(minutes,end),
-  balance:balance(rows,end),bid:wall(0),ask:wall(2)};
+  balance:balance(rows,end,step,past,past&&600),bid:wall(0),ask:wall(2)};
 }
 
 const money=v=>v>=1e8?num(v/1e8)+' 亿美元':v>=1e4?usd(v/1e4)+' 万美元':usd(v)+' 美元';
@@ -95,9 +94,9 @@ export function drawTweet(canvas,m){
  g.fillStyle='#fff';g.fillRect(0,0,W,H);
  write(60,112,'BTC '+usd(m.price.to)+' 美元',80);
  write(W-60,112,signed(m.price,pct(m.price.pct)),92,tone(m.price),700,'right');
- write(60,172,'近 24 小时 · 截至 '+until(m)+' GMT+8'+(SLOT===600?' · 10 分钟均值':''),36,muted,400);
+ write(60,172,'近 24 小时 · 截至 '+until(m)+' GMT+8'+(m.step===600?' · 10 分钟均值':''),36,muted,400);
 
- const left=60,right=W-60,top=250,bottom=520,start=m.end-SLOT-DAY;
+ const left=60,right=W-60,top=250,bottom=520,start=m.end-m.step-DAY;
  const mids=m.rows.map(r=>r.mid),lo=Math.min(...mids),hi=Math.max(...mids);
  const x=t=>left+(right-left)*(t-start)/DAY,y=v=>hi===lo?(top+bottom)/2:bottom-(bottom-top)*(v-lo)/(hi-lo);
  g.strokeStyle='#dce3ed';g.lineWidth=2;
@@ -157,8 +156,38 @@ export function renderDay(cfg){
  if(!root)return;
  const m=dayModel(cfg),[lead,...rest]=daySentences(m),button=get('saveTweet');
  root.hidden=false;
- get('dayLead').textContent=lead;get('dayRest').textContent=rest.join('');
- get('dayTime').textContent='截至 '+until(m)+' GMT+8 · '+sampling()+' · 含 Deribit 延迟持仓';
+ get('dayLead').textContent=get('dayBrief').textContent=lead;get('dayRest').textContent=rest.join('');
+ get('dayTime').textContent='截至 '+until(m)+' GMT+8 · '+(m.mixed?'六所现货，当时价格取 10 分钟均值':sampling())+' · 含 Deribit 延迟持仓';
  button.disabled=!m.price||m.loading;
  button.onclick=()=>saveTweet(m,button,get('dayMsg'));
+}
+
+// Runs by itself, so that the page's first lines need none of the big charts.
+// The first sentence only takes prices. The futures minutes for the rest are handed
+// over once somebody opens that tab.
+export function startDay(){
+ const note=document.getElementById('dayTime');
+ let recent=null,past=null,perps=null,timer,busy=false;
+ function draw(){
+  if(recent&&past)renderDay({rows:recent.rows,lows:recent.lows,past:past.rows,minutes:perps?.minutes,failed:perps?.failed});
+ }
+ async function read(){
+  if(document.hidden||busy)return;
+  clearTimeout(timer);busy=true;
+  let wait=30000;
+  try{
+   const now=Date.now()/1000;
+   const [near,far]=await Promise.all([
+    !recent||now-recent.end>=3600?fetchBatch(60,'?count=60'):now-recent.end>=60?fetchBatch(60,'?after='+recent.end*1000):null,
+    !past||now-past.end>=600+45?fetchBatch(600,'?count=144'):null]);
+   if(near&&!(near.end<=recent?.end))recent=mergeBatch(near.start>recent?.end?null:recent,near);
+   if(far)past=far;
+   draw();
+   wait=Math.max(15000,(recent.end+64)*1000-Date.now());
+  }catch{if(!recent||!past)note.textContent='近 24 小时概况暂时读不到，稍后自动重试。'}
+  busy=false;timer=setTimeout(read,wait);
+ }
+ read();
+ document.addEventListener('visibilitychange',read);
+ return {perps(store){perps=store;store.subscribe(draw)}};
 }

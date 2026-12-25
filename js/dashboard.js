@@ -1,10 +1,10 @@
 import { HOUR, SLOT,VENUES,NAMES,spanLabel, local, date, hour, rangeLabel, mark, num, usd, level, amount, total, full } from './format.js?v=86';
 import { stats as rangeStats, band, rankValue, depthRanks, pressureZone, strength, samePriceChange } from './metrics.js?v=109';
 import { createCharts } from './charts.js?v=109';
-import { createLink106, locate106, requestedMinute106 } from './link106.js?v=110';
+import { createLink106, locate106, requestedMinute106 } from './link106.js?v=113';
+import { perps113 } from './perps113.js?v=113';
 import { renderBrief106 } from './brief106.js?v=109';
-import { renderDay } from './day110.js?v=110';
-import { createLens } from './book-lens.js?v=109';
+import { createLens } from './book-lens.js?v=113';
 import { createWallHistory } from './wall-history.js?v=87';
 
 // Mount once, after every referenced data part has been checked.
@@ -62,7 +62,7 @@ function summary(r){
 }
 let idx=rows.length-1,anchor=idx,focus=-1,view;
 let inspected=null;
-const link106=createLink106($('linked106'),i=>show(i),cfg=>{renderDay(cfg);renderBrief106(cfg)});
+const link106=createLink106($('linked106'),i=>show(i),renderBrief106,perps113());
 const trendTop=1398,trendBottom=1706;
 const controls=['lineB','lineC','lineO','lineY','lineK','lineU','lineT','compare'];
 const colorsT=['#bf6700','#1260ce','#138179','#b74807','#973eb0','#3d7baf','#5537a8',sell];
@@ -398,10 +398,7 @@ function renderPressure(){
  const {score,venue,label,change,sides}=pressureView;
  $('topSpan').value=String(cfg.span);
  $('topMove').textContent=change;
- const top=$('strengthTop');
- top.textContent='买卖盘强弱  '+(score==null?'—':score.toFixed(1))+'  ·  '+label+'  /  '+venue+'  ↓';
- top.style.color=score==null||label==='买卖均衡'?ink:score>50?nearColor:farColor;
- changeRows=drawChanges(changes,$('deltaBox').clientWidth>0&&$('deltaBox').clientWidth<820);
+ if($('change113').open)changeRows=drawChanges(changes,$('deltaBox').clientWidth>0&&$('deltaBox').clientWidth<820);
  const menu=$('deltaPick');
  menu.replaceChildren(rkText('option','选择价档看明细'));
  changeRows.forEach((a,i)=>{
@@ -409,7 +406,7 @@ function renderPressure(){
   el.value=i;menu.appendChild(el);
  });
  menu.disabled=!changeRows.length;menu.selectedIndex=0;
- changes.setAttribute('aria-label',top.textContent+'，较 '+spanLabel(cfg.span)+'前 '+change+'。下方列表可按价档查看增减金额。');
+ changes.setAttribute('aria-label',venue+'买卖盘强弱 '+(score==null?'—':score.toFixed(1))+'，'+label+'，较 '+spanLabel(cfg.span)+'前 '+change+'。下方列表可按价档查看增减金额。');
 }
 function selectChange(a){
  if(!a)return;
@@ -427,7 +424,7 @@ function initPressure(){
  };
  if(typeof window!=='undefined')window.addEventListener('resize',()=>{
   const width=$('deltaBox').clientWidth;
-  if(pressureView&&(width>0&&width<820)!==(changes.width===850))renderPressure();
+  if(pressureView&&$('change113').open&&(width>0&&width<820)!==(changes.width===850))renderPressure();
  });
  $('saveBook').onclick=$('saveChange').onclick=savePicture;
 }
@@ -445,6 +442,8 @@ async function copyLink(){
   note.replaceChildren('没能自动复制，请手动复制 ',link);
  }
 }
+// A minute asked for by a link on this page.
+function goto(t){show(locate106(rows,SLOT,t),-1,true,t)}
 function jumpToHour(index,price){
  const j=price==null?-1:lows.indexOf(price);
  if(j>=0)$('wide').checked=true;
@@ -456,8 +455,8 @@ const renderWallLog=createWallHistory($('obRecords'),{rankValue,strength,onPick:
 function refreshAnalysis(){
  const cfg=rkConfig();
  const selection={rows,lows,idx,span:cfg.span,venue:cfg.venue,threshold:cfg.min,paired:$('deltaPolicy').value==='paired'};
- renderLens(selection);
- renderWallLog(selection);
+ if($('lens113').open)renderLens(selection);
+ if($('log113').open)renderWallLog(selection);
 }
 function renderRanks(){
  const cfg=rkConfig(),t=rows[idx].t,key=[idx,cfg.span,cfg.venue,cfg.min,rkOpen].join('/');
@@ -477,6 +476,8 @@ function renderRanks(){
  rkDetail();
 }
 function initRanks(){
+ $('change113').ontoggle=()=>{if($('change113').open&&pressureView)renderPressure()};
+ $('lens113').ontoggle=$('log113').ontoggle=refreshAnalysis;
  $('rkVenue').value='all';$('rkMin').value='15000000';
  for(const id of ['rkSpan','rkVenue','rkMin'])$(id).onchange=()=>{renderRanks();syncLink106()};
  $('rkPrev').onclick=()=>show(idx-1);
@@ -500,28 +501,6 @@ function syncHourTools(){
  $('backDay').disabled=!byTime.has(t-24*HOUR);
  $('nextDay').disabled=!byTime.has(t+24*HOUR);
  $('time').setAttribute('aria-valuetext',mark(t)+' GMT+8');
- const box=$('hourBands');
- if(!box.open)return;
- $('hourLabel').textContent=mark(t)+' GMT+8';
- const body=$('hourBody'),pos=$('hourScroll').scrollTop;
- const items=[];
- for(let j=Math.min(view.j1,lows.length)-1;j>=Math.max(0,view.j0);j--){
-  const v=r.grid[j],tr=document.createElement('tr');
-  tr.setAttribute('aria-selected',String(j===focus));
-  const td=document.createElement('td'),a=document.createElement('button');
-  a.type='button';a.textContent=level(lows[j])+(v&&!full(v)?' *':'');
-  td.appendChild(a);tr.appendChild(td);
-  for(const value of v?[v[0],v[2],total(v)]:[null,null,null]){
-   const cell=document.createElement('td');
-   cell.textContent=value==null?'—':value>0&&value<100?'＜0.01':num(value/10000);
-   tr.appendChild(cell);
-  }
-  const coverage=document.createElement('td');coverage.textContent=v?v[4]+'/6':'—';tr.appendChild(coverage);
-  tr.onclick=()=>{show(idx,j);const b=body.querySelector('[aria-selected="true"] button');if(b)b.focus({preventScroll:true})};
-  items.push(tr);
- }
- body.replaceChildren(...items);
- $('hourScroll').scrollTop=pos;
 }
 function initHourTools(){
  const pick=$('pickHour');
@@ -534,7 +513,6 @@ function initHourTools(){
   const i=byTime.get(rows[idx].t+sign*24*HOUR);
   if(i!=null)show(i,focus,true);
  };
- $('hourBands').ontoggle=syncHourTools;
 }
 
 
@@ -586,7 +564,7 @@ const { layout, draw, drawPhone, drawChanges, savePicture } = createCharts({
 });
 init();
 // Keep an original minute cursor when temporarily looking at a wider bucket.
-return next=>{
+return Object.assign(next=>{
  const switched=next.slot!==DATA.slot;
  if(!switched&&next.end<=DATA.end)return;
  const price=lows[focus],pickedPrice=rkPicked&&lows[rkPicked.j];
@@ -606,5 +584,5 @@ return next=>{
   rkPicked=j<0?null:{...rkPicked,j};
  }
  show(locate106(rows,SLOT,inspected),lows.indexOf(price),true,inspected);
-};
+},{goto});
 }

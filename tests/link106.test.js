@@ -104,10 +104,10 @@ const flatten=x=>[x,...x.children.flatMap(flatten)];
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 
 test('linked chart aligns delayed responses to the current cursor without extra reads',async t=>{
- const host=new Element('section'),jump=new Element('a'),picks=[],replies=[],calls=[],timers=[];
+ const host=new Element('section'),picks=[],replies=[],calls=[],timers=[];
  const environment={
   modelFast86:api.modelFast86,validateMinute90:api.validateMinute90,
-  document:{createElement:tag=>new Element(tag),getElementById:()=>jump,addEventListener:none},
+  document:{createElement:tag=>new Element(tag),getElementById:()=>null,addEventListener:none},
   window:{addEventListener:none}
  };
  Object.assign(globalThis,environment);
@@ -127,7 +127,8 @@ test('linked chart aligns delayed responses to the current cursor without extra 
  replies[0](minutes(1460));await settle();
  assert.equal(rendered.at(-1).oi,1458*6);
  assert.equal(rendered.at(-1).previousOi,1457*6);
- assert.equal(jump.href,'./perpetual.html?at='+rows[1].t+'&step=60');
+ const jump=flatten(host).find(n=>n.tag==='a');
+ assert.equal(jump.href,'./?at='+rows[1].t+'&step=60#futures');
  const plots=flatten(host).filter(n=>n.tag==='canvas');
  assert.equal(plots.length,4);
  for(const chart of plots)chart.onclick({clientX:30});
@@ -196,14 +197,14 @@ test('perpetual chart opens matching minute, combined sources, and linked back n
  environment.initFast86(host,60,async count=>{requests.push(count);return minutes(count)});
  await settle();
  assert.deepEqual(requests,[1440]);
- assert.equal(back.href,'./?at='+at+'&step=600');
+ assert.equal(back.href,'./?at='+at+'&step=600#history');
  const all=flatten(host);
  const [market,range,,sourceSelect]=all.filter(n=>n.tag==='select');
  assert.equal(market.value,'six');assert.equal(sourceSelect.value,'fills');
  all.find(n=>n.tag==='canvas').onkeydown({key:'ArrowLeft',preventDefault:none});
- assert.equal(back.href,'./?at='+(at-60)+'&step=600');
+ assert.equal(back.href,'./?at='+(at-60)+'&step=600#history');
  range.value='60';range.onchange();await settle();
- assert.equal(back.href,'./?at='+(at-60)+'&step=600');
+ assert.equal(back.href,'./?at='+(at-60)+'&step=600#history');
 });
 
 test('real dashboard keeps custom ranges, original minute and comparison on resolution round-trip',async t=>{
@@ -248,16 +249,17 @@ test('real dashboard keeps custom ranges, original minute and comparison on reso
  assert.match(get('status').textContent,/1 分钟快照/);
  get('time').value='17';get('time').oninput();
  // The figures follow at once. Charts and links settle after the slider rests.
- const moving=get('stamp').textContent,before=get('perpJump').href;
+ const jump=()=>flatten(get('linked106')).find(n=>n.textContent?.startsWith('同一时刻看合约')).href;
+ const moving=get('stamp').textContent,before=jump();
  assert.match(moving,/18:47/);
  assert.doesNotMatch(before,new RegExp('at='+(end/1000-13*60)+'&'));
  await new Promise(resolve=>setTimeout(resolve,200));
  assert.equal(get('stamp').textContent,moving);
- assert.match(get('perpJump').href,new RegExp('at='+(end/1000-13*60)+'&'));
+ assert.match(jump(),new RegExp('at='+(end/1000-13*60)+'&'));
  get('topSpan').value='4';get('topSpan').listeners.change();get('topSpan').onchange();
  get('fromPrice').value='41500';get('toPrice').value='42000';
  get('rangeForm').onsubmit({preventDefault:none});
- const stamp=get('stamp').textContent,href=get('perpJump').href;
+ const stamp=get('stamp').textContent,href=jump();
  const copied=[];
  t.mock.getter(globalThis,'navigator',()=>({clipboard:{writeText:async s=>{copied.push(s)}}}));
  globalThis.location={origin:'https://example.test',pathname:'/book/',search:''};
@@ -275,9 +277,9 @@ test('real dashboard keeps custom ranges, original minute and comparison on reso
  await switchTo('600');
  assert.equal(get('time').value,'1');
  assert.notEqual(get('stamp').textContent,stamp);
- assert.equal(get('perpJump').href,href+'0');
+ assert.equal(jump(),href.replace('step=60','step=600'));
  await switchTo('60');
  assert.equal(get('time').value,'17');
  assert.equal(get('stamp').textContent,stamp);
- assert.equal(get('perpJump').href,href);
+ assert.equal(jump(),href);
 });

@@ -1,11 +1,10 @@
 'use strict';
-function initFast86(root,step,read){
+function initFast86(root,step,read,near=()=>true){
  if(step!==60)throw Error('Only completed minutes are available');
  root.replaceChildren();root.classList.add('f86');
  const names=['Binance','Hyperliquid','OKX','Bybit','Deribit','Kraken'];
  const add=(p,t,s,css)=>{const n=document.createElement(t);if(s!=null)n.textContent=s;if(css)n.className=css;p.appendChild(n);return n};
  const bar=add(root,'div',null,'fbar');
- add(bar,'h2','BTC 永续持仓与清算 · 1 分钟');
  function select(label,keys,titles){
   const n=add(add(bar,'label',label),'select');n.setAttribute('aria-label',label);
   keys.forEach((x,i)=>add(n,'option',titles[i]).value=x);
@@ -53,15 +52,16 @@ function initFast86(root,step,read){
  let data,rows=[],lock=null,focus=null,failed=false,busy=false,timer,rev=0,axis,lastFile='';
  const back=document.getElementById?.('spotJump');
  const query=back?new URLSearchParams(globalThis.location?.search):null;
- const originStep=query?.get('step')==='600'?600:60;
- const at=Number(query?.get('at'));
- if(Number.isSafeInteger(at)&&at>0&&at%60===0&&at<=Date.now()/1000){
-  lock=at*1000;
-  length.value='1440';
-  market.value='six';
-  forceSource.value='fills';
+ let originStep=60,waiting=null;
+ // The minute that was looked at among the spot orders, with all six venues.
+ function aim(at,step){
+  originStep=step==='600'?600:60;
+  if(!Number.isSafeInteger(at)||at<=0||at%60||at>Date.now()/1000)return false;
+  lock=at*1000;waiting=focus=null;
+  length.value='1440';market.value='six';forceSource.value='fills';
+  return true;
  }
- let waiting=null;
+ aim(Number(query?.get('at')),query?.get('step'));
  const X=138,W=1230,R=1407,RW=472,Y=884,H=408;
  function draw(){
   if(!data)return;
@@ -75,7 +75,7 @@ function initFast86(root,step,read){
   if(expired){lock=rows[0].t;focus=null}
   if(lock!=null&&lock>rows.at(-1).t){waiting=lock;lock=null}
   const i=lock==null?n-1:(lock-rows[0].t)/60000,r=rows[i];
-  if(back)back.href='./?at='+((waiting??r.t)/1000)+'&step='+originStep;
+  if(back)back.href='./?at='+((waiting??r.t)/1000)+'&step='+originStep+'#history';
   const missing=names.filter((s,k)=>!r.markets.some(m=>m.id===perpVenues90[k]));
   const late=Date.now()-data.end>95000, fills=summarize90(rows);
   const stats=Object.fromEntries(perpVenues90.map(id=>[id,venueStats91(data.rows,id)]));
@@ -313,7 +313,7 @@ function initFast86(root,step,read){
  follow.onclick=()=>{waiting=lock=focus=null;draw()};
  market.onchange=()=>draw();
  bucket.onchange=forceSource.onchange=()=>{focus=null;draw()};
- const visible=()=>!document.hidden&&!root.closest('[hidden]');
+ const visible=()=>!document.hidden&&near()&&!root.closest('[hidden]');
  async function poll(){
   clearTimeout(timer);
   if(!visible()||busy)return;
@@ -335,10 +335,12 @@ function initFast86(root,step,read){
    if(visible())timer=setTimeout(poll,id!==rev?0:failed||Date.now()-data.end>95000?15000:60000-(Date.now()-13500)%60000);
   }
  }
- length.onchange=()=>{
+ function restart(){
   rev++;data=null;axis=null;rows=[];c.hidden=detail.hidden=save.disabled=true;
   body.replaceChildren();amountBody.replaceChildren();venueBody.replaceChildren();coverage.textContent=point.textContent='';
   forceTitle.textContent='六所强平来源与覆盖';status.textContent='正在切换时段…';poll();
- };
+ }
+ length.onchange=restart;
  document.addEventListener('visibilitychange',poll);poll();
+ return {wake:poll,at(minute,step){if(aim(minute,step))data?.rows.length===1440?draw():restart()}};
 }

@@ -1,11 +1,9 @@
 import {hour,num,date} from './format.js?v=86';
 import {strength} from './metrics.js?v=109';
+import {createPerps113} from './perps113.js?v=113';
 
-const endpoint='https://btc-spot-minute-sg-0qlf.onrender.com/public-minute/perps?count=';
+export {merge106} from './perps113.js?v=113';
 const minute=60;
-// The latest bucket needs its reference 24 hours earlier, so read and keep 20
-// minutes beyond one day. A server that only offers one day answers 400.
-const full=1460,older=1440,keep=full*minute;
 const startOf=(t,slot)=>Math.floor(t/slot)*slot;
 
 export function requestedMinute106(search=globalThis.location?.search){
@@ -47,11 +45,6 @@ export function aggregate106(minutes,slot){
  return groups;
 }
 
-export function merge106(minutes,rows,end){
- for(const r of rows)minutes.set(r.t,r);
- for(const t of minutes.keys())if(t<end-keep*1000||t>=end)minutes.delete(t);
-}
-
 const formatTime=t=>date(t)+' '+hour(t);
 const price=x=>x==null?'—':num(x)+' 美元';
 const amount=x=>x==null?'—':x<1e4?price(x):num(x/1e4)+' 万美元';
@@ -90,7 +83,7 @@ function build(host){
  add(help,'p','现货为 Binance、Coinbase、OKX、Bybit、Kraken、Upbit 的中间价中位数与共同可见范围内买单占比。选择单所不会改变本图。实际统计半径改变时买单占比曲线断开。');
  add(help,'p','永续合约为 Binance、Hyperliquid、OKX、Bybit、Deribit、Kraken 的持仓合计。每分钟每所至少 6 次有效采样，任一所少于 12 次标橙色。Binance 和 OKX 可能沿用不足 20 秒前的数据，Deribit 持仓延迟约 8 小时。');
  add(help,'p','强平仅合计 Binance、Deribit、Kraken 已收到的强平成交样本，Kraken 方向按主动方判断。绿柱向上为多单，红柱向下为空单。每分钟三所各有 12 格推送证据才算完整，仍可能存在未发布的成交。覆盖不足时只计已收样本，未收到则留空。');
- add(help,'p','10 分钟视图中，现货按至少 8 次同步观测的均值计算。持仓取同一时段 10 个有效分钟的均值，缺分钟留空。强平累加这段时间的已收样本。合约页跳转至所选分钟，直接点选十分钟段时定位段首。');
+ add(help,'p','10 分钟视图中，现货按至少 8 次同步观测的均值计算。持仓取同一时段 10 个有效分钟的均值，缺分钟留空。强平累加这段时间的已收样本。点「同一时刻看合约与清算」跳到所选分钟，直接点选十分钟段时定位段首。');
  tracks[0].canvas.tabIndex=0;
  tracks[0].canvas.setAttribute('aria-describedby','linked106Keys');
  hint.id='linked106Keys';
@@ -149,16 +142,15 @@ function drawTrack(el,i,points,cursor){
  }
 }
 
-export function createLink106(host,pick,brief){
- const ui=build(host),minutes=new Map();
- const links=[document.getElementById('perpJump'),ui.more,...(document.querySelectorAll?.('a[href="./perpetual.html"]')||[])];
- let data,cache,cacheSlot,end=0,oldest=0,busy=false,failed=false,points=[],cursor,timer;
+export function createLink106(host,pick,brief,store=createPerps113()){
+ const ui=build(host),{minutes}=store;
+ let data,cache,cacheSlot,points=[],cursor;
  function redraw(){
   if(!points.length)return;
   ui.tracks.forEach(({canvas},i)=>drawTrack(canvas,i,points,cursor));
  }
  function paint(){
-  const {rows,idx,view,slot,inspected,span}=data;
+  const {rows,idx,view,slot,inspected,span}=data,{end,oldest,busy,failed}=store;
   if(!cache||cacheSlot!==slot){
    cache=aggregate106(minutes,slot);
    cacheSlot=slot;
@@ -169,7 +161,7 @@ export function createLink106(host,pick,brief){
    previousPartialOi:!!prior?.partialOi,long:chosen?.long??null,short:chosen?.short??null,full:chosen?.full??0,loading};
   brief({...data,perp,minutes,failed});
   const selected=inspected!=null&&startOf(inspected,slot)===t?inspected:t;
-  for(const link of links)if(link)link.href='./perpetual.html?at='+selected+'&step='+slot;
+  ui.more.href='./?at='+selected+'&step='+slot+'#futures';
   ui.stamp.textContent=formatTime(t)+' 至 '+hour(t+slot)+' GMT+8';
   const info=[];
   if(inspected!=null&&startOf(inspected,slot)!==t){
@@ -218,43 +210,11 @@ export function createLink106(host,pick,brief){
    pick(e.key==='Home'?0:data.idx+(e.key==='ArrowLeft'?-1:1));
   };
  }
- // Fetch history once, then only the shortest public batch that can fill
- // the elapsed time. Closed minutes are published 12 seconds after each end.
- async function poll(){
-  if(document.hidden||busy||!data||typeof globalThis.validateMinute90!=='function')return;
-  clearTimeout(timer);
-  const now=Date.now();
-  const missing=(Math.floor((now-12000)/60000)*60000-end)/60000;
-  if(missing>0){
-   let count=[60,240,720].find(n=>n>missing)??full;
-   busy=true;
-   try{
-    const signal=AbortSignal.timeout(24000);
-    const get=n=>fetch(endpoint+n,{credentials:'omit',cache:'no-cache',redirect:'error',
-     referrerPolicy:'no-referrer',signal});
-    let res=await get(count);
-    if(res.status===400&&count===full)res=await get(count=older);
-    if(!res.ok)throw Error('minute unavailable');
-    const q=globalThis.validateMinute90(await res.json(),count);
-    if(q.end<end)throw Error('stale minutes');
-    const current=globalThis.modelFast86(q,'six',100,'fills');
-    merge106(minutes,current,q.end);
-    end=q.end;oldest=Math.min(...minutes.keys());failed=false;cache=null;
-   }catch{failed=true}
-   busy=false;
-   paint();
-  }
-  if(!document.hidden){
-   const delay=end+60000+13500-Date.now();
-   timer=setTimeout(poll,failed||delay<=0?20000:delay);
-  }
- }
- document.addEventListener('visibilitychange',poll);
  window.addEventListener('resize',redraw);
  let started=false;
  return selection=>{
   data=selection;
-  if(!started){started=true;poll()}
+  if(!started){started=true;store.subscribe(()=>{cache=null;paint()})}
   paint();
  };
 }

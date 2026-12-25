@@ -27,19 +27,13 @@ export function createLens(root,tools){
   let settings,hours=24,timeSeries,wide=false,drawKey='';
   const head='<b>买卖盘变化</b><small>金额单位 · 万美元</small>';
   root.innerHTML=`
-    <div class="ob-title"><h3>盘口拆解</h3><span id="obAsOf"></span>
+    <div class="ob-title"><span id="obAsOf"></span>
     <div class="ob-switch" aria-label="分析窗口"><button data-hours="1">1 小时</button><button data-hours="4">4 小时</button><button data-hours="12">12 小时</button><button data-hours="24">24 小时</button><button data-hours="72">3 天</button><button data-hours="168">7 天</button></div></div>
     <div id="obInsight"></div>
-    <div class="ob-grid">
-      <section class="ob-at"><div class="ob-sub">${head}</div>
-        <div id="obScoreline"></div><div id="obAttribution"></div>
-        <details><summary>买卖两侧分别贡献了多少？</summary>
-        只在两端统计半径相同时拆分指数变化。买单增加或卖单减少会推高指数，四舍五入可能产生尾差。中间价也可能变化。相同价档的增减见下方热力图。</details>
-      </section>
-      <section class="ob-depth"><div class="ob-sub"><b>中间价附近的挂单</b><small>累计 · 万美元</small></div><div id="obBands"></div>
-        <small>按各所中间价向两侧累计。覆盖不足时列出实际共同半径，范围相同的上限合并成一行。各行不能相加。</small>
-      </section>
-    </div>
+    <section class="ob-at"><div class="ob-sub">${head}</div>
+      <div id="obScoreline"></div><div id="obAttribution"></div>
+      <details><summary>买卖两侧分别贡献了多少？</summary>
+      只在两端统计半径相同时拆分指数变化。买单增加或卖单减少会推高指数，四舍五入可能产生尾差。中间价也可能变化。相同价档的增减见下方热力图。</details></section>
     <section class="ob-section"><div class="ob-sub"><b>六所强弱走势</b><span id="obSpread"></span></div>
       <div id="obKey"></div>
       <svg id="obDivergence" tabindex="0" role="img" aria-label="六所强弱指数，左右键每次移动一个时段"></svg>
@@ -91,25 +85,6 @@ export function createLens(root,tools){
     out.innerHTML='<div class="ob-tr ob-thead"><span>上限 ±1%</span><b class="ob-pos">买单</b><b class="ob-neg">卖单</b></div>'+
       items.map(([k,v,w],j)=>'<div class="ob-tr'+(j>=2?' ob-em':'')+'"><span>'+k+'</span><span>'+v+'</span><span>'+w+'</span></div>').join('')+
       '<small>实际共同半径　'+radius(d.priorSpan)+' → '+radius(d.span)+'</small>';
-  }
-  // Limits beyond the shallowest book share one radius and the same totals.
-  function depthSteps(row){
-    const steps=[];
-    for(const pct of [.5,1,2,5]){
-      const z=model.levels(row,settings.venue,pct),last=steps.at(-1);
-      if(z&&last?.z?.span===z.span)last.label+=' / ±'+pct+'%';
-      else steps.push({z,label:'±'+pct+'%'});
-    }
-    return steps;
-  }
-  function depth(){
-    const row=timeSeries.latest.row;
-    ids('obBands').innerHTML='<div class="ob-step ob-thead"><span>上限 / 实际</span><span>买单</span><span>买单占比</span><span>卖单</span></div>'+
-    depthSteps(row).map(({z,label})=>{
-      return '<div class="ob-step"><b>'+label+'<small>'+radius(z?.span)+'</small></b>'+(z?
-        '<span class="ob-pos">'+value(z.buy)+'</span><div>'+fmt(z.score)+'%<svg viewBox="0 0 100 4" preserveAspectRatio="none"><rect width="100" height="4" fill="'+red+'"/><rect width="'+z.score+'" height="4" fill="'+green+'"/></svg></div><span class="ob-neg">'+value(z.sell)+'</span>':
-        '<span class="ob-thin">可见范围不足</span>')+'</div>';
-    }).join('');
   }
   function walls(){
     const {latest,base}=timeSeries;
@@ -270,7 +245,7 @@ export function createLens(root,tools){
     for(const b of root.querySelectorAll('[data-hours]'))b.hidden=SLOT===60&&+b.dataset.hours>24;
     timeSeries=model.timeline(settings,hours);
     for(const b of root.querySelectorAll('[data-hours]'))b.setAttribute('aria-pressed',String(+b.dataset.hours===hours));
-    attribution(); depth(); walls(); plots();
+    attribution(); walls(); plots();
   }
   ids('obKey').onclick=e=>{
     const target=e.target.closest('[data-series]');

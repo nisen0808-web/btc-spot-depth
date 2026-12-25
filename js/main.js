@@ -1,12 +1,18 @@
-import './comments.js?v=86';
-import { loadSnapshot,nextBatch } from './data.js?v=86';
-import { mount } from './dashboard.js?v=110';
+// The minute history below the live book. Imported once it comes into sight.
+import { loadSnapshot,nextBatch } from './data.js?v=113';
+import { mount } from './dashboard.js?v=113';
 import { local,SLOT,setSlot,sampling } from './format.js?v=86';
 
-const el=id=>document.getElementById(id),main=document.querySelector('main');
+const el=id=>document.getElementById(id),main=document.getElementById('past113');
 const status=el('status'),loading=el('loading'),button=el('checkHour'),retry=el('retry');
 const resolution=el('resolution');
-let data,apply,busy=false,due=0;
+let data,apply,busy=false,due=0,near=()=>true,ready;
+// The page tells whether the charts are in sight. Drawing them takes a third of a
+// second, more on a phone, and must not hold up the live book for nobody.
+export const watch=f=>{near=f};
+export const mounted=new Promise(done=>{ready=done});
+export const wake=()=>sync();
+export const goto=t=>apply?.goto(t);
 resolution.value=new URLSearchParams(globalThis.location?.search).get('step')==='600'?'600':'60';
 let requestedCompare=60,requestedHours=Number(el('span').value);
 for(const id of ['topSpan','rkSpan'])
@@ -27,7 +33,7 @@ function display(next){
   }
  }
  main.hidden=false;loading.hidden=true;
- if(!data){apply=mount(next);data=next}
+ if(!data){apply=mount(next);data=next;ready()}
  else apply(next);
 }
 function freshness(){
@@ -37,7 +43,7 @@ function freshness(){
  stamp.textContent='数据截至 '+local(last.t+SLOT)+' GMT+8'+(behind>0?' · 待更新 '+behind/SLOT+' 段':'');
 }
 async function sync(manual=false){
- if(busy||(!manual&&(document.hidden||Date.now()<due)))return;
+ if(busy||(!manual&&(document.hidden||!near()||Date.now()<due)))return;
  busy=true;button.disabled=retry.disabled=resolution.disabled=true;
  const requested=Number(resolution.value);
  const update=slot=>data?.slot===slot?nextBatch(data):loadSnapshot(slot);

@@ -79,7 +79,7 @@ export function mergeBatch(prev,batch){
  return {slot,rows,lows,end:batch.end,target:batch.end-slot,generated:batch.end,
   status:'六所直采 · '+sampling(slot),budget:''};
 }
-async function fetchBatch(slot,query=''){
+export async function fetchBatch(slot,query=''){
  check(slot===60||slot===600);
  const endpoint=slot===60?MINUTE_ENDPOINT:ENDPOINT;
  const res=await fetch(endpoint+query,{credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(35000)});
