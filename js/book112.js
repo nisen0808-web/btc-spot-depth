@@ -498,13 +498,14 @@ function initBook112(el,hooks){
  function pick(off){saved.off=off;keep();shape='';slow=foundAt=0;tick();draw();hooks.drawn()}
  const sets={all:()=>[],spot:()=>keys.filter(k=>group(k)==='perp'),perp:()=>keys.filter(k=>group(k)==='spot'),flip:()=>enabled()};
  for(const b of el('b112Sets').children)b.onclick=()=>pick(sets[b.dataset.set]());
+ const state=(key,on)=>{const v=seen(key);return !on.includes(key)?'off':v?v.quiet>2500?'slow':'live':open.get(key)?.failed()?'down':'wait'};
  function status(on){
   for(const b of el('b112Sets').children)if(b.dataset.set!=='flip')b.setAttribute('aria-pressed',String(String(sets[b.dataset.set]())===String(keys.filter(k=>!on.includes(k)))));
   for(const b of chips.querySelectorAll('button')){
-   const key=b.dataset.key,v=seen(key),state=!on.includes(key)?'off':v?v.quiet>2500?'slow':'live':open.get(key)?.failed()?'down':'wait';
-   if(b.dataset.state!==state)b.dataset.state=state;
-   b.setAttribute('aria-pressed',String(state!=='off'));
-   put(b.children[2],state==='slow'?num(v.quiet/1000)+' 秒没更新':state==='down'?'连不上':state==='wait'?'连接中':'');
+   const key=b.dataset.key,now=state(key,on);
+   if(b.dataset.state!==now)b.dataset.state=now;
+   b.setAttribute('aria-pressed',String(now!=='off'));
+   put(b.children[2],now==='slow'?num(seen(key).quiet/1000)+' 秒没更新':now==='down'?'连不上':now==='wait'?'连接中':'');
   }
  }
  // What makes a group look like one program: who, where, how far apart.
@@ -616,10 +617,33 @@ function initBook112(el,hooks){
  // On a phone the settings would fill the first screen, so they fold away.
  const more=el('b112More');
  more.onclick=()=>{const on=box.classList.toggle('b112-open');put(more,on?'收起':'设置');more.setAttribute('aria-expanded',String(on))};
- el('b112Pause').onclick=()=>{paused=!paused;put(el('b112Pause'),paused?'继续':'暂停');el('b112Pause').setAttribute('aria-pressed',String(paused));slow=0;draw()};
+ // One moment for a picture or a report, read in one go. Nothing in it changes later,
+ // so whatever is made from it belongs together. The figures are the page's own words.
+ // While the page is paused it is the moment that is on the screen.
+ const NEAR=8;let still=null;
+ function shot(){
+  if(paused)return still;
+  if(!active)return null;
+  slow=foundAt=0;draw();
+  if(!views.some(Boolean))return null;
+  const on=markets,read=facts(),said=id=>el(id).textContent,both=cells=>['spot','perp'].map(g=>book112.sum(cells.filter((_,j)=>group(on[j])===g)));
+  const row=(k,i)=>{
+   const x=axis.row(k,i),none=x.cells.every(c=>c===null);
+   return {price:x.price,home:both(x.cells),cross:both(x.wrong),sum:none?'—':(x.thin.includes(true)?'≥ ':'')+amount(x.btc,x.price),total:(x.part?'≥ ':'')+amount(x.total,x.price)};
+  };
+  const tag=w=>{const [name,,brief]=hooks.labels[w.label];return w.hedge?'疑似对冲':w.label==='known'?'已知地址':brief??name};
+  return {at:read.now,mid:axis.mid,spread:middle.textContent.split('　').slice(1).join('　'),step:axis.step,unit:saved.unit,
+   venues:on.map(key=>({group:group(key),name:feeds112.venues[key].name,state:state(key,on)})),
+   rows:[0,1].map(k=>Array.from({length:Math.min(NEAR,axis.n)},(_,i)=>row(k,i))),
+   orders:read.rows.filter(w=>w.label!=='machine').map(w=>({key:w.key,venue:w.venue,side:w.side,price:w.price,usd:w.usd,bps:w.bps,tag:tag(w),age:(w.old?'≥ ':'')+hooks.span(Math.max(1000,read.now-w.since))})),
+   stats:[['买盘占比（上下 '+num(saved.reach*100,2)+'%）',said('b112Share')],[said('b112Net1Name'),said('b112Net1')],[said('b112Net5Name'),said('b112Net5')],
+    on.some(k=>group(k)==='perp')?['近 5 分钟强平','多 '+said('b112Long')+'　空 '+said('b112Short')]:null,['近 5 分钟几所同时同量',said('b112Sync')],['近 5 分钟疑似对冲',said('b112Hedge')]].filter(Boolean),
+   facts:read};
+ }
+ el('b112Pause').onclick=()=>{if(!paused)still=shot();paused=!paused;put(el('b112Pause'),paused?'继续':'暂停');el('b112Pause').setAttribute('aria-pressed',String(paused));slow=0;draw()};
  theme?.on(()=>{if(active){slow=0;draw()}});
  return {
-  walls,pairs,facts,
+  walls,pairs,facts,shot,
   lend(keys,changed){
    const guest={keys,changed,on:false};guests.push(guest);
    return {read:key=>open.get(key)??null,want(on){

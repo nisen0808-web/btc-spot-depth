@@ -1,5 +1,5 @@
-import {HOUR,SLOT,VENUES} from './format.js?v=115';
-import {outranks} from './metrics.js?v=115';
+import {HOUR,SLOT,VENUES} from './format.js?v=116';
+import {outranks} from './metrics.js?v=116';
 
 // Closed minute snapshots or ten-minute averages. All times are UTC seconds.
 export function bookModel({rankValue,strength,samePriceChange}){
