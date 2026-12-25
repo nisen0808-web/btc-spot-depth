@@ -230,9 +230,9 @@ test('the picture names the markets that are missing and says nothing of an AI',
  // 1,000 dollars in every ten dollars from 48,000 to 52,000, a tenth less a minute before.
  const book=q=>({key:'spot:kraken',name:'Kraken',x:{mid:50010,from:48000,to:52000,buy:Array.from({length:400},(_,i)=>i<201?q:0),sell:Array.from({length:400},(_,i)=>i<201?0:q)}}),at=Date.UTC(2026,11,25,21,30,7);
  c.shot116.draw({at,books:[book(1e4)],before:{at:at-60000,books:[book(9e3)]},venues:[{group:'spot',name:'Kraken',used:true},{group:'spot',name:'Upbit',used:false},{group:'perp',name:'Bybit',used:false}],
-  orders:[{key:'spot:kraken',venue:'Kraken 现货',side:'sell',price:50400,usd:1.3e7,tag:'未考验'}]},null,canvas);
- assert.deepEqual([canvas.width,canvas.height],[3200,1800]);
- for(const t of ['2026-12-26 05:30:07 GMT+8','Kraken','没算入：Upbit','合约没连上：Bybit','一所现货挂单，每档 500 美元','和 1 分钟前比','50,500–51,000','50.0','买卖均衡','+5.0','卖单合计','150.00 万','$50,500–52,000','卖 50,400','1,300 万','下方没有机器单以外的大单','@PhyrexNi'])assert.ok(said.includes(t),t+' in '+said.join('|'));
+  orders:[{key:'spot:kraken',venue:'Kraken 现货',side:'sell',price:50400,usd:1.3e7,bps:78,tag:'未考验',age:'≥ 6 分钟'}],stats:[['买盘占比（上下 0.25%）','51%'],['近 1 分钟净主动买入','-843 万']]},null,canvas);
+ assert.deepEqual([canvas.width,canvas.height],[3200,2192]);
+ for(const t of ['2026-12-26 05:30:07 GMT+8','Kraken','没算入：Upbit','合约没连上：Bybit','一所现货挂单，每档 500 美元','和 1 分钟前比','50,500–51,000','50.0','买卖均衡','+5.0','卖单合计','150.00 万','$50,500–52,000','卖 50,400','1,300 万美元','+0.78%','未考验 · ≥ 6 分钟','买盘占比','51%','−843 万','下方没有机器单以外的大单','@PhyrexNi'])assert.ok(said.includes(t),t+' in '+said.join('|'));
  assert.ok(!said.some(t=>/AI|当前总结|NaN|undefined/.test(t)));
  assert.match(read('index.html'),/id="s116Png"/);
 });

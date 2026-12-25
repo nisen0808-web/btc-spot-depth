@@ -4,7 +4,7 @@
 // every market that was left out is named, because a missing market must not look like an
 // empty one.
 const shot116=(()=>{
-const W=1600,H=900,LEFT=48,RIGHT=W-48,STEP=500,HALF=5,BLOCK=3,EACH=3,FONT='"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",Arial,sans-serif';
+const W=1600,LEFT=48,RIGHT=W-48,SPLIT=905,STEP=500,HALF=5,BLOCK=3,EACH=5,FONT='"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",Arial,sans-serif';
 const ink='#132743',muted='#566681',line='#dce4ed',amber='#944a00',tone={buy:'#007761',sell:'#bf1851'},middle={edge:'#6051b7',text:'#4738a5',back:'#eceefc'};
 const formats=[],num=(x,d=0)=>(formats[d]??=new Intl.NumberFormat('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})).format(x);
 const wan=x=>x>=1e8?num(x/1e8,2)+' 亿':num(x/1e4,2)+' 万',price=x=>num(x,Number.isInteger(x)?0:2),band=r=>'$'+num(r.lo)+'–'+num(r.hi);
@@ -13,7 +13,7 @@ const place=o=>[o.key,o.side,o.price].join(' '),sides=['sell','buy'],said={buy:'
 // The largest of either side, those the summary speaks of first, in the order of their price.
 function pick(orders,side,cited){
  const all=orders.filter(o=>o.side===side).sort((a,b)=>b.usd-a.usd);
- return [...all.filter(o=>cited.has(place(o))),...all.filter(o=>!cited.has(place(o)))].slice(0,EACH).sort((a,b)=>side==='sell'?a.price-b.price:b.price-a.price);
+ return [...all.filter(o=>cited.has(place(o))),...all.filter(o=>!cited.has(place(o)))].slice(0,EACH).sort((a,b)=>b.price-a.price);
 }
 // Lines may break between Chinese characters, never inside a word or a number, never
 // before a closing mark and never after an opening one.
@@ -84,6 +84,7 @@ function draw(s,report=null,canvas=document.createElement('canvas'),scale=2){
  const box=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h)};
  const rule=(x,y,x2,y2,color=line,size=1.5)=>{g.beginPath();g.strokeStyle=color;g.lineWidth=size;g.moveTo(x,y);g.lineTo(x2,y2);g.stroke()};
  const b=board(s),cited=report?.cited??new Set(),kind=b.kind;
+ const top=264,ROW=36,foot=top+ROW*b.rows.length,list=foot+46,LINE=34,under=list+2*EACH*LINE+6,H=under+(report?126:44);
  canvas.width=W*scale;canvas.height=H*scale;g.scale(scale,scale);box(0,0,W,H,'#fff');
 
  write(LEFT,58,'BTC 订单簿与大单',38);write(RIGHT,56,when(s.at)+' GMT+8',25,ink,600,'right');
@@ -106,7 +107,7 @@ function draw(s,report=null,canvas=document.createElement('canvas'),scale=2){
  rule(LEFT,192,RIGHT,192);
 
  // The table: bids to the left of their prices, offers to the right, then the change.
- const top=264,ROW=report?35:42,foot=top+ROW*b.rows.length,mid=490,LAST=1300,rail=LAST+14,most=Math.max(1,...b.rows.flatMap(r=>[r.buy??0,r.sell??0])),swing=Math.max(1,...b.rows.flatMap(r=>[Math.abs(r.change?.buy??0),Math.abs(r.change?.sell??0)]));
+ const mid=490,LAST=1300,rail=LAST+14,most=Math.max(1,...b.rows.flatMap(r=>[r.buy??0,r.sell??0])),swing=Math.max(1,...b.rows.flatMap(r=>[Math.abs(r.change?.buy??0),Math.abs(r.change?.sell??0)]));
  write(LEFT,222,['','一','两','三','四','五','六'][b.names.length]+'所'+group[kind]+'挂单，每档 '+STEP+' 美元',21);write(880,222,'单位 万美元',18,muted,400,'right');
  write(930,222,'挂单增减',21);write(LAST,222,b.ago===null?'刚打开，还没有可比的时刻':'和 '+(b.ago>=55?'1 分钟':b.ago+' 秒')+'前比'+(b.apart.length?'，不含 '+b.apart.join('、'):''),18,muted,400,'right');
  write(LEFT,252,'买单',18,tone.buy);write(mid,252,'价格区间',18,muted,400,'center');write(880,252,'卖单',18,tone.sell,700,'right');write(930,252,'买单',18,tone.buy);write(1122,252,'卖单',18,tone.sell);
@@ -125,7 +126,7 @@ function draw(s,report=null,canvas=document.createElement('canvas'),scale=2){
    if(turn!=null){rule(axis,y+3,axis,y+ROW-4,'#9daabe',1);const w=44*turn/swing;box(Math.min(axis,axis+w),y+ROW*.28,Math.abs(w),ROW*.44,tone[k])}
   }
  });
- rule(905,206,905,foot);rule(LEFT-14,foot,LAST,foot);
+ rule(SPLIT,206,SPLIT,foot);rule(LEFT-14,foot,LAST,foot);
 
  // Brackets and boxes, as on the five-second chart.
  const y=p=>top+(b.rows[0].p+STEP-p)*ROW/STEP,marks=sides.map((k,i)=>{const z=b.blocks[k];return z&&{a:y(z.hi),b:y(z.lo),at:(y(z.hi)+y(z.lo))/2,rank:2*i,color:tone[k],half:43,label:said[k]+(z.partial?'可见':'合计'),big:wan(z.usd),small:band(z)}}).filter(Boolean);
@@ -147,22 +148,34 @@ function draw(s,report=null,canvas=document.createElement('canvas'),scale=2){
   if(m.small)write(center,m.pos+35,m.small,16,muted,400,'center');
  }
 
- // The largest single orders, futures among them.
- const strip=foot+34,perps=gone(kind==='spot'?'perp':'spot'),cell=(RIGHT-LEFT-24)/3;
- write(LEFT,strip,'最大的几笔挂单，现货加合约',21);let to=LEFT+wide('最大的几笔挂单，现货加合约',21)+18;
- write(to,strip,'不含机器单',18,muted,400);to+=wide('不含机器单',18,400)+18;
- if(perps)write(to,strip,group[kind==='spot'?'perp':'spot']+'没连上：'+perps,18,amber,600);
- sides.forEach((side,k)=>{
-  const top=strip+14+k*46,rows=pick(s.orders,side,cited);
-  if(!rows.length)return write(LEFT,top+28,(k?'下方':'上方')+'没有机器单以外的大单',20,muted,400);
+ // The largest single orders, futures among them: offers rest on the line, bids hang from it.
+ const strip=foot+32,cross=kind==='spot'?'perp':'spot',lost=gone(cross),shown=sides.map(side=>pick(s.orders,side,cited)),big=Math.max(1,...shown.flat().map(o=>o.usd)),edge=880;
+ let to=LEFT;
+ for(const [text,size,color,weight] of [['挂着的大单，现货加合约',21,ink,700],['不含机器单，性质是规则推断',18,muted,400],[lost&&group[cross]+'没连上：'+lost,18,amber,600]])if(text){write(to,strip,text,size,color,weight);to+=wide(text,size,weight)+18}
+ shown.forEach((rows,k)=>{
+  const side=sides[k],from=list+k*(EACH*LINE+6);
+  if(!rows.length)return write(LEFT,from+(k?0:EACH-1)*LINE+24,(k?'下方':'上方')+'没有机器单以外的大单',20,muted,400);
   rows.forEach((o,i)=>{
-   const left=LEFT-14+i*(cell+17),y=top+28;
-   box(left,top,cell+5,40,tone[side]+'10');write(left+14,y,(k?'买 ':'卖 ')+price(o.price),22,tone[side]);write(left+248,y,num(o.usd/1e4)+' 万',22,ink,700,'right');
-   write(left+264,y,o.venue,18,ink,400);write(left+cell-8,y,o.tag,16,muted,400,'right');
+   const y=from+(k?i:EACH-rows.length+i)*LINE,at=y+24;
+   box(LEFT-14,y,Math.max(4,360*o.usd/big),LINE-3,tone[side]+'1c');
+   write(LEFT,at,(k?'买 ':'卖 ')+price(o.price),21,tone[side]);write(LEFT+326,at,num(o.usd/1e4)+' 万美元',21,ink,700,'right');write(LEFT+350,at,o.venue,19,ink,400);
+   const off=(k?-1:1)*o.bps/100;write(LEFT+624,at,(off<0?'−':'+')+num(Math.abs(off),2)+'%',19,ink,400,'right');write(edge,at,o.tag+' · '+o.age,17,muted,400,'right');
   });
  });
+ rule(LEFT-14,list+EACH*LINE+1,edge,list+EACH*LINE+1,ink,2);rule(SPLIT,foot+14,SPLIT,under-6);
+
+ // The figures beside the page's order book, in its own words.
+ write(930,strip,'买卖力量，现货加合约',21);
+ s.stats.forEach(([name,value],i)=>{
+  const cell=(RIGHT-930+16)/2,x=930+(i%2)*cell,room=cell-16,y=list+Math.floor(i/2)*117,[,title,note]=/^([^（]+)(?:（(.+)）)?$/.exec(name)??[,name],said=value.replace(/^-/,'−');
+  const large=/^多/.test(said)?26:34,size=Math.min(large,large*room/wide(said,large));
+  rule(x,y,x+room,y);write(x,y+34,title,20,muted,400);write(x,y+80,said,size,/^\+/.test(said)?tone.buy:/^−/.test(said)?tone.sell:ink);
+  if(!note)return;
+  const after=x+wide(said,size)+12,long=wide(note,17,400);
+  if(after+long<=x+room)write(after,y+79,note,17,muted,400);else write(x,y+104,note,Math.min(17,17*room/long),muted,400);
+ });
  if(report){
-  const top=strip+122,all=lines([{text:'AI 总结　',bold:true},...report.parts],RIGHT-LEFT,(t,p)=>wide(t,24,p.side||p.bold?700:400));
+  const top=under+26,all=lines([{text:'AI 总结　',bold:true},...report.parts],RIGHT-LEFT,(t,p)=>wide(t,24,p.side||p.bold?700:400));
   all.slice(0,2).forEach((l,i)=>{let at=LEFT;for(const w of l){write(at,top+20+i*33-(all.length>1?4:-10),w.text,24,w.part.side?tone[w.part.side]:ink,w.part.side||w.part.bold?700:400);at+=w.wide}});
  }
  write(LEFT,H-16,'* 有交易所看不到这么远，只算看得到的。框里是图内最集中的 '+BLOCK+' 档。挂单随时能撤，减少不等于成交。1 USDT 按 1 美元算。'+(report?.tag??''),16,muted,400);
