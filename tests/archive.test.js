@@ -245,7 +245,7 @@ test('minute refresh, temporary ten-minute fallback, switch back, and offline re
     elements.set(id,item);return item;
   };
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-  assert.match(html,/href="\.\/perpetual\.html"/);
+  assert.match(html,/href="#futures"/);
   for(const id of ['bidDown','bidUp','sellDown','sellUp']){
     const button=html.match(new RegExp('<button\\b[^>]*\\bid="'+id+'"[^>]*>'))?.[0];
     assert.ok(button,id);

@@ -47,11 +47,13 @@ const okx=(swap,unit)=>(j,on)=>{
 };
 const bybit=(j,on)=>{
  const d=j.data;
- if(j.success===false)check(false);
+ if(j.success===false)check(j.req_id==='full'); // everything else works without it
  if(j.topic==='orderbook.1000.BTCUSDT'){
   on.update({fresh:j.type==='snapshot',bids:d.b,asks:d.a,t:time(j.cts??j.ts),prior:d.u-1,last:d.u,seq:d.seq});
  }else if(j.topic==='orderbook.50.BTCUSDT'){
   on.near({fresh:j.type==='snapshot',bids:d.b,asks:d.a,prior:d.u-1,last:d.u,seq:d.seq});
+ }else if(j.topic==='orderbook.full.BTCUSDT'){
+  on.far({bids:d.b,asks:d.a,id:d.u});
  }else if(j.topic==='publicTrade.BTCUSDT'){
   for(const x of d)on.trade(x.S==='Sell'?0:1,+x.p,+x.v,time(x.T));
  }else if(j.topic==='allLiquidation.BTCUSDT'){
@@ -85,7 +87,8 @@ const hyperliquid=(j,on)=>{
   const px=d.levels.flat().map(l=>+l.px),step=[1000,100,10,1].find(s=>px.every(p=>p%s===0))??0;
   check(px.length>=6);
   on.layer({step,near:px.length<=10,bids:d.levels[0].map(l=>[l.px,l.sz]),asks:d.levels[1].map(l=>[l.px,l.sz]),t:time(d.time)});
- }else if(j.channel==='trades')for(const x of d)on.trade(x.side==='A'?0:1,+x.px,+x.sz,time(x.time),true);
+ // The first message repeats up to thirty trades from before, which are not news.
+ }else if(j.channel==='trades'&&!on.first())for(const x of d)on.trade(x.side==='A'?0:1,+x.px,+x.sz,time(x.time),true);
 };
 // Upbit trades in won. Its own dollar token gives the rate, from the same stream,
 // so that nothing else has to be asked. Bids and asks come as whole books of 30
@@ -100,8 +103,43 @@ const upbit=(j,on)=>{
   else if(j.code==='KRW-BTC')on.layer({step:j.level||0,name:'w'+(j.level||0),bids:side('bid'),asks:side('ask'),t:time(j.timestamp)});
  }else if(j.type==='trade'&&j.code==='KRW-BTC'&&j.stream_type!=='SNAPSHOT')on.trade(j.ask_bid==='ASK'?0:1,j.trade_price,j.trade_volume,time(j.trade_timestamp),true);
 };
+// The end of a book that only a request can tell in full. Until then, and past the
+// levels it lists, there are only the prices that have changed: true, but not all.
+// Kept in whole dollars, the finest step on the screen, at their outer edge.
+const FULL=10000;
+function outer(){
+ const book=[new Map(),new Map()];let lo=Infinity,hi=0,id=null,held=null,bins=null,at=0;
+ const put=(bids,asks)=>{for(const [k,rows] of [bids,asks].entries())for(const [p,q] of rows)if(q)book[k].set(p,q);else book[k].delete(p)};
+ return {
+  update(d){
+   if(id===null||d.id===1||d.id!==id+1){for(const m of book)m.clear();lo=Infinity;hi=0;held=null}
+   id=d.id;held?.push(d);put(d.bids,d.asks);
+  },
+  exact:()=>hi>0,
+  ask(){held=[];const from=id,mine=held;return x=>{
+   if(held!==mine)return; // the numbering has started anew
+   held=null;check(from!==null&&x.id>=from&&x.bids.length&&x.asks.length);
+   for(const m of book)m.clear();
+   put(x.bids,x.asks);for(const d of mine)if(d.id>x.id)put(d.bids,d.asks);
+   lo=x.bids.length<FULL?0:Math.min(...x.bids.map(r=>r[0]));hi=x.asks.length<FULL?Infinity:Math.max(...x.asks.map(r=>r[0]));bins=null;
+  }},
+  read(now,mid,span){
+   if(id===null)return null;
+   if(!bins||now-at>=1000){
+    at=now;const near=[mid*(1-span),mid*(1+span)];
+    for(const m of book)for(const p of m.keys())if(p<near[0]||p>near[1])m.delete(p);
+    lo=Math.max(lo,near[0]);hi=Math.min(hi,near[1]);
+    bins={lo,hi,book:book.map((m,k)=>{
+     const out=new Map();
+     for(const [p,q] of m){const x=k?Math.ceil(p):Math.floor(p);out.set(x,(out.get(x)||0)+q)}
+     return out;
+    })};
+   }
+   return bins;
+  }};
+}
 const venues={
- 'spot:binance':{name:'Binance',min:500000,size:5000,read:binance(false),
+ 'spot:binance':{name:'Binance',min:500000,size:5000,again:60,read:binance(false),
   urls:['wss://data-stream.binance.vision:443/stream?streams=btcusdt@trade/btcusdt@depth@100ms'],
   book:'https://data-api.binance.vision/api/v3/depth?symbol=BTCUSDT&limit=5000'},
  'spot:coinbase':{name:'Coinbase',min:500000,size:120000,read:coinbase,trim:true,urls:['wss://ws-feed.exchange.coinbase.com'],
@@ -109,7 +147,8 @@ const venues={
  'spot:okx':{name:'OKX',min:500000,size:400,limit:400,read:okx('',1),urls:['wss://ws.okx.com/ws/v5/public'],ping:'ping',
   hello:[{op:'subscribe',args:['books','trades'].map(channel=>({channel,instId:'BTC-USDT'}))}]},
  // The deep Bybit stream comes every 200 ms, the best fifty levels every 20 ms.
- 'spot:bybit':{quick:{op:'subscribe',args:['orderbook.50.BTCUSDT']},name:'Bybit',min:500000,size:1000,limit:1000,read:bybit,urls:['wss://stream.bybit.com/v5/public/spot'],ping:'{"op":"ping"}',
+ // Its full stream only sends changes, and one request completes it.
+ 'spot:bybit':{quick:{op:'subscribe',args:['orderbook.50.BTCUSDT']},full:'https://api.bybit.com/v5/market/full_orderbook?category=spot&symbol=BTCUSDT',name:'Bybit',min:500000,size:1000,limit:1000,read:bybit,urls:['wss://stream.bybit.com/v5/public/spot'],ping:'{"op":"ping"}',
   hello:[{op:'subscribe',args:['orderbook.1000.BTCUSDT','publicTrade.BTCUSDT']}]},
  'spot:kraken':{name:'Kraken',min:500000,size:1000,limit:1000,read:kraken,sum:true,urls:['wss://ws.kraken.com/v2'],
   hello:[{method:'subscribe',params:{channel:'trade',symbol:['BTC/USD'],snapshot:false}},
@@ -126,7 +165,7 @@ const venues={
  // One contract is 0.01 BTC.
  'perp:okx':{name:'OKX',min:1000000,size:400,limit:400,unit:.01,read:okx('BTC-USDT-SWAP',.01),urls:['wss://ws.okx.com/ws/v5/public'],ping:'ping',
   hello:[{op:'subscribe',args:[{channel:'books',instId:'BTC-USDT-SWAP'},{channel:'trades',instId:'BTC-USDT-SWAP'},{channel:'liquidation-orders',instType:'SWAP'}]}]},
- 'perp:bybit':{quick:{op:'subscribe',args:['orderbook.50.BTCUSDT']},name:'Bybit',min:1000000,size:1000,limit:1000,read:bybit,urls:['wss://stream.bybit.com/v5/public/linear'],ping:'{"op":"ping"}',
+ 'perp:bybit':{quick:{op:'subscribe',args:['orderbook.50.BTCUSDT']},full:'https://api.bybit.com/v5/market/full_orderbook?category=linear&symbol=BTCUSDT',name:'Bybit',min:1000000,size:1000,limit:1000,read:bybit,urls:['wss://stream.bybit.com/v5/public/linear'],ping:'{"op":"ping"}',
   hello:[{op:'subscribe',args:['orderbook.1000.BTCUSDT','publicTrade.BTCUSDT','allLiquidation.BTCUSDT']}]},
  'perp:hyperliquid':{name:'Hyperliquid',min:1000000,read:hyperliquid,layers:true,urls:['wss://api.hyperliquid.xyz/ws'],ping:'{"method":"ping"}',
   hello:[...[false,true].flatMap(fast=>[2,3,4,5].map(nSigFigs=>({type:'l2Book',coin:'BTC',nSigFigs,fast}))),{type:'trades',coin:'BTC'}].map(subscription=>({method:'subscribe',subscription}))}
@@ -153,7 +192,7 @@ function agrees(book,sum){
 function screen(limit,span){
  let book,range=null;
  const trim=()=>{if(limit)for(const k of [0,1])walls112.shorten(book[k],k,limit)};
- return {cursor:null,book:()=>book,
+ return {cursor:null,book:()=>book,range:()=>range,
   seed(bids,asks){
    book=[bids,asks].map(rows=>new Map(rows.filter(r=>r[1])));trim();
    range=[Math.min(...book[0].keys()),Math.max(...book[1].keys())];
@@ -161,6 +200,16 @@ function screen(limit,span){
   depth(bids,asks){
    for(const [k,rows] of [bids,asks].entries())for(const [p,q] of rows)if(q)book[k].set(p,q);else book[k].delete(p);
    trim();
+  },
+  // Another snapshot, already brought up to this moment. Every change arrives, so
+  // what an earlier one has shown stays exact and the two add up.
+  join(x){
+   const [lo,hi]=x.range();
+   for(const k of [0,1]){
+    for(const p of book[k].keys())if(p>=lo&&p<=hi)book[k].delete(p);
+    for(const [p,q] of x.book()[k])if(p>=lo&&p<=hi)book[k].set(p,q);
+   }
+   range=lo<=range[1]&&hi>=range[0]?[Math.min(lo,range[0]),Math.max(hi,range[1])]:[lo,hi];
   },
   prune(mid){
    for(const k of [0,1])for(const p of book[k].keys())if(Math.abs(p/mid-1)>span)book[k].delete(p);
@@ -171,7 +220,7 @@ function screen(limit,span){
    for(const p of book[0].keys()){if(p>bid)bid=p;if(p<lo)lo=p}
    for(const p of book[1].keys()){if(p<ask)ask=p;if(p>hi)hi=p}
    if(!(bid>0&&bid<ask&&ask<Infinity))return null;
-   return {mid:(bid+ask)/2,book,lo:limit?lo:range[0],hi:limit?hi:range[1]};
+   return {mid:(bid+ask)/2,book,lo:limit?lo:range[0],hi:limit?hi:range[1],loose:!limit&&(lo<range[0]||hi>range[1])};
   }};
 }
 function feed(key,hooks,options={}){
@@ -180,9 +229,9 @@ function feed(key,hooks,options={}){
  // Both copies follow the same updates, each at its own place in the sequence.
  const late={cursor:null,seed:walls.seed,depth:walls.depth,book:()=>walls.levels().book},front=hooks.change&&!v.layers?screen(v.limit,span):null;
  const copies=front?[late,front]:[late],changed=()=>{seen=null;try{hooks.change?.()}catch{}};
- let sockets=[],queue=[],layers={},close=null,deep=0,due=0,opened=0,last=0,errors=0,abort,stopped=false,asked=false,ticked=0,pinged=0,rate=v.krw?0:1,wide=null,seen=null,wideDue=0,pruned=0,summed=0;
+ let sockets=[],queue=[],layers={},close=null,deep=0,due=0,opened=0,last=0,errors=0,abort,stopped=false,asked=false,ticked=0,pinged=0,rate=v.krw?0:1,wide=null,seen=null,wideDue=0,pruned=0,summed=0,far=null,farDue=0,farTries=0,since=null,again=0,centre=0,greeted=false;
  function drop(wait=0){
-  const old=sockets;sockets=[];queue=[];asked=false;layers={};close=null;seen=null;summed=0;
+  const old=sockets;sockets=[];queue=[];asked=false;layers={};close=null;seen=null;summed=0;far=since=null;centre=0;
   for(const c of copies)c.cursor=null;
   abort?.abort();
   for(const s of old)try{s.close()}catch{}
@@ -254,8 +303,52 @@ function feed(key,hooks,options={}){
    wide={bids,asks,seen:clock()};seen=null;
   }catch{wideDue=clock()+30000} // the stream alone still shows the best levels
  }
+ // Binance lists a thousand futures levels per side, a fifth of a percent in a
+ // calm market. Once the price has moved by a quarter of that, ask again and add.
+ async function further(now){
+  again=now+(v.again??20)*1000;
+  const mine=sockets,from=front.cursor.id,held=since=[];
+  try{
+   const r=await request(v.book,{redirect:'error',cache:'no-store',credentials:'omit',headers:{accept:'application/json'},signal:AbortSignal.timeout(10000)});
+   if(!r.ok){again=clock()+300000;await r.body?.cancel();return}
+   const x=await r.json();
+   if(mine!==sockets||stopped||since!==held)return;
+   check(int(x.lastUpdateId)&&x.lastUpdateId>=from);
+   const next=screen(0,span);
+   next.seed(rows(x.bids,v.size),rows(x.asks,v.size));
+   for(const d of held)if(d.last>x.lastUpdateId)next.depth(d.bids,d.asks);
+   front.join(next);centre=0;changed();
+  }catch{again=Math.max(again,clock()+60000)}finally{if(since===held)since=null}
+ }
+ function moved(){
+  const x=front.levels(),[lo,hi]=front.range();
+  if(!x)return false;
+  if(!centre){centre=x.mid;return false}
+  return Math.abs(x.mid-centre)>Math.min(.25*(hi-lo)/2,.005*x.mid)||Math.min(x.mid-lo,hi-x.mid)<.25*(hi-lo)/2;
+ }
+ async function complete(now){
+  farDue=now+60000*2**Math.min(5,farTries++);
+  const done=far.ask();
+  try{
+   const r=await request(v.full,{redirect:'error',cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(15000)});
+   if(!r.ok){await r.body?.cancel();return}
+   const x=(await r.json())?.result;
+   check(int(x?.u));
+   done({bids:rows(x.b,FULL,v.unit),asks:rows(x.a,FULL,v.unit),id:x.u});seen=null;
+  }catch{} // what has changed since stays on the screen, marked as incomplete
+ }
  // Streamed levels win wherever the stream reaches.
  function joined(x){
+  const more=far?.read(clock(),x.mid,span);
+  if(more){
+   // Whole dollars from outside, and the nearer book up to the last whole dollar.
+   const whole=far.exact(),lo=whole?Math.ceil(x.lo):Math.floor(x.lo),hi=whole?Math.floor(x.hi):Math.ceil(x.hi),book=[new Map(),new Map()];
+   for(const [p,q] of x.book[0])if(!whole||p>=lo)book[0].set(p,q);
+   for(const [p,q] of x.book[1])if(!whole||p<=hi)book[1].set(p,q);
+   for(const [p,q] of more.book[0])if(p<lo)book[0].set(p,q);
+   for(const [p,q] of more.book[1])if(p>hi)book[1].set(p,q);
+   return {mid:x.mid,book,lo:whole?Math.min(x.lo,more.lo):x.lo,hi:whole?Math.max(x.hi,more.hi):x.hi,loose:true};
+  }
   if(!wide||clock()-wide.seen>20000)return x;
   const book=[new Map(x.book[0]),new Map(x.book[1])];
   for(const [p,q] of wide.bids)if(p<x.lo)book[0].set(p,q);
@@ -267,7 +360,7 @@ function feed(key,hooks,options={}){
    d.t??=now;d.bids=parse(d.bids);d.asks=parse(d.asks);
    queue.push({at:now,d});check(queue.length<3000);
    last=now;
-   if(front&&(front.cursor||!v.book)){apply(d,front);deep=d.seq??0;changed()}
+   if(front&&(front.cursor||!v.book)){apply(d,front);since?.push(d);deep=d.seq??0;changed()}
    if(v.book&&!asked&&now-opened>=1000)void snapshot();
    if(late.cursor&&now-opened>60000)errors=0;
   },
@@ -279,7 +372,14 @@ function feed(key,hooks,options={}){
    else{check(close&&d.prior===close.cursor);close.depth(bids,asks)}
    close.cursor=d.last;close.seq=d.seq;changed();
   },
+  far(d){
+   if(!front)return;
+   check(int(d.id));
+   if(!far){far=outer();farTries=0;farDue=now+3000}
+   far.update({bids:parse(d.bids),asks:parse(d.asks),id:d.id});
+  },
   rate(x){check(x>100&&x<1e5);rate=x},
+  first(){const x=!greeted;greeted=true;return x},
   layer(d){
    last=now;
    if(!rate)return;
@@ -308,11 +408,11 @@ function feed(key,hooks,options={}){
   force(side,p,q,t){if(p>100&&q>0)hooks.force?.(side,p,q,t)}
  });
  function connect(now){
-  opened=last=pinged=now;
+  opened=last=pinged=now;greeted=false;
   const mine=sockets=v.urls.map(url=>new Socket(front?url.replace('@500ms','@100ms'):url));
   for(const s of mine){
    s.binaryType='arraybuffer';
-   s.onopen=()=>{if(mine===sockets)try{for(const m of [...v.hello||[],...front&&v.quick?[v.quick]:[]])s.send(JSON.stringify(m))}catch{drop()}};
+   s.onopen=()=>{if(mine===sockets)try{for(const m of [...v.hello||[],...front&&v.quick?[v.quick]:[],...front&&v.full?[{...v.quick,req_id:'full',args:['orderbook.full.BTCUSDT']}]:[]])s.send(JSON.stringify(m))}catch{drop()}};
    s.onclose=s.onerror=()=>{if(mine===sockets)drop()};
    s.onmessage=e=>{
     if(mine!==sockets||stopped)return;
@@ -333,6 +433,8 @@ function feed(key,hooks,options={}){
    if(!sockets.length&&now>=due)connect(now);
    if(v.ping&&sockets.length&&now-pinged>=15000){pinged=now;for(const s of sockets)if(s.readyState===1)s.send(v.ping)}
    if(v.wide&&late.cursor&&now>=wideDue)void widen(now);
+   if(far&&!far.exact()&&now>=farDue)void complete(now);
+   if(v.book&&front?.cursor?.live&&!since&&now>=again&&moved())void further(now);
    drain(now);
    if(front?.cursor&&!v.limit&&now-pruned>=60000){const x=front.levels();pruned=now;if(x)front.prune(x.mid)}
   }catch{drop()}
@@ -347,10 +449,10 @@ function feed(key,hooks,options={}){
   }
   const x=front?front.cursor&&front.levels():late.cursor&&walls.levels();
   if(!x)return null;
-  const {book,lo,hi}=joined(x),top=close&&close.seq>=deep?close.levels():null;
-  if(top)return {mid:top.mid,layers:[{step:0,lo,hi,
+  const {book,lo,hi,loose=false}=joined(x),top=close&&close.seq>=deep?close.levels():null;
+  if(top)return {mid:top.mid,layers:[{step:0,lo,hi,loose,
    book:book.map((m,k)=>new Map([...top.book[k],...[...m].filter(([p])=>k?p>top.hi:p<top.lo)]))}]};
-  return {mid:x.mid,layers:[{step:0,book,lo,hi}]};
+  return {mid:x.mid,layers:[{step:0,book,lo,hi,loose}]};
  }
  return {key,name:v.name,tick,
   read(limit){
@@ -365,6 +467,8 @@ function feed(key,hooks,options={}){
    if(!seen||!front&&!v.layers||clock()-seen.at>=1000){seen=fresh();if(seen)seen.at=clock()}
    return seen&&{...seen,quiet:clock()-last};
   },
+  // Since when nothing was missed. No exchange sends again what a lost line cost.
+  heard:()=>sockets.length&&last>opened?opened:0,
   failed:()=>errors>1&&!late.cursor&&!Object.keys(layers).length,
   // Whether at least nine tenths of an amount are still on offer at a price.
   rests:(k,p,q)=>(front?.book()?.[k].get(p)??0)>=.9*q,

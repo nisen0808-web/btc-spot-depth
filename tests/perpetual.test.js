@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {createPerps113} from '../js/perps113.js';
 
 const source=name=>readFileSync(new URL('../js/'+name+'.js',import.meta.url),'utf8');
 const context=vm.createContext({});
@@ -82,20 +83,28 @@ test('no samples with gaps stay unknown, complete no-event minutes are zero',()=
   const a=sum(model(validate(v,60,end+12000),'six',100));
   assert.equal(profile(r,100).size,0);assert.equal(a.short,0);assert.equal(a.full,1);
 });
-test('public entry only requests the minute resource, without credentials',async()=>{
-  const requests=[];
-  let reader;
-  vm.runInNewContext(source('perpetual'),{
-    document:{getElementById:id=>id},AbortSignal,
-    initFast86:(root,step,read)=>{assert.equal(root,'perps');assert.equal(step,60);reader=read},
-    fetch:(url,options)=>{
-      requests.push(url);
-      assert.equal(options.credentials,'omit');assert.equal(options.redirect,'error');
-      return {ok:true,json:()=>payload()};
-    }
+test('one copy of the public minutes serves every chart, without credentials',async t=>{
+  const requests=[],timers=[];let down=false;
+  const api={document:{hidden:false,addEventListener(){}},validateMinute90:validate,modelFast86:model};
+  Object.assign(globalThis,api);
+  t.after(()=>{for(const k in api)delete globalThis[k]});
+  t.mock.method(Date,'now',()=>end+14000);
+  t.mock.method(globalThis,'setTimeout',(fn,ms)=>{timers.push(ms)});
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    requests.push(url);
+    assert.equal(options.credentials,'omit');assert.equal(options.redirect,'error');
+    return down?Response.json({},{status:503}):Response.json(payload(Number(new URL(url).searchParams.get('count'))));
   });
-  await reader(60);
-  assert.deepEqual(requests,['https://btc-spot-minute-sg-0qlf.onrender.com/public-minute/perps?count=60']);
+  const store=createPerps113();
+  const [day,hour]=await Promise.all([store.read(1440),store.read(60)]);
+  assert.deepEqual(requests,['https://btc-spot-minute-sg-0qlf.onrender.com/public-minute/perps?count=1460']);
+  assert.equal(day.rows.length,1440);assert.equal(hour.rows.length,60);
+  assert.equal(hour.end,end);validate(hour,60,end+14000);validate(day,1440,end+14000);
+  assert.ok(timers.at(-1)>=45000,'waits for the next closed minute');
+  // The next minute cannot be read: say so instead of showing an old window as new.
+  down=true;Date.now.mock.mockImplementation(()=>end+74000);
+  await assert.rejects(store.read(60),/unavailable/);
+  assert.equal(store.minutes.size,1460);
   assert.doesNotMatch(source('fast86')+source('minute90'),/\bfetch\s*\(|glassnode|leverage\s*=/i);
 });
 

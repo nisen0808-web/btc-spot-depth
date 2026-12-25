@@ -29,4 +29,4 @@
 .o112-tag.bad{background:#fbe9ee;color:#a11c47}
 .o112-more{padding:13px 0;border-top:1px solid #dbe4ed;line-height:1.75;margin-top:22px}
 .o112-more summary{cursor:pointer;font-weight:650}
-@media(max-width:860px){#ordersPane h1{font-size:22px}#ordersPane th,#ordersPane td{padding:8px}.o112-lead{padding:12px}.o112-note{font-size:13px}}
+@media(max-width:860px){#ordersPane td .o112-wrap{min-width:150px}#ordersPane h1{font-size:22px}#ordersPane th,#ordersPane td{padding:8px}.o112-lead{padding:12px}.o112-note{font-size:13px}}

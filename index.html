@@ -3,75 +3,163 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'none'; connect-src https://btc-spot-minute-sg-0qlf.onrender.com/public-minute/ https://btc-spot-minute-sg-0qlf.onrender.com/public-ten/ https://api.github.com/repos/nisen0808-web/btc-spot-depth/issues/1/comments; base-uri 'none'; form-action 'none'">
-<title>BTC 现货挂单与买卖盘强弱 · 六所分钟图 · @PhyrexNi</title>
-<meta name="description" content="六所 BTC 现货的买卖挂单，每分钟更新，可以看大额挂单在哪个价位，以及买卖盘谁更强。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'none'; connect-src https://data-api.binance.vision https://fapi.binance.com https://www.okx.com https://api.bybit.com wss://data-stream.binance.vision wss://fstream.binance.com wss://ws-feed.exchange.coinbase.com wss://ws.okx.com wss://stream.bybit.com wss://ws.kraken.com wss://api.upbit.com wss://api.hyperliquid.xyz https://btc-spot-minute-sg-0qlf.onrender.com/public-minute/ https://btc-spot-minute-sg-0qlf.onrender.com/public-ten/ https://btc-spot-minute-sg-0qlf.onrender.com/public-orders/ https://api.github.com/repos/nisen0808-web/btc-spot-depth/issues/1/comments; base-uri 'none'; form-action 'none'">
+<title>BTC 订单簿与大单 · 实时盘口、历史挂单、合约清算 · @PhyrexNi</title>
+<meta name="description" content="十个市场的 BTC 现货和合约挂单，行情一到就更新。往下能回看历史挂单、买卖盘强弱、合约持仓和强平。">
+<link rel="canonical" href="https://nisen0808-web.github.io/btc-spot-depth/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://nisen0808-web.github.io/btc-spot-depth/">
-<meta property="og:title" content="BTC 现货挂单与买卖盘强弱">
-<meta property="og:description" content="六所 BTC 现货的买卖挂单，每分钟更新，可以看大额挂单在哪个价位，以及买卖盘谁更强。">
+<meta property="og:title" content="BTC 订单簿与大单 · 实时盘口、历史挂单、合约清算">
+<meta property="og:description" content="十个市场的 BTC 现货和合约挂单，行情一到就更新。往下能回看历史挂单、买卖盘强弱、合约持仓和强平。">
 <meta property="og:image" content="https://nisen0808-web.github.io/btc-spot-depth/share-card.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@PhyrexNi">
-<meta name="twitter:title" content="BTC 现货挂单与买卖盘强弱">
-<meta name="twitter:description" content="六所 BTC 现货的买卖挂单，每分钟更新，可以看大额挂单在哪个价位，以及买卖盘谁更强。">
+<meta name="twitter:title" content="BTC 订单簿与大单 · 实时盘口、历史挂单、合约清算">
+<meta name="twitter:description" content="十个市场的 BTC 现货和合约挂单，行情一到就更新。往下能回看历史挂单、买卖盘强弱、合约持仓和强平。">
 <meta name="twitter:image" content="https://nisen0808-web.github.io/btc-spot-depth/share-card.png">
-<link rel="stylesheet" href="./styles/site.css?v=109">
-<link rel="stylesheet" href="./styles/book-lens.css?v=86">
-<link rel="stylesheet" href="./styles/wall-history.css?v=86">
-<link rel="stylesheet" href="./styles/comments.css?v=86">
-<link rel="stylesheet" href="./styles/brief106.css?v=106">
-<link rel="stylesheet" href="./styles/link106.css?v=106">
-<link rel="stylesheet" href="./styles/day110.css?v=110">
-<script defer src="./js/minute90.js?v=108"></script>
-<script type="module" src="./js/main.js?v=110"></script>
+<link rel="stylesheet" href="./styles/site.css?v=113">
+<link rel="stylesheet" href="./styles/orders112.css?v=113">
+<link rel="stylesheet" href="./styles/book112.css?v=113">
+<link rel="stylesheet" href="./styles/book-lens.css?v=113">
+<link rel="stylesheet" href="./styles/wall-history.css?v=113">
+<link rel="stylesheet" href="./styles/comments.css?v=113">
+<link rel="stylesheet" href="./styles/brief106.css?v=113">
+<link rel="stylesheet" href="./styles/link106.css?v=113">
+<link rel="stylesheet" href="./styles/day110.css?v=113">
+<link rel="stylesheet" href="./styles/fast86.css?v=113">
+<link rel="stylesheet" href="./styles/page113.css?v=113">
+<script defer src="./js/walls112.js?v=113"></script>
+<script defer src="./js/feeds112.js?v=113"></script>
+<script defer src="./js/hedge112.js?v=113"></script>
+<script defer src="./js/book112.js?v=113"></script>
+<script defer src="./js/whales112.js?v=113"></script>
+<script defer src="./js/owners112.js?v=113"></script>
+<script defer src="./js/records113.js?v=113"></script>
+<script defer src="./js/orders112.js?v=113"></script>
+<script defer src="./js/minute90.js?v=113"></script>
+<script defer src="./js/fast86.js?v=113"></script>
+<script type="module" src="./js/page113.js?v=113"></script>
 </head>
-<body>
+<body id="page113">
 <header>
-  <strong>BTC 现货挂单</strong><a id="perpJump" href="./perpetual.html">合约与清算 →</a>
-  <span id="dataTime"></span><span id="status" role="status"></span><span id="budget"></span><a id="toComments" href="#comments">留言区 ↓</a>
+ <strong>BTC 订单簿与大单</strong><a href="https://x.com/PhyrexNi" target="_blank" rel="noopener noreferrer">@PhyrexNi</a>
 </header>
-<section id="day110" aria-label="近 24 小时概况" hidden>
-  <p id="dayLead"></p>
+<nav id="tabs113" aria-label="本页内容"><a href="#live">订单簿</a><a href="#o112Body">大单</a><a href="#whales">地址与持仓</a><a href="#history">历史挂单</a><a href="#futures">合约与清算</a><a id="toComments" href="#comments">留言</a></nav>
+<noscript>请启用 JavaScript 查看订单簿和图表。</noscript>
+<section id="day110" aria-label="近 24 小时概况">
+  <p id="dayLead">近 24 小时概况正在读取…</p>
+  <details id="dayMore" open><summary>持仓、强平和买单占比</summary>
   <p id="dayRest"></p>
-  <div><span id="dayTime"></span><button type="button" id="saveTweet" disabled>保存推文图</button><span id="dayMsg" role="status"></span></div>
+  <div><span id="dayTime"></span><button type="button" id="saveTweet" disabled>保存推文图</button><span id="dayMsg" role="status"></span></div></details>
 </section>
 <details class="release87" id="updates">
-  <summary>更新说明　<span>打开先看近 24 小时结论，可以保存推文图和复制此刻链接</span></summary>
+  <summary>更新说明　<span>三页合成一页了，原来的功能在哪</span></summary>
   <ul>
-    <li>页面最上面多了近 24 小时的结论，价格、持仓和强平放在一起说。它一直看最新数据，回看其它时段时不会跟着变。点「保存推文图」，可以存一张适合发推的图。</li>
-    <li>最大买档和最大卖档现在优先看六所都完整覆盖的价档，只有一两家能看到的远档不会再突然排到第一。如果覆盖不全的价档里有更大的挂单，会在速览的详情里单独列出来。</li>
-    <li>手机上主图提到了速览下面，买卖区间放到图的后面，不用滑很久才能看到图。</li>
-    <li>点「复制此刻链接」，可以把正在看的时段直接发给别人。1 分钟图的链接大约能用 24 小时，10 分钟均值大约 7 天。</li>
-    <li>深度太小的交易所不再计入六所分歧，但占比还是会照常列出来。拖动时间轴也更顺了。</li>
-    <li>点「自选买卖区间」，可分别输入价格，或把整个区间上移、下移 500 美元。点「统计」固定区间，点「恢复自动」重新跟随最大档。</li>
-    <li>现货和盘口拆解可选近 1、4、12、24 小时，支持逐分钟回看。查看 3 天或 7 天时，切到 10 分钟均值。</li>
-    <li><a href="./perpetual.html">打开永续合约与清算图</a>，可选单所、双所或六所查看一分钟标记价和持仓变化。强平可选 Binance、Deribit、Kraken 成交样本及三所合计。OKX 委托估算、Bybit 破产价估算和 Hyperliquid 成交抽样分别展示。</li>
-    <li>现货和合约均可保存带大水印的 PNG。顶部显示数据时间，分钟数据暂缺时会注明当前显示的粒度。</li>
+    <li>最前面是实时订单簿，十个市场的现货和合约放在一起，行情一到就更新。原来的一分钟现货图和永续合约页都搬到了下面，滚到那里才会载入，不影响实时部分。</li>
+    <li><a href="#history">历史挂单</a>：热力图、按分钟回看、六所盘口速览、自选买卖区间、现货与合约联动、买卖盘强弱、挂单增减和大额挂单记录。盘口拆解、增减和大额记录默认收起来，点一下展开。</li>
+    <li><a href="#futures">合约与清算</a>：六所持仓、标记价、强平历史和分价图，强平来源还是可以单独选。</li>
+    <li>和实时订单簿重复的去掉了：「逐档买卖金额」表、「中间价附近的挂单」表，还有页面顶部那行当前强弱分。想看过去某一分钟某个价位的金额，点热力图就行。</li>
+    <li>以前复制出去的时刻链接，还有两个旧网址都能继续用，会自动跳到这一页对应的位置。</li>
+    <li>新加了 <a href="#whales">Hyperliquid 地址和持仓</a>，还有 Binance 近 24 小时大单被成交、没撤和靠近就撤的记录。这两部分由本站服务全天记录，读不到时只影响它们自己。</li>
+    <li>「净主动买入」改成算全部成交，不再跟「大额成交」的门槛变。「几所同时同量」要靠近 30 分钟的样本判断，刚打开时会写明已经看了多久。切到后台时漏掉的行情补不回来，页面也会写明。</li>
+    <li>订单簿能看到更远的合约价位。只看到一部分的价位会标「≥」和斜线底纹，没有数据的价位不再画浅色条。</li>
   </ul>
 </details>
+<section id="live" aria-label="实时订单簿与大单"><div id="ordersPane">
+ <h2>实时订单簿</h2>
+ <p class="o112-note p112-lead">现货和合约放在一本订单簿里，行情一到就更新。这一部分由你的浏览器直接向各交易所读取，本站不经手，也不保存。</p>
+ <div id="b112" hidden>
+  <div class="b112-pick">
+   <div class="o112-tabs" id="b112Sets" role="group" aria-label="选择现货或合约">
+    <button type="button" data-set="all" aria-pressed="true">现货和合约</button><button type="button" data-set="spot" aria-pressed="false">只看现货</button><button type="button" data-set="perp" aria-pressed="false">只看合约</button><button type="button" data-set="flip">反选</button>
+   </div>
+   <label class="b112-options">每档 <select id="b112Step"><option value="1">1 美元</option><option value="5">5 美元</option><option value="10">10 美元</option><option value="50">50 美元</option><option value="100">100 美元</option></select></label>
+   <div class="o112-tabs" id="b112Unit" role="group" aria-label="单位"><button type="button" data-value="usd">美元</button><button type="button" data-value="btc">BTC</button></div>
+   <div class="o112-tabs" id="b112Look" role="group" aria-label="看法"><button type="button" data-value="merged">合并</button><button type="button" data-value="apart">按市场分开</button></div>
+   <button type="button" id="b112Pause" aria-pressed="false">暂停</button>
+   <button type="button" id="b112Full" hidden>全屏</button>
+   <span class="o112-note" id="b112Note" role="status">正在连接交易所…</span>
+  </div>
+  <div id="b112Venues" role="group" aria-label="选择计入的市场"></div>
+  <div class="b112-cols">
+   <div class="b112-main">
+    <div id="b112Grid" role="table" tabindex="0" aria-label="按价格合并的买卖挂单，右侧按市场分开"></div>
+    <button type="button" id="b112Back" hidden>回到现价</button>
+   </div>
+   <div class="b112-deep">
+    <label>累计深度<select id="b112Range"><option value="0.0025">±0.25%</option><option value="0.005">±0.5%</option><option value="0.01">±1%</option><option value="0.02">±2%</option><option value="0.05">±5%</option><option value="0.1">±10%</option><option value="0.25">±25%</option><option id="b112Free" hidden></option></select></label>
+    <div id="b112Plot"><svg id="b112Depth" viewBox="0 0 100 1000" preserveAspectRatio="none" role="img" aria-label="从中间价向上下累计的卖单和买单"></svg></div>
+   </div>
+   <div class="b112-side">
+    <div class="b112-share"><label>买盘占比 <select id="b112Reach"><option value="0.001">±0.1%</option><option value="0.0025">±0.25%</option><option value="0.005">±0.5%</option><option value="0.01">±1%</option></select></label><strong id="b112Share">—</strong><div class="b112-track"><i id="b112ShareBar"></i></div><small id="b112ShareNote"></small></div>
+    <p class="o112-note o112-warn" id="b112Gap" hidden></p>
+    <div class="b112-stats">
+     <div><span id="b112Net1Name">近 1 分钟净主动买入</span><strong id="b112Net1">—</strong><small id="b112Net1By"></small></div>
+     <div><span id="b112Net5Name">近 5 分钟净主动买入</span><strong id="b112Net5">—</strong><small id="b112Net5By"></small></div>
+    </div>
+    <div class="b112-stats" id="b112Forced" hidden>
+     <div><span>近 5 分钟多单强平</span><strong id="b112Long">—</strong></div>
+     <div><span>近 5 分钟空单强平</span><strong id="b112Short">—</strong></div>
+    </div>
+    <div class="b112-stats">
+     <div><span>近 5 分钟几所同时同量</span><strong id="b112Sync">—</strong><small id="b112SyncNote"></small></div>
+     <div><span>近 5 分钟疑似对冲</span><strong id="b112Hedge">—</strong><small id="b112HedgeNote"></small></div>
+    </div>
+    <label class="b112-options">大额成交 <select id="b112Min"><option value="10000">1 万美元起</option><option value="50000">5 万美元起</option><option value="100000">10 万美元起</option><option value="500000">50 万美元起</option><option value="1000000">100 万美元起</option></select></label>
+    <div class="o112-tabs" id="b112Kinds" role="group" aria-label="筛选记录">
+     <button type="button" data-kind="all" aria-pressed="true">全部</button><button type="button" data-kind="trade" aria-pressed="false">成交</button><button type="button" data-kind="force" aria-pressed="false">强平</button><button type="button" data-kind="wall" aria-pressed="false">大单去向</button><button type="button" data-kind="pair" aria-pressed="false">几所同单</button>
+    </div>
+    <ul id="b112Tape"></ul>
+   </div>
+  </div>
+  <p class="o112-note" id="b112Tip"></p>
+ </div>
+ <div id="o112Body"></div>
+ <section id="whales" aria-labelledby="whalesTitle"><h2 id="whalesTitle">Hyperliquid 地址和持仓</h2>
+ <p class="o112-note">Hyperliquid 是唯一公开挂单地址的交易所，这里按地址看谁挂着 BTC 大单、手里有多少仓位。地址和持仓在链上公开可查。「做市、减仓、等低价买入」是按挂单和持仓推断的，不等于知道是谁，也不代表他们会这么做。地址的名字只用媒体公开报道过的，本站没有核实。</p>
+ <div id="whaleBody"></div></section>
+ <details class="o112-more"><summary>怎么判断的，哪些看不出来</summary>
+  <p><b>数据从哪来</b>：盘口、成交和强平都是浏览器直接读各交易所的公开推送，收到就更新，每秒最多重画 20 次，慢的手机会自动减少。切到后台一分钟后会断开，回来自动接上。断开时的成交、强平和同单不会补，页面会写明现在只有几分钟是连着的。所以两个页面要都露在外面、开满 5 分钟、勾选的市场一样，数才对得上，「几所同时同量」和「疑似对冲」要开满 30 分钟。某一家写着「连不上」，多半是你所在的地区或网络访问不了它，其他几家照常显示。</p>
+  <p><b>现货和合约放在一起</b>：每一笔都按它自己的真实价格放，不挪动。合约和现货、美元市场和 USDT 市场本来就有价差，所以靠近中间价时，一家的卖价会低于另一家的买价。这部分用相反的颜色画，不进「合计」，但算进「累计」。中间价是所选市场各自中间价的中位数。</p>
+  <p><b>Upbit</b>：韩元价格按 Upbit 自己的韩元兑 USDT 盘口换算成美元，所以这里看不到按银行汇率算的韩国溢价。</p>
+  <p><b>上下多远</b>：价格表上下各 25%，可以一直滚动。各所公开的深度不同，表头写着按现在的档距每一家能看到多远，每档选得越大，通常看得越远。看不到的地方写「没有数据」和「—」，「0」才是确实没有挂单。「累计」前面有「≥」，说明有市场看不到那么远，实际只多不少。</p>
+  <p><b>只看到一部分的价位</b>：Binance 合约每侧只公开最近的 1,000 个价位，平静的时候只有上下 0.2% 左右。再往外，只有挂单变动过的价位才会推送过来。这些价位的金额是当前的，撤了也会跟着去掉，但没变动过的挂单看不到，所以标「≥」和斜线底纹，表头写「＋」，不算进「买盘占比」和「累计深度」图。页面开得越久，补得越全，价格走远后还会重新读一次完整的那段。Bybit 会另外读一份完整的订单簿，读不到时也按同样的办法标出来。</p>
+  <p><b>Hyperliquid 地址</b>：本站服务从公开成交里收集地址，再逐个查挂单和持仓，每个地址隔几十秒到十几分钟查一次。金额最大的十个（做市和网格除外）由你的浏览器直接向 Hyperliquid 读，约 5 秒更新一次。胜率只算最近成交里的平仓单，扣掉手续费，不包括没平的仓位。</p>
+  <p><b>Binance 近 24 小时大单记录</b>：由本站服务全天记录，每 30 秒更新。其他交易所只有你打开页面以后的。</p>
+  <p><b>大单</b>：交易所不公布挂单是谁的，这里只看单个价位上的大单怎么变化，结论都是推断。现货单价位至少 50 万美元、合约至少 100 万美元才跟踪，只看中间价上下 3%。从打开页面开始计时，所以刚打开时，「挂了多久」会偏短。Hyperliquid 和 Upbit 公开的档位太少，不判断大单，Hyperliquid 只列出名单里的地址挂的、100 万美元以上的单子。大单的判断要等成交先到，会晚约 0.4 秒。</p>
+  <p><b>机器单</b>：数量相同的零头单同时挂在几个价位、买卖两边都有，同一瞬间一起挂出，或撤掉后两秒内换个价位又出现。</p>
+  <p><b>经受过考验</b>：中间价到过离它 0.05% 以内，它没撤，价格又退到 0.1% 以外。或者已经被成交吃掉至少两成，剩下的还在。</p>
+  <p><b>靠近就撤（疑似假墙）</b>：原来挂在 0.1% 以外，价格靠近到 0.1% 以内时单独撤走，减少的量大半没有成交对应。近一小时内同方向、同样数量的大单这样撤过，就标「有撤单前科」。</p>
+  <p><b>被成交吃掉</b>：减少的量里至少一半能用同价位的成交解释。同一价位可能有很多人的单子，无法拆开。</p>
+  <p><b>几所同单（疑似同一套程序）</b>：两家交易所在 0.1 秒内出现同方向、同数量的成交或挂单，数量相差不超过 0.05%。成交从 2,500 美元起比，挂单从 20 万美元起比，而且要 1.5 秒后还在。一两位的整数量不比，因为人手也常这样下。同一时刻两边都挂的写成「两边挂」，那是做市，不是对冲。</p>
+  <p><b>疑似对冲</b>：同一时刻、同样数量，一家买、另一家卖，而且不是两边同时挂的做市单。</p>
+  <p><b>怎么排除碰巧</b>：数量相同也可能只是巧合。页面拿同一批数据做对照，把时间错开再配一次，看碰巧能配上多少。每两家交易所分开算，近 30 分钟至少配上 10 组、碰巧的不超过两成才标。所以刚打开的几分钟不会有标记，「没认出来」也不等于没有对冲。拆成几笔、数量不等、隔几秒再做的对冲，这里都认不出。</p>
+  <p>净主动买入是主动买减主动卖，勾选的市场全部成交都算，不跟下面的筛选变。「大额成交」只筛选下面的列表，同一所 0.03 秒内同方向的连续成交合成一笔。强平只有合约，OKX 按接管价、Bybit 按破产价计，Hyperliquid 没有公开推送。</p>
+  <p>挂单随时能撤，这一页不能用来预测涨跌。</p>
+ </details>
+</div></section>
+<section id="history" aria-labelledby="historyTitle">
+<div class="head113"><h2 id="historyTitle">历史挂单</h2><span id="dataTime"></span><span id="status" role="status"></span><span id="budget"></span></div>
+<p class="note113">本站服务每分钟存一张六所现货的同步快照，这里看的是过去和变化。口径和上面的实时订单簿不同：只有现货，每 500 美元一档，买单占比按各所中间价上下最多 1% 统计，50 为均衡。</p>
+<section id="loading" role="status" aria-live="polite">
+  <strong id="loadingText">滚到这里会自动载入六所 1 分钟快照…</strong>
+  <button id="retry" type="button" hidden>重新载入</button>
+</section>
+<div id="past113" hidden>
 <div class="resolutionBar">
   <label for="resolution">数据粒度</label>
   <select id="resolution"><option value="60" selected>1 分钟快照</option><option value="600">10 分钟均值</option></select>
   <span id="resolutionHint">近 24 小时 · 3 天和 7 天请切到 10 分钟</span>
 </div>
-<section id="loading" role="status" aria-live="polite">
-  <strong id="loadingText">正在载入六所 1 分钟快照…</strong>
-  <button id="retry" type="button" hidden>重新载入</button>
-</section>
-<noscript>请启用 JavaScript 查看图表。</noscript>
-<main hidden>
 <nav aria-label="图表设置">
 <label for="span">显示范围</label>
 <select id="span"><option value="1">近 1 小时</option><option value="4">近 4 小时</option><option value="12">近 12 小时</option><option value="24" selected>近 24 小时</option><option value="72">近 3 天</option><option value="168">近 7 天</option></select>
 <button id="end">回到最新</button><button id="checkHour">检查更新</button>
 <label><input type="checkbox" id="wide"> 全部价档</label>
 <a id="rangeJump" href="#rangePanel">自选买卖区间 ↓</a>
-<a id="obJump" href="#rankings">盘口拆解 ↓</a>
-<a id="obLogJump" href="#obRecords">大额记录 ↓</a>
-<a id="rankJump" href="#obOriginal">强弱与增减 ↓</a>
+<a id="obJump" href="#rankings">强弱、增减和大额记录 ↓</a>
 <div class="group"><label for="topSpan">强弱与挂单对比</label><select id="topSpan"><option value="0.016666666666666666" selected>1 分钟前</option><option value="0.16666666666666666">10 分钟前</option><option value="1">1 小时前</option><option value="4">4 小时前</option><option value="12">12 小时前</option><option value="24">24 小时前</option></select><span id="topMove" aria-live="polite"></span></div>
 </nav>
 <section id="brief106" aria-label="六所盘口速览" hidden>
@@ -84,8 +172,7 @@
  </details>
 </section>
 <div class="depthLine">
-<a href="#rankings" id="strengthTop" aria-live="polite"></a>
-<span>买单金额占比 · 50 为均衡 · 各所中间价上下最多 1%</span>
+<span>回看某一分钟，或者把正在看的时段发给别人</span>
 <span class="shareTools"><button type="button" id="copyLink">复制此刻链接</button><button type="button" id="saveBook">保存完整图 PNG</button></span><span id="linkMsg" role="status"></span><span id="bookMsg" role="status"></span>
 </div>
 <div class="controls">
@@ -165,13 +252,6 @@
 <div class="readline" aria-live="polite"><label for="tier">查价档</label><select id="tier"></select><span id="read"></span><span class="subtle" id="sides"></span></div>
 <div id="closes" class="subtle"></div>
 <section id="linked106" aria-label="现货与合约联动"></section>
-<details id="hourBands">
-<summary>逐档买卖金额 <span>每档 $500 · 万美元</span></summary>
-<div id="hourMeta"><strong id="hourLabel"></strong><span>点价档联动图表 · * 部分可见 · — 无覆盖</span></div>
-<div id="hourScroll"><table aria-label="所选时段六所分档挂单金额，单位万美元，覆盖为可见交易所数量">
-<thead><tr><th>价格区间 / 美元</th><th>买单</th><th>卖单</th><th>合计</th><th>覆盖</th></tr></thead>
-<tbody id="hourBody"></tbody></table></div>
-</details>
 <section id="rankings" aria-labelledby="rankTitle">
 <div class="rankTool">
 <h2 id="rankTitle">买卖盘强弱与挂单变化</h2>
@@ -182,9 +262,9 @@
 <div class="rkClock"><button type="button" id="rkPrev" aria-label="排行上一时段">‹</button>
 <strong id="rkTime"></strong><button type="button" id="rkNext" aria-label="排行下一时段">›</button>
 <button type="button" id="rkLatest">最新时段</button><span id="rkBase"></span></div>
-<div id="obLens" aria-label="盘口拆解"></div>
-<div id="obRecords" aria-label="历史频率与大额挂单记录"></div>
-<h3 id="obOriginal">强弱指数与分档变化</h3>
+<details class="fold113" id="lens113"><summary>盘口拆解 <span>六所强弱走势、最大挂单价档怎么移动、挂单增减热力图</span></summary>
+<div id="obLens" aria-label="盘口拆解"></div></details>
+<details class="fold113" id="change113"><summary id="obOriginal">强弱指数与挂单增减 <span>24 小时强弱曲线、每档增减、持续最久的大额价档</span></summary>
 <div class="deltaTools">
 <label>显示价档 <select id="deltaScope"><option value="8" selected>每侧变化最大 8 档</option><option value="0">全部可比价档</option></select></label>
 <label>增减口径 <select id="deltaPolicy"><option value="paired" selected>共同可见档</option><option value="strict">仅完整档</option></select></label>
@@ -213,6 +293,9 @@
 <p>从所选时段向前数，以连续超过门槛的时段数乘以当前采样间隔。若遇到缺测、部分覆盖无法确认是否达标，或已到记录起点，时长标为「至少」。统计的是整个价档的挂单规模，无法跟踪单笔订单。</p>
 <p>排行、强弱指数和增减图按这里选的交易所计算。上方热力图、分价挂单和自动区间仍按六所计算。</p>
 </details>
+</details>
+<details class="fold113" id="log113"><summary>大额挂单记录 <span>每次达标持续多久，同类盘口之后怎么走</span></summary>
+<div id="obRecords" aria-label="历史频率与大额挂单记录"></div></details>
 </section>
 <p class="subtle" id="hint">点击热力图或走势选择同一时段，点横条查看价档。页面可见时自动检查新数据，回看时保留所选时段。点击「回到最新」恢复跟随。</p>
 <details><summary>金额、时间和覆盖范围</summary>
@@ -220,11 +303,18 @@
 <li>直接采集 Binance、Coinbase、OKX、Bybit、Kraken 和 Upbit 的 BTC 现货买卖挂单。金额按美元显示，1 USDT 约按 1 美元估算。时间为 GMT+8。</li>
 <li>仅计已结束的时段。1 分钟图取该分钟内一张六所同步快照。10 分钟图取每段至少 8 次同步采样的均值。深色线取六家中间价的中位数，10 分钟图先对各所取均值。挂单金额不能跨时段累加。</li>
 <li>每档 500 美元。例如 $40,000–40,500 包含 $40,000，不含 $40,500。买卖按交易所盘口方向分别统计，同一档可以同时有买单和卖单。绿色代表买单，红色代表卖单，颜色越深表示挂单越多。</li>
-<li>各所能看到的深度不同。星号表示部分可见，金额仅为可见下限。逐档表的覆盖数是该档有部分或完整覆盖的交易所数量。未覆盖用「—」表示，已覆盖但没有挂单时显示零。</li>
+<li>各所能看到的深度不同。星号表示部分可见，金额仅为可见下限。未覆盖用「—」表示，已覆盖但没有挂单时显示零。</li>
 <li>区间走势图与热力图共用时间轴，买卖两图各自缩放纵轴。勾选「叠加卖单合计」可在第一张走势中对照独立卖单区间的六所卖单合计。「复制主区间」只复制一次，手动区间在切换时段时保持不变。</li>
 </ul>
 </details>
 <p id="generated"></p>
+</div>
+</section>
+<section id="futures" aria-labelledby="futuresTitle">
+<div class="head113"><h2 id="futuresTitle">合约持仓与清算</h2><a id="spotJump" href="#history">同一时刻看历史挂单 ↑</a></div>
+<p class="note113">来自本站服务每分钟封存的记录，最多看近 24 小时。实时订单簿里的「近 5 分钟强平」从你打开页面算起，只有 Binance、OKX 和 Bybit，两边不能直接对数。三所成交合计只含 Binance、Deribit 和 Kraken，OKX、Bybit 是估算，Hyperliquid 是抽样，不能相加。</p>
+<div id="perps"><p class="wait113">滚到这里会自动载入一分钟合约数据…</p></div>
+</section>
 <section id="comments" aria-labelledby="commentsTitle" tabindex="-1">
 <div class="threadHead"><h2 id="commentsTitle">图表留言</h2>
 <a id="writeComment" target="_blank" rel="noopener noreferrer" href="https://github.com/nisen0808-web/btc-spot-depth/issues/1#issuecomment-new">去 GitHub 留言 ↗</a></div>
@@ -234,6 +324,6 @@
 <span id="threadStatus" role="status" aria-live="polite"></span></div>
 <div id="commentsList"></div>
 </section>
-</main>
+<p class="source113">行情来源：<a href="https://www.binance.com/" target="_blank" rel="noopener noreferrer">Binance</a>、<a href="https://www.coinbase.com/" target="_blank" rel="noopener noreferrer">Coinbase</a>、<a href="https://www.okx.com/" target="_blank" rel="noopener noreferrer">OKX</a>、<a href="https://www.bybit.com/" target="_blank" rel="noopener noreferrer">Bybit</a>、<a href="https://www.kraken.com/" target="_blank" rel="noopener noreferrer">Kraken</a>、<a href="https://upbit.com/" target="_blank" rel="noopener noreferrer">Upbit</a>、<a href="https://hyperliquid.xyz/" target="_blank" rel="noopener noreferrer">Hyperliquid</a> 的公开接口，数据权利归各交易所。24 小时概况、历史挂单、持仓和强平来自本站服务每分钟的记录，Hyperliquid 地址和 Binance 近 24 小时大单也由本站服务整理。本页是免费的个人测试，和这些交易所没有合作关系。时间为 GMT+8。</p>
 </body>
 </html>

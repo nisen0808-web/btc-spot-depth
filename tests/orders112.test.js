@@ -4,44 +4,61 @@ import {readFileSync,readdirSync} from 'node:fs';
 import vm from 'node:vm';
 
 const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8');
-const page=read('orders.html'),names=[...page.matchAll(/src="\.\/(js\/\w+\.js)\?v=\d+"/g)].map(m=>m[1]);
-const load=files=>{
- const c=vm.createContext({URL,TextDecoder,AbortController,AbortSignal,setTimeout,clearTimeout});
- vm.runInContext(files.map(read).join('\n')+'\nglobalThis.out={walls112,feeds112,hedge112,book112}',c);
+const page=read('index.html'),names=[...page.matchAll(/<script defer src="\.\/(js\/\w+\.js)\?v=\d+"/g)].map(m=>m[1]);
+const load=(files,extra={})=>{
+ const c=vm.createContext({URL,TextDecoder,AbortController,AbortSignal,setTimeout,clearTimeout,...extra});
+ vm.runInContext(files.map(read).join('\n')+'\nglobalThis.out={walls112,feeds112,hedge112,book112,whales112,records113}',c);
  return c.out;
 };
-const parts=names.filter(n=>n!=='js/orders112.js'),{feeds112,hedge112,book112}=load(parts);
+const parts=names.slice(0,7),{feeds112,hedge112,book112}=load(parts);
 const hidden=eval(read('js/orders112.js').match(/const hidden=(\[[^\]]*\])/)[1]);
+const service='https://btc-spot-minute-sg-0qlf.onrender.com';
 
 test('the page loads its scripts in the order they need each other',()=>{
- assert.deepEqual(names,['js/walls112.js','js/feeds112.js','js/hedge112.js','js/book112.js','js/orders112.js']);
+ assert.deepEqual(names,['walls112','feeds112','hedge112','book112','whales112','owners112','records113','orders112','minute90','fast86'].map(n=>'js/'+n+'.js'));
 });
 
-test('the page may reach the exchanges it shows and nothing else',()=>{
+test('the page may reach the exchanges it shows, three public routes and the comments',()=>{
  const allowed=page.match(/connect-src ([^;]+);/)[1].split(' ').sort();
  for(const key of hidden)assert.ok(feeds112.venues[key],key);
- const wanted=new Set();
+ const wanted=new Set(['minute','ten','orders'].map(n=>service+'/public-'+n+'/'));
+ wanted.add('https://api.github.com/repos/nisen0808-web/btc-spot-depth/issues/1/comments');
  for(const [key,v] of Object.entries(feeds112.venues))if(!hidden.includes(key))
-  for(const url of [...v.urls,v.book,v.wide])if(url){const u=new URL(url);wanted.add(u.protocol+'//'+u.hostname)}
+  for(const url of [...v.urls,v.book,v.wide,v.full])if(url){const u=new URL(url);wanted.add(u.protocol+'//'+u.hostname)}
  assert.deepEqual(allowed,[...wanted].sort());
  assert.match(page,/default-src 'none'; script-src 'self'; style-src 'self'; img-src 'none'/);
 });
 
-test('no private address, key, collector route or AI call is published',()=>{
- const files=['orders.html',...names,...readdirSync(new URL('../styles/',import.meta.url)).filter(n=>/112/.test(n)).map(n=>'styles/'+n)];
+test('no private address, key, owner route or AI call is published',()=>{
+ const files=['index.html','orders.html','perpetual.html',...['js/','styles/'].flatMap(d=>readdirSync(new URL('../'+d,import.meta.url)).map(n=>d+n))];
  for(const name of files){
   const text=read(name);
-  for(const bad of [/onrender\.com/i,/chatgpt\.site/i,/\/analysis\//,/anthropic|openai/i,/AI_KEY|SPOT_READ|OWNER_EMAIL|authorization|bearer/i,/0x[0-9a-f]{6,}/i,/clearinghouseState|frontendOpenOrders/])
+  // Addresses only ever arrive as data. None is written into the page.
+  for(const bad of [/chatgpt\.site/i,/\/analysis\//,/anthropic|openai/i,/AI_KEY|SPOT_READ|OWNER_EMAIL|authorization|bearer/i,/0x[0-9a-f]{6,}/i])
    assert.doesNotMatch(text,bad,name);
+  for(const [url] of text.matchAll(/https:\/\/[\w-]+\.onrender\.com[^\s;'"?`]*/g))
+   assert.match(url,/^https:\/\/btc-spot-minute-sg-0qlf\.onrender\.com\/public-(minute|ten|orders)\/(latest|perps)?$/,name);
  }
 });
 
 test('every element the scripts look up is on the page, once',()=>{
  const ids=[...page.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
  assert.equal(new Set(ids).size,ids.length);
- for(const name of ['js/book112.js','js/orders112.js'])
+ for(const name of ['js/book112.js','js/orders112.js','js/page113.js','js/main.js'])
   for(const [,id] of read(name).matchAll(/\bel\('(\w+)'\)/g))assert.ok(ids.includes(id),name+' '+id);
+ for(const [,id] of page.matchAll(/href="#([^"]+)"/g))assert.ok(ids.includes(id),'#'+id);
  assert.doesNotMatch(page,/ style="| on\w+="|<style/); // the policy would drop them
+});
+
+test('the two old addresses lead to their part and keep the chosen minute',()=>{
+ for(const [name,to] of [['orders.html','live'],['perpetual.html','futures']]){
+  const html=read(name),tag=html.match(/<script src="\.\/(js\/\w+\.js)\?v=\d+" data-to="(\w+)"/);
+  assert.equal(tag[2],to);assert.match(html,/<a href="\.\/#/);
+  const went=(search,hash)=>{let x;vm.runInNewContext(read(tag[1]),{location:{search,hash,replace:u=>{x=u}},document:{currentScript:{dataset:{to}}}});return x};
+  assert.equal(went('',''),'./#'+to);
+  assert.equal(went('?at=1754304420&step=60',''),'./?at=1754304420&step=60#'+to);
+  assert.equal(went('','#comments'),'./#comments');
+ }
 });
 
 const view=(mid,bids,asks,step=0,reach=.1)=>({mid,layers:[{step,book:[new Map(bids),new Map(asks)],lo:mid*(1-reach),hi:mid*(1+reach)}]});
@@ -67,4 +84,126 @@ test('a pair of exchanges is named only when it clearly beats coincidence',()=>{
  const few=hedge112.finder();
  few.add('trade','perp:binance','buy',50000,1.2345,t0,t0);few.add('trade','perp:bybit','sell',50003,1.2345,t0+20,t0+30);
  assert.equal(few.read(t0+5000).pairs.length,0);
+});
+
+test('a page that was away claims only the time it really watched',()=>{
+ const f=hedge112.finder(),t0=1.8e12;let t=t0;
+ const pass=(ms,on)=>{for(const to=t+ms;t<to;t+=500)f.read(t,on)};
+ pass(600000,true);pass(900000,false);pass(120000,true);
+ assert.ok(Math.abs(f.read(t).age-720000)<3000,'ten minutes and two, not twenty-seven');
+ // The clock of a sleeping computer jumps. That was not watched either.
+ t+=600000;assert.ok(f.read(t).age<=721000);
+ pass(1900000,true);assert.ok(Math.abs(f.read(t).age-1800000)<61000);
+});
+
+test('the net amount counts every trade, whatever size the list is filtered to',()=>{
+ const tape=book112.tape(),t=1.8e12;
+ for(let i=0;i<20;i++)tape.trade('spot:okx',1,50000,.01,t+i*100,t+i*100);
+ tape.trade('perp:okx',0,50000,4,t+2100,t+2100);tape.trade('spot:okx',0,50000,.1,t-70000,t+2200);
+ const all=min=>{const x=tape.read(t+5000,min);return [x.net1,x.net5,x.big.length]};
+ assert.deepEqual(all(10000).slice(0,2),all(1000000).slice(0,2));
+ assert.ok(Math.abs(all(100000)[0]-(10000-200000-5000))<1e-6);assert.equal(all(100000)[2],1);
+ assert.ok(Math.abs(tape.read(t+5000,10000,k=>k==='spot:okx').net5-5000)<1e-6);
+ assert.equal(tape.read(t+70000,10000).net1,0);assert.notEqual(tape.read(t+70000,10000).net5,0);
+ assert.equal(tape.read(t+310000,10000).net5,0);
+});
+
+test('OKX repeating a liquidation after a lost line does not count it twice',()=>{
+ const tape=book112.tape(),t=1.8e12;
+ for(const later of [0,60000,120000])tape.force('perp:okx','long',50000,2,t,t+later);
+ tape.force('perp:okx','long',50000,2,t+1,t+1000);
+ for(const x of [0,1])tape.force('perp:bybit','long',50000,2,t,t+x);
+ assert.equal(tape.read(t+121000,10000).long,400000);
+});
+
+// A feed without a network: messages are handed in, requests answered by the test.
+function wire(key,answers={}){
+ const heard={trades:[],asked:[]};let now=1.8e12,socket;
+ class Socket{constructor(){socket=this;this.readyState=1;this.sent=[]}send(x){this.sent.push(x)}close(){this.readyState=3}}
+ const fetch=async url=>{heard.asked.push(url);const v=answers[url.split('?')[0]];return v?Response.json(v):Response.json({},{status:503})};
+ const f=feeds112.feed(key,{change(){},event(){},trade:(...a)=>heard.trades.push(a)},{span:.26,clock:()=>now,Socket,fetch});
+ const say=x=>socket.onmessage({data:JSON.stringify(x)}),pass=ms=>{now+=ms;f.tick()};
+ f.tick();socket.onopen();
+ return {f,heard,say,pass,now:()=>now,socket:()=>socket};
+}
+const settle=()=>new Promise(r=>setImmediate(r));
+
+test('trades that Hyperliquid repeats after connecting are not news',()=>{
+ const w=wire('perp:hyperliquid'),fill=px=>({channel:'trades',data:[{coin:'BTC',side:'B',px:String(px),sz:'1',time:w.now()}]});
+ w.say(fill(50000));assert.equal(w.heard.trades.length,0);
+ w.say(fill(50001));assert.equal(w.heard.trades.length,1);
+ // The next line starts with a repetition as well.
+ const old=w.socket();old.onclose();assert.equal(w.f.heard(),0);
+ w.pass(10000);assert.notEqual(w.socket(),old);
+ w.socket().onopen();w.say(fill(50001));assert.equal(w.heard.trades.length,1);
+ w.say(fill(50002));assert.equal(w.heard.trades.length,2);
+});
+
+test('a line that was lost starts its count anew',()=>{
+ const w=wire('spot:okx'),book=(action,prev,seq)=>({arg:{channel:'books'},action,data:[{bids:[['50000','1']],asks:[['50001','1']],ts:String(w.now()),prevSeqId:prev,seqId:seq}]});
+ assert.equal(w.f.heard(),0);
+ const from=w.now();w.pass(500);w.say(book('snapshot',-1,1));assert.equal(w.f.heard(),from);
+ w.pass(1000);w.say(book('update',1,2));assert.equal(w.f.heard(),from);
+ w.socket().onclose();assert.equal(w.f.heard(),0);
+ w.pass(10000);const back=w.now();w.socket().onopen();w.pass(500);w.say(book('snapshot',-1,9));
+ assert.equal(w.f.heard(),back);assert.ok(back>from);
+});
+
+test('Bybit shows far prices as incomplete until its whole book has arrived',async()=>{
+ const url='https://api.bybit.com/v5/market/full_orderbook',answers={},w=wire('spot:bybit',answers);
+ const near=[Array.from({length:3},(_,i)=>[String(50000-i),'1']),Array.from({length:3},(_,i)=>[String(50001+i),'1'])];
+ const stream=u=>w.say({topic:'orderbook.1000.BTCUSDT',type:u===5?'snapshot':'delta',cts:w.now(),data:{b:u===5?near[0]:[],a:u===5?near[1]:[],u,seq:u}});
+ const far=(u,b,a=[])=>w.say({topic:'orderbook.full.BTCUSDT',data:{b,a,u}});
+ stream(5);far(100,[['45000.5','2']]);w.pass(1000);
+ let l=w.f.view().layers[0];
+ assert.equal(l.book[0].get(45000),2);assert.equal(l.lo,49998);assert.equal(l.loose,true);
+ // Refused: what is there stays, and stays marked.
+ w.pass(3000);await settle();stream(6);far(101,[['44000','3']]);w.pass(1100);
+ l=w.f.view().layers[0];assert.equal(l.lo,49998);assert.equal(l.book[0].get(44000),3);
+ answers[url]={result:{u:101,b:[...near[0],['45000.5','2'],['44000','3'],['43000','4']],a:[...near[1],['56000','5']]}};
+ for(let i=0;i<70;i++){w.pass(1000);stream(7+i)}
+ await settle();w.pass(1100);l=w.f.view().layers[0];
+ assert.equal(l.book[0].get(43000),4);assert.equal(l.book[1].get(56000),5);assert.ok(l.lo<43000&&l.hi>56000);
+});
+
+test('levels past the end of a list are shown, but never as the whole',()=>{
+ const v=view(50000.5,[[50000,2],[49000,7]],[[50001,1]],0,.002);v.layers[0].loose=true;
+ const r=book112.rungs([v,null],10,200),[k,i]=r.find(49000),row=r.row(k,i);
+ assert.equal(row.cells[0],7);assert.equal(row.thin[0],true);assert.equal(row.part,true);
+ const empty=r.row(k,i-1);assert.equal(empty.cells[0],null);assert.equal(empty.thin[0],false);
+ const [a,b]=r.find(50000);assert.equal(r.row(a,b).thin[0],false);
+});
+
+const A='0x'+'a'.repeat(40),B='0x'+'b'.repeat(40),now=1.8e12;
+const none={n:0,usd:0,lo:null,hi:null},day={count:{filled:3,held:2,dodged:1,quote:5,machine:9,left:4,flash:70},tested:{waiting:{held:1,filled:2,dodged:1}},
+ events:[{t:now-5000,side:'buy',price:49000.5,verdict:'held',usd:9e5,life:60000,old:false,share:null,bps:-12.5}]};
+const record=()=>structuredClone({version:112,now,binance:{spot:day,perp:null},hyperliquid:{at:now,mid:50000,known:900,watched:3,
+ book:{lo:48000,hi:52000,buy:5e7,sell:6e7},list:{buy:1e7,sell:2e7,maker:5e6},wallets:[{address:A,name:null,source:null,checked:now,role:'closeSell',position:{btc:120.5,entry:48000,pnl:-1500},
+ buy:none,sell:{n:1,usd:2e6,lo:50000,hi:50000},big:[{side:'sell',price:50000,usd:2e6,intent:'close',since:now-9e5}],twin:[B,.8],record:{n:20,wins:12,pnl:5000,from:now-9e7}}]}});
+test('the record of the service is taken field by field or not at all',async()=>{
+ const {records113}=load(parts),plain=x=>JSON.parse(JSON.stringify(x)),good=plain(records113.clean(record()));
+ assert.equal(good.spot.count.held,2);assert.equal(good.perp,null);assert.equal(good.whales.wallets[0].address,A);
+ const extra=record();extra.hyperliquid.wallets[0].note='<b>x</b>';extra.binance.spot.events[0].html='x';
+ assert.deepEqual(plain(records113.clean(extra)),good);
+ for(const spoil of [v=>v.version=113,v=>v.hyperliquid.wallets[0].address='javascript:x',v=>v.hyperliquid.wallets[0].role='sure',v=>v.binance.spot.events[0].usd='1',
+  v=>v.binance.spot.events[0].verdict='fake',v=>delete v.binance.spot.count.held,v=>v.hyperliquid.wallets=Array(41).fill(v.hyperliquid.wallets[0])]){
+  const v=record();spoil(v);assert.throws(()=>records113.clean(v));
+ }
+});
+
+test('without the service the page keeps asking, politely, and only while somebody looks',async()=>{
+ const asked=[];let clock=now,reply=()=>Response.json({},{status:503}),look=false,changes=0;
+ const Clock=class extends Date{static now(){return clock}};
+ const {records113}=load(parts,{Date:Clock,fetch:async(url,o)=>{asked.push(url);assert.equal(o.credentials,'omit');assert.equal(o.referrerPolicy,'no-referrer');return reply()}});
+ const r=records113.reader(()=>look,()=>changes++);
+ await r.tick();assert.equal(asked.length,0);
+ look=true;await r.tick();assert.deepEqual(asked,[service+'/public-orders/latest']);
+ assert.equal(r.failed(),true);assert.equal(r.read(),null);assert.equal(changes,1);
+ clock+=30000;await r.tick();assert.equal(asked.length,1);
+ reply=()=>Response.json(record());clock+=31000;await r.tick();assert.equal(asked.length,2);
+ assert.equal(r.failed(),false);assert.equal(r.read().whales.known,900);
+ // One failure later the last answer is still there, but it does not live for ever.
+ reply=()=>{throw Error('offline')};clock+=31000;await r.tick();
+ assert.equal(r.failed(),true);assert.equal(r.read().whales.known,900);
+ clock+=600000;assert.equal(r.read(),null);
 });

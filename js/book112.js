@@ -42,7 +42,7 @@ function rungs(views,step,n){
    const x=p*f,up=Math.ceil(x-e)-first[1],down=first[0]-Math.floor(x+e);
    const home=k?up>=0:down>=0,i=Math.max(0,(k===1)===home?up:down);
    if(!home)past[k]+=q;
-   if(i<n&&(!home||i<known[j][k]))cells[home?k:2+k][i]+=q;
+   if(i<n&&(!home||i<known[j][k]||l.loose))cells[home?k:2+k][i]+=q;
   }
   // Coarser copies cannot fill these rows, but they still tell what adds up to there.
   for(const k of [0,1]){
@@ -63,8 +63,10 @@ function rungs(views,step,n){
  for(const k of [0,1])for(let i=0;i<n;i++)total[k][i]+=all[k];
  return {mid,step,n,first,known,
   row(k,i){
-   const cells=views.map((v,j)=>v&&i<known[j][k]?pool[4*j+k][i]:null),wrong=views.map((_,j)=>pool[4*j+(k?2:3)][i]);
-   return {price:(k?first[1]+i:first[0]-i)*step,cells,wrong,btc:sum(cells),other:sum(wrong),total:total[k][i],
+   // Past what an exchange lists there may still be prices that have changed since.
+   // They are really there, but others next to them may be missing: thin.
+   const cells=views.map((v,j)=>v&&(i<known[j][k]||pool[4*j+k][i])?pool[4*j+k][i]:null),wrong=views.map((_,j)=>pool[4*j+(k?2:3)][i]);
+   return {price:(k?first[1]+i:first[0]-i)*step,cells,wrong,thin:cells.map((q,j)=>q!==null&&i>=known[j][k]),btc:sum(cells),other:sum(wrong),total:total[k][i],
     part:views.some((v,j)=>v&&i>=deep[j][k])};
   },
   // Where a price is found: the half and the row.
@@ -126,27 +128,34 @@ function curve(views,range,n=60){
 // that arrive within a moment, or the size filter would hide most of them.
 // whole gets every joined trade, however small.
 function tape(whole){
- const open=new Map();let trades=[],forced=[],walls=[],from=0;
+ const open=new Map(),flow=new Map();let trades=[],forced=[],walls=[],from=0;
  const commit=(x,now)=>{if(x.usd>=10000)trades.push(x);whole?.(x,now)};
  const flush=now=>{for(const [key,x] of open)if(now-x.seen>400){commit(x,now);open.delete(key)}};
  return {flush,
   // Windows follow the arrival, because the clock here may differ from theirs.
   trade(key,k,p,q,t,now=Date.now()){
    from||=now;
+   // Every trade counts for the net amount, however small.
+   const s=Math.floor(now/1000);let f=flow.get(key);
+   if(!f)flow.set(key,f=new Map());
+   f.set(s,(f.get(s)??0)+(k?1:-1)*p*q);
    const x=open.get(key);
    if(x&&x.k===k&&Math.abs(t-x.t)<=30){x.usd+=p*q;x.btc+=q;x.p=p;return}
    if(x)commit(x,now);
    open.set(key,{key,k,p,btc:q,usd:p*q,t,seen:now});
   },
-  // OKX repeats orders that are minutes old.
-  force(key,side,p,q,t,now=Date.now()){if(now-t<300000)forced.push({key,side,p,usd:p*q,t,seen:now})},
+  // OKX repeats orders that are minutes old, also after the line was lost.
+  force(key,side,p,q,t,now=Date.now()){
+   if(now-t<300000&&!(key==='perp:okx'&&forced.some(x=>x.key===key&&x.t===t&&x.side===side&&x.p===p&&x.usd===p*q)))forced.push({key,side,p,usd:p*q,t,seen:now});
+  },
   wall(key,e,now=Date.now()){if(['filled','held','dodged'].includes(e.verdict)&&e.tag!=='machine')walls.push({...e,key,seen:now})},
   read(now,min,keep=()=>true){
    flush(now);
    trades=trades.filter(x=>now-x.seen<300000).slice(-5000);
    forced=forced.filter(x=>now-x.seen<300000).slice(-2000);walls=walls.filter(x=>now-x.seen<3600000).slice(-200);
    const mine=a=>a.filter(x=>keep(x.key)),big=mine(trades).filter(x=>x.usd>=min),lost=mine(forced);
-   const net=ms=>sum(big.map(x=>now-x.seen<ms?(x.k?x.usd:-x.usd):0)),gone=side=>sum(lost.map(x=>x.side===side?x.usd:0));
+   for(const f of flow.values())for(const s of f.keys())if(s*1000<=now-300000)f.delete(s);else break;
+   const net=ms=>{let n=0;for(const [key,f] of flow)if(keep(key))for(const [s,usd] of f)if(s*1000>now-ms)n+=usd;return n},gone=side=>sum(lost.map(x=>x.side===side?x.usd:0));
    return {age:from?now-from:0,big,forced:lost,walls:mine(walls),net1:net(60000),net5:net(300000),long:gone('long'),short:gone('short')};
   }};
 }
@@ -198,6 +207,18 @@ function initBook112(el,hooks){
  const open=new Map(); // open feeds, kept for a minute after they were last wanted
  const finder=hedge112.finder(x=>open.get(x.key)?.rests(x.side==='sell'?1:0,x.price,x.btc)??false),tape=book112.tape((x,now)=>finder.add('trade',x.key,x.k?'buy':'sell',x.p,x.btc,x.t,now));
  let twins={pairs:[],chance:{},age:0};
+ // A page hears nothing while its line is down, and a tab in the background hangs
+ // up after a minute. What was missed never comes again, so every window says how
+ // far back it is whole. A market that cannot be reached at all has its own mark.
+ const first=new Map();
+ const since=on=>on.map(key=>({key,t:open.get(key)?.heard()})).filter(x=>x.t).sort((a,b)=>b.t-a.t);
+ const intact=(now,on)=>{const all=since(on);return all.length?now-all[0].t:0};
+ function gap(now,on,span){
+  const all=since(on),short=all.filter(x=>now-x.t<span-5000);
+  if(!short.length)return '';
+  const only='只有 '+hooks.span(Math.max(1000,now-short[0].t));
+  return '（'+(2*short.length>all.length?'':short.length>2?short.length+' 个市场':short.map(x=>label(x.key)).join('、')+' ')+only+'）';
+ }
  const enabled=()=>keys.filter(k=>!saved.off.includes(k));
  function begin(key){
   open.set(key,{left:0,...feeds112.feed(key,{change:soon,event:e=>{tape.wall(key,e);hooks.event(key,e);soon()},
@@ -205,12 +226,15 @@ function initBook112(el,hooks){
    placed:(k,p,q,t)=>finder.add('order',key,k?'sell':'buy',p,q,t)},{span:SPAN+.01,large:hedge112.RULES.order.min})});
   open.get(key).tick();
  }
+ // The page may say that nobody can see the book, because it was scrolled past.
+ // The books and verdicts go on then, only the pictures wait.
+ const resting=()=>document.hidden||(hooks.away?.()??false);
  // However much arrives between two pictures, it takes one picture to show it.
  function soon(){
-  if(due||!active||document.hidden)return;
+  if(due||!active||resting())return;
   due=setTimeout(()=>requestAnimationFrame(()=>{
    due=null;
-   if(!active||document.hidden)return;
+   if(!active||resting())return;
    const from=performance.now();draw();
    // This runs once the browser has painted, which costs as much as the drawing.
    setTimeout(()=>{cost=.8*cost+.2*(performance.now()-from)});
@@ -225,7 +249,8 @@ function initBook112(el,hooks){
   }
   if(!hiddenAt)for(const key of on)if(!open.has(key))begin(key);
   // Trades and orders of one moment are compared here, also while the picture is paused.
-  tape.flush(now);twins=finder.read(now);
+  const up=since(on);for(const x of up)if(!first.has(x.key))first.set(x.key,x.t);
+  tape.flush(now);twins=finder.read(now,up.length>1);
   if(!active&&!open.size){clearInterval(ticker);ticker=null}
  }
  // One picture reads every book once.
@@ -272,8 +297,8 @@ function initBook112(el,hooks){
  // What the AI reads: the large orders and the figures next to them. A window that
  // is not full yet, and a kind of market that is not chosen, count as unknown.
  function facts(){
-  const now=Date.now(),on=enabled(),t=tape.read(now,saved.min,k=>on.includes(k)),live=on.filter(seen),perp=on.some(k=>group(k)==='perp');
-  const full=(ms,x)=>t.age>=ms?x:null,same=twins.age>=300000?hedge112.groups(mates()):null;
+  const now=Date.now(),on=enabled(),t=tape.read(now,saved.min,k=>on.includes(k)),live=on.filter(seen),perp=live.some(k=>group(k)==='perp');
+  const age=intact(now,on),full=(ms,x)=>age>=ms?x:null,same=twins.age>=300000&&age>=300000?hedge112.groups(mates()):null;
   const count=f=>{const a=same?.filter(f);return a?{trade:a.filter(g=>g.what==='trade').length,order:a.filter(g=>g.what==='order').length}:null};
   return {now,...walls(),live,share:book112.balance(live.map(k=>({...seen(k),name:label(k)})),saved.reach).share,
    net1:full(60000,t.net1),net5:full(300000,t.net5),long:perp?full(300000,t.long):null,short:perp?full(300000,t.short):null,
@@ -328,14 +353,14 @@ function initBook112(el,hooks){
  };
  // Offers red, bids green, spot darker than futures. One market can be singled out.
  const tints={ask:{spot:'#e795b0',perp:'#f6cfdb'},bid:{spot:'#7cc7b1',perp:'#c3e8dd'}},rgb={ask:'182,31,80',bid:'0,116,95'};
- function strip(x,k,most,full){
-  const out=[],sum=`linear-gradient(90deg,${k?'#fbeff3':'#edf7f3'} ${(100*x.total/full).toFixed(1)}%,transparent 0)`;let at=0;
+ function strip(x,k,most){
+  const out=[];let at=0;
   for(const [side,cells] of [[k?'ask':'bid',x.cells],[k?'bid':'ask',x.wrong]])cells.forEach((q,j)=>{
    if(!q)return;
    const w=100*q/most,c=hot==null?tints[side][group(markets[j])]:hot===j?`rgb(${rgb[side]})`:'#e9eef3';
    out.push(`${c} ${at.toFixed(2)}% calc(${(at+w).toFixed(2)}% - 1px)`,`transparent 0 ${(at+w).toFixed(2)}%`);at+=w;
   });
-  return out.length?`linear-gradient(90deg,${out.join()},transparent 0),${sum}`:sum;
+  return out.length?`linear-gradient(90deg,${out.join()},transparent 0)`:'';
  }
  function paint(){
   const r=axis;
@@ -352,15 +377,18 @@ function initBook112(el,hooks){
    const slot=(x.at%slots+slots)%slots,n=lines[slot],side=x.k?'ask':'bid',half=x.i===edge[x.k];used.add(slot);n.at=x.at;
    style(n.el,'transform',`translateY(${x.v*ROW}px)`);style(n.el,'visibility','visible');
    as(n.el,'b112-row b112-'+side+(half?' b112-half':'')+(pin===x.at?' b112-pin':''));
-   put(n.price,num(x.price,digits));put(n.btc,x.cells.every(c=>c===null)?'—':amount(x.btc,x.price));put(n.total,(x.part?'≥ ':'')+amount(x.total,x.price));
-   if(!wide)style(n.fill,'background',strip(x,x.k,most,full));
+   put(n.price,num(x.price,digits));put(n.btc,x.cells.every(c=>c===null)?'—':(x.thin.includes(true)?'≥ ':'')+amount(x.btc,x.price));put(n.total,(x.part?'≥ ':'')+amount(x.total,x.price));
+   // How much has added up belongs to its own figure. Next to the shares it would
+   // look like orders in rows where nothing is known.
+   style(n.total,'background',`linear-gradient(90deg,${x.k?'#fbe6ec':'#e0f2ec'} ${(100*x.total/full).toFixed(1)}%,transparent 0)`);
+   if(!wide)style(n.fill,'background',strip(x,x.k,most));
    put(n.edge,half?within+(x.part?'≥ ':'')+amount(x.total,x.price):'');mark(n.mark,marks.get(x.at));
    n.cells.forEach((c,j)=>{
-    const q=x.cells[j],other=x.wrong[j],live=views[j],mine=other>(q||0)?other:q,tone=other>(q||0)?(x.k?'bid':'ask'):side,none=mine===null;
-    put(c,none?(!live?'':x.i===r.known[j][x.k]?'没有数据':'—'):amount(mine,x.price));
-    as(c,'b112-venue'+(none&&live?' b112-none':!mine?' b112-zero':'')+(hot===j?' b112-hot':'')+(marks.get(x.at)?.some(o=>o.key===markets[j])?' b112-has':''));
+    const q=x.cells[j],other=x.wrong[j],live=views[j],thin=x.thin[j]&&q>=other,mine=other>(q||0)?other:q,tone=other>(q||0)?(x.k?'bid':'ask'):side,none=mine===null;
+    put(c,none?(!live?'':x.i===r.known[j][x.k]?'没有数据':'—'):(thin?'≥':'')+amount(mine,x.price));
+    as(c,'b112-venue'+(none&&live?' b112-none':thin?' b112-thin':!mine?' b112-zero':'')+(hot===j?' b112-hot':'')+(marks.get(x.at)?.some(o=>o.key===markets[j])?' b112-has':''));
     const part=mine?mine/peak:0;
-    style(c,'background',!part?'':wide?`linear-gradient(90deg,${tints[tone][group(markets[j])]} ${(100*part).toFixed(1)}%,transparent 0)`:`rgba(${rgb[tone]},${(Math.round(25*part)/50).toFixed(2)})`);
+    style(c,'background',!part||thin?'':wide?`linear-gradient(90deg,${tints[tone][group(markets[j])]} ${(100*part).toFixed(1)}%,transparent 0)`:`rgba(${rgb[tone]},${(Math.round(25*part)/50).toFixed(2)})`);
    });
   }
   lines.forEach((n,i)=>{if(!used.has(i))style(n.el,'visibility','hidden')});
@@ -478,10 +506,17 @@ function initBook112(el,hooks){
  };
  function machines(){
   const same=sync.filter(g=>g.kind!=='opposite'),against=sync.filter(g=>g.kind==='opposite'),by=a=>'成交 '+a.filter(g=>g.what==='trade').length+' 组，挂单 '+a.filter(g=>g.what==='order').length+' 组';
-  put(el('b112Sync'),same.length+' 组');put(el('b112SyncNote'),same.length?by(same):twins.age<300000?'刚打开，还在积累样本':'');
+  // Which exchanges act together is learned from half an hour. Until then two pages
+  // opened at different times may count differently, so the figure says so.
+  const early=twins.age<300000,young=twins.age<1740000,seenFor='已看 '+hooks.span(Math.max(1000,twins.age));
+  const half=young?'。'+seenFor+'，满 30 分钟才稳定':'';
+  const tell=(id,a,none,rest)=>{
+   put(el(id),early?'积累中':a.length?(young?'约 ':'')+a.length+' 组':none);
+   put(el(id+'Note'),early?seenFor+'，至少要 5 分钟':(a.length?by(a):rest)+half);
+  };
   const all=['trade','order'].map(k=>twins.chance[k]?.opposite).filter(Boolean),n=book112.sum(all.map(x=>x.n)),luck=book112.sum(all.map(x=>x.luck));
-  put(el('b112Hedge'),against.length?against.length+' 组':'没认出来');
-  put(el('b112HedgeNote'),against.length?by(against):twins.age<300000?'刚打开，还在积累样本':'近 '+hooks.span(twins.age)+'反向同量 '+n+' 组，只靠碰巧也会有约 '+num(luck,luck<10?1:0)+' 组');
+  tell('b112Sync',same,'0 组','没有明显多于碰巧的');
+  tell('b112Hedge',against,'没认出来','反向同量 '+n+' 组，只靠碰巧也会有约 '+num(luck,luck<10?1:0)+' 组');
  }
  let kind='all';
  for(const b of el('b112Kinds').children)b.onclick=()=>{
@@ -489,14 +524,18 @@ function initBook112(el,hooks){
  };
  function tapeList(now,on){
   const mine=g=>{const a=on.filter(k=>!g||group(k)===g);return x=>a.includes(x)};
-  const t=tape.read(now,saved.min,mine()),short=t.age<295000?'（只有 '+hooks.span(Math.max(1000,t.age))+'）':'';
+  const t=tape.read(now,saved.min,mine());
   const tone=x=>x>0?'o112-up':x<0?'o112-down':'',both=['spot','perp'].every(g=>on.some(k=>group(k)===g));
   const parts=both?['spot','perp'].map(g=>[names[g],tape.read(now,saved.min,mine(g))]):[];
   for(const [id,key] of [['b112Net1','net1'],['b112Net5','net5']]){
    put(el(id),sign(t[key]));el(id).className=tone(t[key]);
    put(el(id+'By'),parts.map(([name,x])=>name+' '+sign(x[key])).join('\n'));
   }
-  put(el('b112Net5Name'),'近 5 分钟净主动买入'+short);
+  put(el('b112Net1Name'),'近 1 分钟净主动买入'+gap(now,on,60000));put(el('b112Net5Name'),'近 5 分钟净主动买入'+gap(now,on,300000));
+  // The page was here before, so this is not a page that was only just opened.
+  const broken=since(on).some(x=>x.t>first.get(x.key)&&now-x.t<295000);
+  el('b112Gap').hidden=!broken;
+  if(broken)put(el('b112Gap'),'行情断开过，'+gap(now,on,300000).slice(1,-1)+'是连着的。断开时的成交、强平和同单没有补，近 5 分钟的数会偏少。');
   el('b112Forced').hidden=!on.some(k=>group(k)==='perp');
   put(el('b112Long'),wan(t.long));put(el('b112Short'),wan(t.short));
   const clock=x=>new Date(x+28800000).toISOString().slice(11,19),price=x=>num(x,Number.isInteger(x)?0:1);
@@ -559,7 +598,7 @@ function initBook112(el,hooks){
   art.lines.forEach((l,k)=>{const at=y(k?i:-i);l.setAttribute('y1',at);l.setAttribute('y2',at);l.style.display=hover==null?'none':''});
   put(hint,'离中间价 '+num(d*100,2)+'% 以内：买单 '+wan(c.buy[i]*mid)+'美元（到 '+num(mid*(1-d))+'），卖单 '+wan(c.sell[i]*mid)+'美元（到 '+num(mid*(1+d))+'）'+
    (c.short.length?'。看不到这么远的：'+c.short.map(([name,r])=>name+' '+num(r*100,2)+'%').join('，')+'，再往外的没有算进去':''));
-  for(const [j,k] of markets.entries()){const v=views[j],l=v&&book112.layerFor(v,saved.step),near=v&&l&&Math.min(1-l.lo/v.mid,l.hi/v.mid-1);put(heads[j].far,near==null?'':near>=SPAN?'±25%':'±'+num(near*100,near<.01?2:1)+'%')}
+  for(const [j,k] of markets.entries()){const v=views[j],l=v&&book112.layerFor(v,saved.step),near=v&&l&&Math.min(1-l.lo/v.mid,l.hi/v.mid-1);put(heads[j].far,near==null?'':near>=SPAN?'±25%':'±'+num(near*100,near<.01?2:1)+'%'+(l.loose?'＋':''))}
  }
  const whole=el('b112Full');
  whole.hidden=!document.fullscreenEnabled;
@@ -575,6 +614,6 @@ function initBook112(el,hooks){
    if(!on)return;
    follow=true;slow=0;ticker??=setInterval(tick,200);tick();draw();
    // The clock parts, such as ages and net flow, move on even when nothing arrives.
-   painter=setInterval(()=>{if(!document.hidden&&Date.now()-drawn>=500)draw()},500);
+   painter=setInterval(()=>{if(!resting()&&Date.now()-drawn>=500)draw()},500);
   }};
 }
