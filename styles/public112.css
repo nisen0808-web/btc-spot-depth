@@ -1,0 +1,8 @@
+#orders112{max-width:1900px}
+#orders112 header{align-items:center}
+#orders112 header nav{margin:0 0 0 auto;gap:6px 18px;font-size:15px}
+#orders112 a{color:#174fae}
+.p112-beta{padding:2px 10px;border-radius:5px;background:#fff3cf;color:#6d4700;font-weight:650}
+#ordersPane .p112-lead{margin:12px 0 10px}
+#ordersPane .p112-source{border-top:1px solid #dbe4ed;padding-top:12px;margin-top:6px}
+@media(max-width:820px){#orders112 header nav{flex-basis:100%;margin:0}#orders112 header nav a{padding:6px 0}}

@@ -1,6 +1,6 @@
 # BTC 现货挂单与买卖盘强弱
 
-[打开六所现货分钟图](https://nisen0808-web.github.io/btc-spot-depth/) · [合约与清算](https://nisen0808-web.github.io/btc-spot-depth/perpetual.html) · [留言](https://github.com/nisen0808-web/btc-spot-depth/issues/1)
+[打开六所现货分钟图](https://nisen0808-web.github.io/btc-spot-depth/) · [合约与清算](https://nisen0808-web.github.io/btc-spot-depth/perpetual.html) · [实时订单簿（公开测试）](https://nisen0808-web.github.io/btc-spot-depth/orders.html) · [留言](https://github.com/nisen0808-web/btc-spot-depth/issues/1)
 
 ## 本次更新
 
@@ -17,6 +17,15 @@
 合约与清算页可独立选择六家交易所的强平来源，默认 Binance。切换强平来源时，保留上图的合约选择和锁定分钟。下图显示对应的标记价、各档多空金额与已核对笔数。六所表列出各自的推送覆盖和时段金额。现货可看 1 分钟快照和 10 分钟均值。两个页面均支持保存带水印的 PNG。
 
 公开版直接使用六家交易所的 BTC 现货订单簿。Binance、OKX、Bybit 和 Upbit 使用 BTC/USDT，Coinbase 和 Kraken 使用 BTC/USD。按 1 USDT 约合 1 美元估算，时间为 GMT+8。
+
+## 实时订单簿与大单（公开测试）
+
+`orders.html` 把 Binance、Bybit、Kraken、Upbit 的现货和 Binance、Bybit、Hyperliquid 的合约放在一本订单簿里，行情一到就更新。每一笔按真实价格放，不对齐。上下各 25%，看不到的地方写「没有数据」，不写 0。
+
+- 访客的浏览器直接连接各交易所的公开推送，不经过云端服务，也不保存。页面不含密钥、账户、地址或 AI，`connect-src` 只列出用到的交易所。
+- 大单真假、几所同单和疑似对冲都是推断，从打开页面开始计时，刷新后重来。页面底部写了判断方法。
+- 要增减市场，改 `js/orders112.js` 里的 `hidden`、`orders.html` 的 `connect-src` 和页面底部的来源说明。测试会核对前两处是否一致。
+- `js/walls112.js`、`js/feeds112.js`、`js/hedge112.js` 和 `js/book112.js` 是普通脚本，按这个顺序加载，最后是 `js/orders112.js`。
 
 ## 永续合约与清算
 
@@ -61,4 +70,4 @@ GitHub Pages 提供静态页面。云端分别提供已结束的 1 分钟快照�
 - `js/book-model.js`、`js/book-lens.js`、`js/wall-history.js` 提供盘口拆解和大额记录。
 - `perpetual.html` 与 `js/perpetual.js` 加载合约分钟数据，`js/minute90.js` 核对分档并汇总，`js/fast86.js` 绘制合约图和 PNG。
 
-运行 `npm test` 可离线检查数据与计算逻辑。两个页面均不使用 Glassnode 数据。合约页只读取封存后的分钟汇总，不提供秒级记录、逐笔明细或私人采集入口。
+运行 `npm test` 可离线检查数据与计算逻辑。各页面均不使用 Glassnode 数据。合约页只读取封存后的分钟汇总，不提供秒级记录、逐笔明细或私人采集入口。
