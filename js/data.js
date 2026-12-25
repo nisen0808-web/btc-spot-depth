@@ -1,4 +1,4 @@
-import {VENUES,sampling} from './format.js?v=117';
+import {VENUES,sampling} from './format.js?v=118';
 export const ENDPOINT='https://btc-spot-minute-sg-0qlf.onrender.com/public-ten/latest';
 export const MINUTE_ENDPOINT='https://btc-spot-minute-sg-0qlf.onrender.com/public-minute/latest';
 // Include one extra snapshot so the latest minute has an exact 24h reference.
@@ -80,10 +80,10 @@ export function mergeBatch(prev,batch){
  return {slot,rows,lows,end:batch.end,target:batch.end-slot,generated:batch.end,
   status:'六所直采 · '+sampling(slot),budget:''};
 }
-export async function fetchBatch(slot,query=''){
+export async function fetchBatch(slot,query='',wait=35000){
  check(slot===60||slot===600);
  const endpoint=slot===60?MINUTE_ENDPOINT:ENDPOINT;
- const res=await fetch(endpoint+query,{credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(35000)});
+ const res=await fetch(endpoint+query,{credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(wait)});
  check(res.ok);
  return parseBatch(await res.json(),slot);
 }

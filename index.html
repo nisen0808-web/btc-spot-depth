@@ -19,34 +19,35 @@
 <meta name="twitter:title" content="BTC 订单簿与大单 · 实时盘口、历史挂单、合约清算">
 <meta name="twitter:description" content="十个市场的 BTC 现货和合约挂单，行情一到就更新。另有历史挂单和合约清算两个标签，可以按分钟回看。">
 <meta name="twitter:image" content="https://nisen0808-web.github.io/btc-spot-depth/share-card.png">
-<link rel="stylesheet" href="./styles/site.css?v=117">
-<link rel="stylesheet" href="./styles/orders112.css?v=117">
-<link rel="stylesheet" href="./styles/book112.css?v=117">
-<link rel="stylesheet" href="./styles/book-lens.css?v=117">
-<link rel="stylesheet" href="./styles/wall-history.css?v=117">
-<link rel="stylesheet" href="./styles/comments.css?v=117">
-<link rel="stylesheet" href="./styles/brief106.css?v=117">
-<link rel="stylesheet" href="./styles/link106.css?v=117">
-<link rel="stylesheet" href="./styles/day110.css?v=117">
-<link rel="stylesheet" href="./styles/fast86.css?v=117">
-<link rel="stylesheet" href="./styles/page113.css?v=117">
-<link rel="stylesheet" href="./styles/night115.css?v=117">
-<link rel="stylesheet" href="./styles/theme115.css?v=117">
-<script src="./js/theme115.js?v=117"></script>
-<script src="./js/tab113.js?v=117"></script>
-<script defer src="./js/walls112.js?v=117"></script>
-<script defer src="./js/feeds112.js?v=117"></script>
-<script defer src="./js/hedge112.js?v=117"></script>
-<script defer src="./js/book112.js?v=117"></script>
-<script defer src="./js/shot116.js?v=117"></script>
-<script defer src="./js/live115.js?v=117"></script>
-<script defer src="./js/whales112.js?v=117"></script>
-<script defer src="./js/owners112.js?v=117"></script>
-<script defer src="./js/records113.js?v=117"></script>
-<script defer src="./js/orders112.js?v=117"></script>
-<script defer src="./js/minute90.js?v=117"></script>
-<script defer src="./js/fast86.js?v=117"></script>
-<script type="module" src="./js/page113.js?v=117"></script>
+<link rel="stylesheet" href="./styles/site.css?v=118">
+<link rel="stylesheet" href="./styles/orders112.css?v=118">
+<link rel="stylesheet" href="./styles/book112.css?v=118">
+<link rel="stylesheet" href="./styles/book-lens.css?v=118">
+<link rel="stylesheet" href="./styles/wall-history.css?v=118">
+<link rel="stylesheet" href="./styles/comments.css?v=118">
+<link rel="stylesheet" href="./styles/brief106.css?v=118">
+<link rel="stylesheet" href="./styles/link106.css?v=118">
+<link rel="stylesheet" href="./styles/day110.css?v=118">
+<link rel="stylesheet" href="./styles/fast86.css?v=118">
+<link rel="stylesheet" href="./styles/page113.css?v=118">
+<link rel="stylesheet" href="./styles/night115.css?v=118">
+<link rel="stylesheet" href="./styles/theme115.css?v=118">
+<script src="./js/theme115.js?v=118"></script>
+<script src="./js/tab113.js?v=118"></script>
+<script defer src="./js/walls112.js?v=118"></script>
+<script defer src="./js/feeds112.js?v=118"></script>
+<script defer src="./js/hedge112.js?v=118"></script>
+<script defer src="./js/book112.js?v=118"></script>
+<script defer src="./js/past116.js?v=118"></script>
+<script defer src="./js/shot116.js?v=118"></script>
+<script defer src="./js/live115.js?v=118"></script>
+<script defer src="./js/whales112.js?v=118"></script>
+<script defer src="./js/owners112.js?v=118"></script>
+<script defer src="./js/records113.js?v=118"></script>
+<script defer src="./js/orders112.js?v=118"></script>
+<script defer src="./js/minute90.js?v=118"></script>
+<script defer src="./js/fast86.js?v=118"></script>
+<script type="module" src="./js/page113.js?v=118"></script>
 </head>
 <body id="page113">
 <header>
@@ -322,6 +323,7 @@
 <details class="release87" id="updates">
   <summary>更新说明　<span>订单簿可以存成一张图</span></summary>
   <ul>
+    <li>刚打开页面就点「生成 PNG」，图也是完整的了：和一分钟前比的挂单增减、近几分钟的净主动买入和强平会自动补上，还没连上的交易所用最近一分钟的快照，图上都会写明。</li>
     <li>实时订单簿加了「生成 PNG」，把点下去那一刻存成一张图：六所现货每 500 美元一档的买单和卖单、强弱指数、和 1 分钟前比的增减，买卖单最集中的一段用框标出金额，下面是买卖每边最大的五笔大单，还有买盘占比、净主动买入、强平、几所同时同量和疑似对冲。哪个市场没连上，图上会写明。画面照常更新，不受影响。</li>
     <li><a href="#history">历史挂单</a>最右一格和右侧的分价挂单改成即时，行情一到就更新。过去每分钟一格还是用本站服务存的快照。哪一所暂时连不上，就用它最近一分钟的快照顶上，页面会写明是哪一所。</li>
     <li>这张图和实时订单簿的口径不同：只算六所现货，每 500 美元一档，用来看挂单怎么变过来的。实时订单簿是现货和合约放在一起，看的是此刻。</li>

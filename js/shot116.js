@@ -1,8 +1,8 @@
 // The order book of one moment as a picture to post. It is drawn from the frozen copy
 // that book112 hands out, on a canvas of its own, so the page goes on underneath and the
-// picture is light at night as well. The table counts the way the instant page does, and
-// every market that was left out is named, because a missing market must not look like an
-// empty one.
+// picture is light at night as well. The table counts the way the instant page does. A
+// market that was left out, or that only an older snapshot stands for, is named, because
+// a missing market must not look like an empty one.
 const shot116=(()=>{
 const W=1600,LEFT=48,RIGHT=W-48,SPLIT=905,STEP=500,HALF=5,BLOCK=3,EACH=5,FONT='"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",Arial,sans-serif';
 const ink='#132743',muted='#566681',line='#dce4ed',amber='#944a00',tone={buy:'#007761',sell:'#bf1851'},middle={edge:'#6051b7',text:'#4738a5',back:'#eceefc'};
@@ -46,32 +46,40 @@ function block(rows,side,mid){
  return best;
 }
 // The table of a moment: rows of 500 dollars, how much more or less there is than a
-// minute before, how strong either side is within one percent, and the two blocks.
+// minute before, how strong either side is within one percent, and the two blocks. A book
+// with a time of its own is a snapshot, and has no say in what the price is now.
 function board(s){
  const list=s.books;
  if(!list.length)return null;
- const mids=list.map(b=>b.x.mid).sort((a,b)=>a-b),n=mids.length,mid=(mids[n-1>>1]+mids[n>>1])/2,lo=Math.max(...list.map(b=>b.x.from)),hi=Math.min(...list.map(b=>b.x.to));
- const old=new Map(s.before?.books.map(b=>[b.key,b.x])),rows=[];
+ const live=list.filter(b=>!b.at),mids=(live.length?live:list).map(b=>b.x.mid).sort((a,b)=>a-b),n=mids.length,mid=(mids[n-1>>1]+mids[n>>1])/2,lo=Math.max(...list.map(b=>b.x.from)),hi=Math.min(...list.map(b=>b.x.to));
+ const old=new Map(s.before?.books.map(b=>[b.key,b.x])),matched=new Set(),rows=[];
  for(let i=HALF;i>=-HALF;i--){
   const p=(Math.floor(mid/STEP)+i)*STEP,end=p+STEP,sum=[0,0],more=[0,0];let seen=false,both=false,part=false;
   for(const {key,x} of list){
-   if(x.from<end&&x.to>p){seen=true;live115.sum(x,p,end).forEach((v,k)=>sum[k]+=v)}
+   if(x.from<end&&x.to>p){seen=true;past116.between(x,p,end).forEach((v,k)=>sum[k]+=v)}
    // Only prices that this market showed both times can be compared.
    const y=old.get(key),a=y&&Math.max(p,x.from,y.from),b=y&&Math.min(end,x.to,y.to);
-   if(a<b){both=true;const was=live115.sum(y,a,b);live115.sum(x,a,b).forEach((v,k)=>more[k]+=v-was[k])}
-   if(a!==p||b!==end)part=true;
+   const was=a<b?past116.between(y,a,b):null,is=was&&past116.between(x,a,b);
+   if(is){both=true;matched.add(key);is.forEach((v,k)=>more[k]+=v-was[k])}
+   if(!is||a!==p||b!==end)part=true;
   }
   rows.push({p,buy:seen?sum[0]:null,sell:seen?sum[1]:null,partial:p<lo||end>hi,change:both?{buy:more[0],sell:more[1],partial:part}:null});
  }
- const span=Math.min(.01,...list.map(({x})=>Math.min(x.mid-x.from,x.to-x.mid)/x.mid)),near=[0,0];let ok=span>0;
+ const reach=Math.min(.01,...list.map(({x})=>Math.min(x.mid-x.from,x.to-x.mid)/x.mid)),near=[0,0];
+ // Of a published minute the totals are known at one percent and at half of that.
+ const span=list.some(b=>b.x.bins)?[.01,.005].find(v=>v<=reach+1e-8)??0:reach;let ok=span>0;
  for(const {x} of list){
-  const a=Math.ceil(x.mid*(1-span)/10-1e-8)*10,b=Math.floor(x.mid*(1+span)/10+1e-8)*10;
-  if(a>=x.mid||b<=x.mid)ok=false;
-  live115.sum(x,a,b).forEach((v,k)=>near[k]+=v);
+  const v=ok&&past116.around(x,span);
+  if(v)v.forEach((v,k)=>near[k]+=v);else ok=false;
  }
  const [buy,sell]=near,score=ok&&buy+sell>0?100*buy/(buy+sell):null;
  return {mid,rows,buy,sell,span,score,lean:score===null?null:score>=50.05?'buy':score<=49.95?'sell':'even',names:list.map(b=>b.name),kind:list[0].key.slice(0,4),
-  ago:s.before?Math.round((s.at-s.before.at)/1000):null,apart:s.before?list.filter(b=>!old.has(b.key)).map(b=>b.name):[],blocks:{sell:block(rows,'sell',mid),buy:block(rows,'buy',mid)}};
+  ago:s.before?Math.round((s.at-s.before.at)/1000):null,apart:s.before?list.filter(b=>!matched.has(b.key)).map(b=>b.name):[],blocks:{sell:block(rows,'sell',mid),buy:block(rows,'buy',mid)}};
+}
+// How much was added or taken away in the whole table.
+function turned(b){
+ const rows=b.rows.map(r=>r.change).filter(Boolean),sum=k=>rows.reduce((s,r)=>s+r[k],0);
+ return rows.length?{buy:sum('buy'),sell:sum('sell')}:null;
 }
 const leans={buy:'买单较多',sell:'卖单较多',even:'买卖均衡'};
 // The figures of a moment in one line of text.
@@ -91,7 +99,9 @@ function draw(s,report=null,canvas=document.createElement('canvas'),scale=2){
  const gone=k=>s.venues.filter(v=>v.group===k&&!v.used).map(v=>v.name).join('、');
  let x=LEFT+wide('BTC 订单簿与大单',38)+32;
  const names=b.names.join(' · ');write(x,56,names,20,muted,400);x+=wide(names,20,400)+20;
- if(gone(kind))write(x,56,'没算入：'+gone(kind),20,amber,600);
+ // Markets that had not answered yet are in the table as they were last recorded.
+ const old=s.books.filter(b=>b.at),stale=old.length?old.map(b=>b.name).join('、')+' 用 '+when(Math.min(...old.map(b=>b.at))).slice(11,old.some(b=>b.x.bins)?16:19)+' 的快照':'';
+ write(x,56,[gone(kind)&&'没算入：'+gone(kind),stale].filter(Boolean).join('　'),20,amber,600);
  rule(LEFT,78,RIGHT,78);
 
  // How strong either side is close to the price.
@@ -109,7 +119,7 @@ function draw(s,report=null,canvas=document.createElement('canvas'),scale=2){
  // The table: bids to the left of their prices, offers to the right, then the change.
  const mid=490,LAST=1300,rail=LAST+14,most=Math.max(1,...b.rows.flatMap(r=>[r.buy??0,r.sell??0])),swing=Math.max(1,...b.rows.flatMap(r=>[Math.abs(r.change?.buy??0),Math.abs(r.change?.sell??0)]));
  write(LEFT,222,['','一','两','三','四','五','六'][b.names.length]+'所'+group[kind]+'挂单，每档 '+STEP+' 美元',21);write(880,222,'单位 万美元',18,muted,400,'right');
- write(930,222,'挂单增减',21);write(LAST,222,b.ago===null?'刚打开，还没有可比的时刻':'和 '+(b.ago>=55?'1 分钟':b.ago+' 秒')+'前比'+(b.apart.length?'，不含 '+b.apart.join('、'):''),18,muted,400,'right');
+ write(930,222,'挂单增减',21);write(LAST,222,b.ago===null?'前一分钟的快照没读到，这次没法比':'和 '+(s.before.books.some(b=>b.x.bins)?when(s.before.at).slice(11,16)+' 的快照':(b.ago>=50?'1 分钟':b.ago+' 秒')+'前')+'比'+(b.apart.length?'，不含 '+b.apart.join('、'):''),18,muted,400,'right');
  write(LEFT,252,'买单',18,tone.buy);write(mid,252,'价格区间',18,muted,400,'center');write(880,252,'卖单',18,tone.sell,700,'right');write(930,252,'买单',18,tone.buy);write(1122,252,'卖单',18,tone.sell);
  b.rows.forEach((r,i)=>{
   const y=top+i*ROW,at=y+ROW/2+7,here=r.p<=b.mid&&b.mid<r.p+STEP;
@@ -166,9 +176,10 @@ function draw(s,report=null,canvas=document.createElement('canvas'),scale=2){
 
  // The figures beside the page's order book, in its own words.
  write(930,strip,'买卖力量，现货加合约',21);
+ if(s.aside)write(RIGHT,strip,s.aside,17,muted,400,'right');
  s.stats.forEach(([name,value],i)=>{
   const cell=(RIGHT-930+16)/2,x=930+(i%2)*cell,room=cell-16,y=list+Math.floor(i/2)*117,[,title,note]=/^([^（]+)(?:（(.+)）)?$/.exec(name)??[,name],said=value.replace(/^-/,'−');
-  const large=/^多/.test(said)?26:34,size=Math.min(large,large*room/wide(said,large));
+  const large=/^[多买]/.test(said)?26:34,size=Math.min(large,large*room/wide(said,large));
   rule(x,y,x+room,y);write(x,y+34,title,20,muted,400);write(x,y+80,said,size,/^\+/.test(said)?tone.buy:/^−/.test(said)?tone.sell:ink);
   if(!note)return;
   const after=x+wide(said,size)+12,long=wide(note,17,400);
@@ -189,5 +200,5 @@ function save(canvas,name){
   a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);done(true);
  },'image/png'));
 }
-return {board,words,draw,save,file,when,place,lines};
+return {board,turned,words,draw,save,file,when,place,lines};
 })();
