@@ -71,7 +71,7 @@ function aim(id){
  hold(()=>(node.getClientRects().length?node:el(home)).scrollIntoView({block:'start'}),ready);
 }
 // The start of a tab, right below the bar. A page that is not scrolled that far stays.
-const top=()=>scrollTo(0,Math.min(scrollY,el('parts113').offsetTop-bar.offsetHeight));
+const top=()=>{const head=bar.parentElement;scrollTo(0,Math.min(scrollY,el('parts113').offsetTop-head.offsetHeight-parseFloat(getComputedStyle(head).top)))};
 
 // Each step back or forward, and each tab, returns to where the reader was. The
 // browser can't do this alone, because the tabs differ in height.
