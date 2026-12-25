@@ -1,0 +1,32 @@
+#ordersPane{max-width:1480px;margin:0 auto 40px;color:#132d46;font-variant-numeric:tabular-nums}
+#ordersPane[hidden]{display:none!important}
+#ordersPane h1,#ordersPane h2{margin:0;line-height:1.4}
+#ordersPane h1{font-size:25px}#ordersPane h2{font-size:20px}
+#ordersPane p{margin:6px 0}
+.o112-top,.o112-controls,.o112-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
+.o112-top,.o112-head{justify-content:space-between}
+.o112-top{padding:19px 0 13px}
+.o112-head{margin:22px 0 6px}
+.o112-note{font-size:14px;color:#536881;line-height:1.65}
+.o112-warn{color:#944a00}
+.o112-tabs{display:flex;gap:3px;background:#edf3f9;padding:3px;border-radius:9px}
+.o112-tabs button{border:none;background:none;font-size:14px;padding:6px 11px}
+.o112-tabs button[aria-pressed=true]{background:#163550;color:#fff}
+.o112-lead{background:#f1f6fa;padding:14px 20px;line-height:1.7;border-radius:8px}
+.o112-lead strong{font-size:18px;font-weight:650}
+.o112-up{color:#00745f}.o112-down{color:#b61f50}
+.o112-scroll{overflow:auto;max-width:100%}
+#ordersPane table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.5}
+#ordersPane th,#ordersPane td{padding:9px 12px;text-align:right;border-bottom:1px solid #e6edf3;white-space:nowrap}
+#ordersPane th{background:#edf3f8;color:#384f69;font-weight:600}
+#ordersPane th:first-child,#ordersPane td:first-child,#ordersPane .o112-text{text-align:left}
+#ordersPane .o112-text{white-space:normal;min-width:210px}
+#ordersPane td small{display:block;color:#536881;font-size:13px}
+#ordersPane td .o112-wrap{white-space:normal;max-width:190px;margin-left:auto}
+.o112-scroll+.o112-scroll{margin-top:16px}
+.o112-tag{display:inline-block;padding:1px 9px;border-radius:5px;background:#eaf0f6;color:#384f69}
+.o112-tag.good{background:#e2f4ee;color:#00614f}
+.o112-tag.bad{background:#fbe9ee;color:#a11c47}
+.o112-more{padding:13px 0;border-top:1px solid #dbe4ed;line-height:1.75;margin-top:22px}
+.o112-more summary{cursor:pointer;font-weight:650}
+@media(max-width:860px){#ordersPane h1{font-size:22px}#ordersPane th,#ordersPane td{padding:8px}.o112-lead{padding:12px}.o112-note{font-size:13px}}

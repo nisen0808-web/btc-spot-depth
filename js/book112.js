@@ -1,0 +1,580 @@
+// A merged order book, redrawn as soon as the exchanges' own public streams
+// bring something new. The browser connects to them directly, so the collector neither
+// relays nor stores any of it. Spot and futures share one price axis.
+const book112=(()=>{
+const median=a=>{const s=[...a].sort((x,y)=>x-y),n=s.length;return n?(s[n-1>>1]+s[n>>1])/2:null};
+const sum=a=>a.reduce((s,x)=>s+(x||0),0);
+// The coarsest copy that still fits the chosen step reaches furthest.
+const layerFor=(v,step)=>v.layers.findLast(l=>l.step<=step);
+// One price axis for every market, n rows to each side of the middle. A row above
+// it covers (price-step, price], one below [price, price+step).
+//
+// Futures trade away from spot and dollars away from USDT, so near the middle one
+// market's offers lie below another's bids. They stay at their true price, in the
+// other half, and are kept apart as "wrong".
+//
+// views may hold null for an exchange that is not connected yet. What lies past
+// the reach of an exchange is unknown and never counts as empty.
+let pool=[],kept=[];
+function rungs(views,step,n){
+ const live=views.filter(Boolean);
+ if(!live.length)return null;
+ const mid=median(live.map(v=>v.mid)),f=1/step,e=1e-9,first=[Math.ceil(mid/step-e)-1,Math.floor(mid/step+e)+1]; // the rows next to the middle
+ if(pool.length!==views.length*4||pool[0]?.length!==n){pool=Array.from({length:views.length*4},()=>new Float64Array(n));kept=[]}
+ const total=[new Float64Array(n),new Float64Array(n)],known=[],deep=[],all=[0,0]; // all: amounts that lie in the other half
+ views.forEach((v,j)=>{
+  // Bids below, offers above, bids above, offers below.
+  const cells=pool.slice(4*j,4*j+4),l=v&&layerFor(v,step),was=kept[j];
+  known[j]=deep[j]=[0,0];
+  // What did not change since the last picture is still in place.
+  if(was&&was.layers===v?.layers&&was.step===step&&was.first[0]===first[0]&&was.first[1]===first[1]){
+   known[j]=was.known;deep[j]=was.deep;
+   for(const k of [0,1]){all[k]+=was.past[k];for(let i=0;i<n;i++)total[k][i]+=was.sum[k][i]}
+   return;
+  }
+  for(const c of cells)c.fill(0);
+  kept[j]=null;
+  if(!l)return;
+  const sees=l=>[Math.min(n,Math.max(0,first[0]-Math.ceil(l.lo*f-e)+1)),Math.min(n,Math.max(0,Math.floor(l.hi*f+e)-first[1]+1))];
+  const past=[0,0],sum=[new Float64Array(n),new Float64Array(n)];
+  known[j]=sees(l);deep[j]=sees(v.layers.at(-1));
+  for(const k of [0,1])for(const [p,q] of l.book[k]){
+   const x=p*f,up=Math.ceil(x-e)-first[1],down=first[0]-Math.floor(x+e);
+   const home=k?up>=0:down>=0,i=Math.max(0,(k===1)===home?up:down);
+   if(!home)past[k]+=q;
+   if(i<n&&(!home||i<known[j][k]))cells[home?k:2+k][i]+=q;
+  }
+  // Coarser copies cannot fill these rows, but they still tell what adds up to there.
+  for(const k of [0,1]){
+   const more=v.layers.filter(x=>x.step>l.step).map(x=>{
+    const out=new Float64Array(n),end=sees(x)[k];
+    for(const [p,q] of x.book[k]){const i=Math.max(0,k?Math.ceil(p*f-e)-first[1]:first[0]-Math.floor(p*f+e));if(i<n)out[i]+=q}
+    return {out,end,acc:0};
+   });
+   for(let i=0,acc=0;i<n;i++){
+    acc+=cells[k][i];
+    for(const x of more){x.acc+=x.out[i];if(i>=known[j][k]&&i<x.end)acc=Math.max(acc,x.acc)}
+    sum[k][i]=acc;total[k][i]+=acc;
+   }
+   all[k]+=past[k];
+  }
+  kept[j]={layers:v.layers,step,first,known:known[j],deep:deep[j],past,sum};
+ });
+ for(const k of [0,1])for(let i=0;i<n;i++)total[k][i]+=all[k];
+ return {mid,step,n,first,known,
+  row(k,i){
+   const cells=views.map((v,j)=>v&&i<known[j][k]?pool[4*j+k][i]:null),wrong=views.map((_,j)=>pool[4*j+(k?2:3)][i]);
+   return {price:(k?first[1]+i:first[0]-i)*step,cells,wrong,btc:sum(cells),other:sum(wrong),total:total[k][i],
+    part:views.some((v,j)=>v&&i>=deep[j][k])};
+  },
+  // Where a price is found: the half and the row.
+  find:p=>p>mid?[1,Math.max(0,Math.ceil(p/step-e)-first[1])]:[0,Math.max(0,first[0]-Math.floor(p/step+e))]};
+}
+// Whether a book still has room for an order known from an earlier look. Null
+// when it does not reach that price. Merged levels sit at their outer edge.
+function holds(v,side,price,btc){
+ const k=side==='sell'?1:0,l=v?.layers.find(l=>k?price<=l.hi:price>=l.lo);
+ if(!l)return null;
+ const e=1e-9,wide=Math.max(l.step,2*e);let q=0;
+ for(const [p,x] of l.book[k])if(k?p>=price-e&&p<price+wide-e:p<=price+e&&p>price-wide+e)q+=x;
+ return q>=.9*btc;
+}
+const within=(v,l,k,r)=>{
+ let btc=0;
+ for(const [p,q] of l.book[k])if(k?p<=v.mid*(1+r):p>=v.mid*(1-r))btc+=q;
+ return btc;
+};
+// Only exchanges whose book reaches that far on both sides take part.
+function balance(views,r){
+ let buy=0,sell=0;const used=[],left=[];
+ for(const v of views){
+  const l=v.layers.find(l=>l.lo<=v.mid*(1-r)&&l.hi>=v.mid*(1+r));
+  if(!l){left.push(v.name);continue}
+  used.push(v.name);buy+=within(v,l,0,r);sell+=within(v,l,1,r);
+ }
+ return {buy,sell,share:buy+sell?buy/(buy+sell):null,used,left};
+}
+// Amounts from the price outwards. Past the reach of an exchange its share stays
+// level, and the caller has to say so. seen is where the last one ends.
+function curve(views,range,n=60){
+ const sides=[Array(n+1).fill(0),Array(n+1).fill(0)],seen=[0,0],short=[];
+ for(const v of views){
+  const reach=[0,1].map(k=>{
+   let last=0,from=0,edge=0,all=0;
+   for(const l of v.layers){
+    const bins=Array(n+1).fill(0);
+    edge=Math.abs((k?l.hi:l.lo)/v.mid-1);all=0;
+    for(const [p,q] of l.book[k]){
+     if(k?p>l.hi:p<l.lo)continue;
+     const i=Math.max(0,Math.ceil((k?p/v.mid-1:1-p/v.mid)/range*n-1e-9));
+     if(i<=n){bins[i]+=q;all+=q}
+    }
+    for(let i=0,acc=0;i<=n;i++){
+     acc+=bins[i];
+     if(i>=from&&i/n*range<=edge+1e-9){last=Math.max(last,acc);sides[k][i]+=last;from=i+1}
+    }
+   }
+   for(let i=from;i<=n;i++)sides[k][i]+=Math.max(last,all);
+   seen[k]=Math.max(seen[k],from-1);
+   return edge;
+  });
+  if(Math.min(...reach)<range*.99)short.push([v.name,Math.min(...reach)]);
+ }
+ return {buy:sides[0],sell:sides[1],seen,range,short};
+}
+// Exchanges print one market order as several fills. Join those of one side
+// that arrive within a moment, or the size filter would hide most of them.
+// whole gets every joined trade, however small.
+function tape(whole){
+ const open=new Map();let trades=[],forced=[],walls=[],from=0;
+ const commit=(x,now)=>{if(x.usd>=10000)trades.push(x);whole?.(x,now)};
+ const flush=now=>{for(const [key,x] of open)if(now-x.seen>400){commit(x,now);open.delete(key)}};
+ return {flush,
+  // Windows follow the arrival, because the clock here may differ from theirs.
+  trade(key,k,p,q,t,now=Date.now()){
+   from||=now;
+   const x=open.get(key);
+   if(x&&x.k===k&&Math.abs(t-x.t)<=30){x.usd+=p*q;x.btc+=q;x.p=p;return}
+   if(x)commit(x,now);
+   open.set(key,{key,k,p,btc:q,usd:p*q,t,seen:now});
+  },
+  // OKX repeats orders that are minutes old.
+  force(key,side,p,q,t,now=Date.now()){if(now-t<300000)forced.push({key,side,p,usd:p*q,t,seen:now})},
+  wall(key,e,now=Date.now()){if(['filled','held','dodged'].includes(e.verdict)&&e.tag!=='machine')walls.push({...e,key,seen:now})},
+  read(now,min,keep=()=>true){
+   flush(now);
+   trades=trades.filter(x=>now-x.seen<300000).slice(-5000);
+   forced=forced.filter(x=>now-x.seen<300000).slice(-2000);walls=walls.filter(x=>now-x.seen<3600000).slice(-200);
+   const mine=a=>a.filter(x=>keep(x.key)),big=mine(trades).filter(x=>x.usd>=min),lost=mine(forced);
+   const net=ms=>sum(big.map(x=>now-x.seen<ms?(x.k?x.usd:-x.usd):0)),gone=side=>sum(lost.map(x=>x.side===side?x.usd:0));
+   return {age:from?now-from:0,big,forced:lost,walls:mine(walls),net1:net(60000),net5:net(300000),long:gone('long'),short:gone('short')};
+  }};
+}
+return {rungs,balance,curve,tape,holds,median,sum,layerFor};
+})();
+
+function initBook112(el,hooks){
+ const box=el('b112'),scroll=el('b112Grid'),chips=el('b112Venues'),note=el('b112Note'),list=el('b112Tape'),plot=el('b112Depth'),hint=el('b112Tip'),back=el('b112Back');
+ const LINGER=60000,SPAN=.25,names={spot:'现货',perp:'合约'},keys=Object.keys(feeds112.venues);
+ const group=key=>key.slice(0,4),label=key=>feeds112.venues[key].name+' '+names[group(key)];
+ const make=(p,tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;p?.appendChild(n);return n};
+ // One formatter per number of decimals. Making a new one each time was the most
+ // expensive part of a picture.
+ const formats=[];
+ const num=(x,d=0)=>(formats[d]??=new Intl.NumberFormat('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})).format(x);
+ const put=(n,text)=>{if(n.was!==text)n.textContent=n.was=text};
+ const wan=x=>num(x/1e4,Math.abs(x)<1e6?1:0)+' 万';
+ const sign=x=>(x>0?'+':x<0?'-':'')+wan(Math.abs(x));
+ const saved={step:10,unit:'usd',look:'merged',reach:.0025,min:50000,range:.02,off:[]};
+ try{
+  const x=JSON.parse(localStorage.getItem('book112'));
+  for(const k in saved)if(x&&typeof x[k]===typeof saved[k]&&(k!=='off'||Array.isArray(x.off)))saved[k]=x[k];
+ }catch{}
+ const keep=()=>{try{localStorage.setItem('book112',JSON.stringify(saved))}catch{}};
+ // A range reached with the wheel may not be on the list.
+ function span(){
+  const s=el('b112Range'),free=el('b112Free');
+  free.value='';s.value=String(saved.range);
+  if(!s.value){free.value=String(saved.range);free.textContent='±'+num(saved.range*100,2)+'%';s.value=free.value}
+ }
+ for(const [id,key] of [['b112Step','step'],['b112Reach','reach'],['b112Min','min'],['b112Range','range']]){
+  const s=el(id),read=()=>typeof saved[key]==='number'?+s.value:s.value;
+  s.value=String(saved[key]);
+  if(key==='range')span();
+  else if(!s.value){s.selectedIndex=0;saved[key]=read()}
+  s.onchange=()=>{saved[key]=read();keep();if(key==='step'){follow=true;pin=null}slow=0;draw()};
+ }
+ for(const [id,key] of [['b112Unit','unit'],['b112Look','look']]){
+  const all=[...el(id).children],show=()=>{for(const b of all)b.setAttribute('aria-pressed',String(b.dataset.value===saved[key]))};
+  if(!all.some(b=>b.dataset.value===saved[key]))saved[key]=all[0].dataset.value;
+  for(const b of all)b.onclick=()=>{saved[key]=b.dataset.value;keep();show();slow=0;draw()};
+  show();
+ }
+ // Twenty pictures a second are all an eye can follow. A slow device gets fewer,
+ // so that drawing never holds up the updates themselves.
+ const GAP=50,REST=1.5;
+ let due=null,drawn=0,cost=0,slow=0;
+ let active=false,paused=false,ticker=null,painter=null,hover=null,hiddenAt=0;
+ const open=new Map(); // open feeds, kept for a minute after they were last wanted
+ const finder=hedge112.finder(x=>open.get(x.key)?.rests(x.side==='sell'?1:0,x.price,x.btc)??false),tape=book112.tape((x,now)=>finder.add('trade',x.key,x.k?'buy':'sell',x.p,x.btc,x.t,now));
+ let twins={pairs:[],chance:{},age:0};
+ const enabled=()=>keys.filter(k=>!saved.off.includes(k));
+ function begin(key){
+  open.set(key,{left:0,...feeds112.feed(key,{change:soon,event:e=>{tape.wall(key,e);hooks.event(key,e);soon()},
+   trade:(k,p,q,t)=>{tape.trade(key,k,p,q,t);soon()},force:(side,p,q,t)=>{tape.force(key,side,p,q,t);soon()},
+   placed:(k,p,q,t)=>finder.add('order',key,k?'sell':'buy',p,q,t)},{span:SPAN+.01,large:hedge112.RULES.order.min})});
+  open.get(key).tick();
+ }
+ // However much arrives between two pictures, it takes one picture to show it.
+ function soon(){
+  if(due||!active||document.hidden)return;
+  due=setTimeout(()=>requestAnimationFrame(()=>{
+   due=null;
+   if(!active||document.hidden)return;
+   const from=performance.now();draw();
+   // This runs once the browser has painted, which costs as much as the drawing.
+   setTimeout(()=>{cost=.8*cost+.2*(performance.now()-from)});
+  }),Math.max(0,drawn+Math.max(GAP,REST*cost)-Date.now()));
+ }
+ function tick(){
+  const now=Date.now(),on=active?enabled():[];
+  if(document.hidden)hiddenAt||=now;else hiddenAt=0;
+  for(const [key,f] of open){
+   f.left=on.includes(key)?0:f.left||now;
+   if(f.left&&now-f.left>LINGER||hiddenAt&&now-hiddenAt>LINGER){f.stop();open.delete(key)}else f.tick();
+  }
+  if(!hiddenAt)for(const key of on)if(!open.has(key))begin(key);
+  // Trades and orders of one moment are compared here, also while the picture is paused.
+  tape.flush(now);twins=finder.read(now);
+  if(!active&&!open.size){clearInterval(ticker);ticker=null}
+ }
+ // One picture reads every book once.
+ let looks=new Map();
+ const seen=key=>{if(!looks.has(key))looks.set(key,open.get(key)?.view()??null);return looks.get(key)};
+ // Every exchange's walls. The collector has watched Binance for longer, so its
+ // record of the same order wins, and stands in when the browser gets none.
+ let found=null,foundAt=0;
+ const walls=()=>Date.now()-foundAt<200&&found?found:(foundAt=Date.now(),found=look());
+ function look(){
+  const rows=[],groups=[],servers=['spot','perp'].map(hooks.server);
+  for(const key of enabled()){
+   const venue=label(key),r=open.get(key)?.read(40),old=key.endsWith(':binance')?servers[+(group(key)==='perp')]:null;
+   const least=feeds112.venues[key].min/2,now=r&&seen(key)?.layers[0].book;
+   for(const w of r?.walls??old?.walls??[]){
+    if(w.usd<least||now&&(now[w.side==='sell'?1:0].get(w.price)??0)*w.price<least)continue; // little is left of it
+    const x=r&&old?.walls.find(o=>o.side===w.side&&o.price===w.price&&Math.abs(o.btc-w.btc)<=.3*w.btc);
+    rows.push({...w,...(x?{since:Math.min(x.since,w.since),old:x.old,eaten:Math.max(x.eaten,w.eaten),held:Math.max(x.held,w.held),moves:Math.max(x.moves,w.moves),
+     dodged:Math.max(x.dodged,w.dodged),joint:x.joint||w.joint,group:w.group??x.group,label:better(x.label,w.label)}:{}),venue,key});
+   }
+   for(const g of (r??old)?.groups??[])groups.push({...g,venue});
+   // Orders whose address is known say more than any inference. Addresses are only
+   // looked up once a minute, so what the live book no longer holds is dropped.
+   for(const w of hooks.known(key))if(book112.holds(seen(key),w.side,w.price,w.btc)!==false)rows.push({...w,venue,key});
+  }
+  const mid=axis?.mid??servers.find(Boolean)?.mid??null;
+  for(const w of rows)if(mid)w.bps=Math.abs(w.price/mid-1)*1e4;
+  // The other half of a pair, if this order was placed together with one elsewhere.
+  const pairs=mates().filter(p=>p.what==='order');
+  for(const w of rows){
+   const mine=pairs.filter(p=>[p.a,p.b].some(x=>x.key===w.key&&x.side===w.side&&x.price===w.price&&x.t>=w.since-1000)).sort((a,b)=>a.gap-b.gap);
+   const other=p=>p&&leg(p,p.a.key===w.key&&p.a.price===w.price?p.b:p.a);
+   w.hedge=other(mine.find(p=>p.kind==='opposite'))??null;w.twin=other(mine.find(p=>p.kind!=='opposite'))??null;
+  }
+  return {mid,rows:rows.sort((a,b)=>b.usd-a.usd),groups};
+ }
+ // Trades and orders that two of the chosen markets had at the same moment.
+ const mates=()=>{const on=enabled();return twins.pairs.filter(p=>on.includes(p.a.key)&&on.includes(p.b.key))};
+ const leg=(p,x)=>({kind:group(p.a.key)===group(p.b.key)?'cross':'basis',key:x.key,venue:label(x.key),side:x.side,price:x.price,btc:x.btc,usd:x.usd,gap:p.gap,off:p.off,at:x.t});
+ const pairs=()=>{
+  const list=mates().map(p=>({what:p.what,both:p.kind==='quote',opposite:p.kind==='opposite',...leg(p,p.a),own:leg(p,p.b)}));
+  return {hedges:list.filter(p=>p.opposite),same:list.filter(p=>!p.opposite),chance:twins.chance,age:twins.age};
+ };
+ // What the AI reads: the large orders and the figures next to them. A window that
+ // is not full yet, and a kind of market that is not chosen, count as unknown.
+ function facts(){
+  const now=Date.now(),on=enabled(),t=tape.read(now,saved.min,k=>on.includes(k)),live=on.filter(seen),perp=on.some(k=>group(k)==='perp');
+  const full=(ms,x)=>t.age>=ms?x:null,same=twins.age>=300000?hedge112.groups(mates()):null;
+  const count=f=>{const a=same?.filter(f);return a?{trade:a.filter(g=>g.what==='trade').length,order:a.filter(g=>g.what==='order').length}:null};
+  return {now,...walls(),live,share:book112.balance(live.map(k=>({...seen(k),name:label(k)})),saved.reach).share,
+   net1:full(60000,t.net1),net5:full(300000,t.net5),long:perp?full(300000,t.long):null,short:perp?full(300000,t.short):null,
+   same:count(g=>g.kind!=='opposite'),hedge:count(g=>g.kind==='opposite'),events:t.walls};
+ }
+ // What either side has established about an order outranks what it only waits for.
+ const rank=['machine','suspect','tested','resting','waiting','new'];
+ const better=(a,b)=>rank.indexOf(a)<rank.indexOf(b)?a:b;
+
+ // The ladder is thousands of rows long. Only those in sight exist, each keeps
+ // its price while the middle moves past it, and a scrolled ladder stays where it is.
+ const ROW=26,OVER=6,head=make(scroll,'div',null,'b112-head'),sheet=make(scroll,'div',null,'b112-sheet'),middle=make(sheet,'div',null,'b112-mid');
+ head.setAttribute('role','row');
+ let shape='',lines=[],markets=[],axis=null,marks=new Map(),size=0,follow=true,lock=-9,moved=0,owed=0,pin=null,hot=null,heads=[];
+ // Measured when the size changes and not in between, which would lay the page out again.
+ let room=600,at=0;
+ const spot=v=>v*ROW+ROW/2-room/2,measure=()=>{room=Math.max(ROW,scroll.clientHeight-head.offsetHeight);if(axis){settle(Date.now());paint()}};
+ const move=y=>{scroll.scrollTop=y;lock=at=Math.max(0,Math.min(y,(2*size+1)*ROW-room))};
+ new ResizeObserver(measure).observe(scroll);
+ function skeleton(on){
+  const key=on.join()+saved.unit+saved.look;
+  if(key===shape)return;
+  shape=key;markets=on;head.replaceChildren();for(const n of lines)n.el.remove();lines=[];
+  scroll.dataset.look=saved.look;
+  const apart=saved.look==='apart',wide=on.map(k=>(feeds112.venues[k].name.length>9?74:58)+(apart?16:0));
+  scroll.style.setProperty('--cells',wide.map(w=>apart?`minmax(${w}px,1fr)`:w+'px').join(' ')||'0px');
+  scroll.style.setProperty('--sum',wide.reduce((a,b)=>a+b,0)+'px');
+  const cell=(text,cls,small)=>{const n=make(head,'div',text,cls);n.setAttribute('role','columnheader');if(small)make(n,'small',small);return n};
+  const unit=saved.unit==='usd'?'万美元':'BTC';
+  cell('价格','b112-price');cell('合计','',unit);cell('累计','','从现价起');
+  const bar=cell('各所占多少','b112-bar');make(bar,'small','深色现货，浅色合约');
+  const big=cell('大单','b112-mark');make(big,'small','粗体数字是所在市场');
+  heads=on.map((k,j)=>{
+   const n=cell(feeds112.venues[k].name,'b112-venue',names[group(k)]);n.dataset.group=group(k);
+   n.far=make(n,'small');n.title='只突出 '+label(k)+' 的部分。下面是按现在的档距，它的公开盘口能看到离中间价多远。';
+   n.onpointerenter=e=>{if(e.pointerType==='mouse'){hot=j;paint()}};n.onpointerleave=e=>{if(e.pointerType==='mouse'){hot=null;paint()}};
+   n.onclick=()=>{hot=hot===j&&!matchMedia('(hover:hover)').matches?null:j;paint()};
+   return n;
+  });
+ }
+ function line(){
+  const n=make(sheet,'div',null,'b112-row'),cell=cls=>{const c=make(n,'div',null,cls);c.setAttribute('role','cell');return c};n.setAttribute('role','row');
+  const x={el:n,price:cell('b112-price'),btc:cell(),total:cell(),bar:cell('b112-bar'),mark:cell('b112-mark')};
+  x.fill=make(x.bar,'i');x.edge=make(x.bar,'span');x.cells=markets.map(()=>cell('b112-venue'));
+  return x;
+ }
+ const style=(n,key,value)=>{const k='s'+key;if(n[k]!==value)n.style[key]=n[k]=value};
+ const as=(n,value)=>{if(n.cls!==value)n.className=n.cls=value};
+ const amount=(btc,p)=>{
+  const x=saved.unit==='usd'?btc*p/1e4:btc;
+  return !x?'0':num(x,x<(saved.unit==='usd'?100:10)?1:0);
+ };
+ // Offers red, bids green, spot darker than futures. One market can be singled out.
+ const tints={ask:{spot:'#e795b0',perp:'#f6cfdb'},bid:{spot:'#7cc7b1',perp:'#c3e8dd'}},rgb={ask:'182,31,80',bid:'0,116,95'};
+ function strip(x,k,most,full){
+  const out=[],sum=`linear-gradient(90deg,${k?'#fbeff3':'#edf7f3'} ${(100*x.total/full).toFixed(1)}%,transparent 0)`;let at=0;
+  for(const [side,cells] of [[k?'ask':'bid',x.cells],[k?'bid':'ask',x.wrong]])cells.forEach((q,j)=>{
+   if(!q)return;
+   const w=100*q/most,c=hot==null?tints[side][group(markets[j])]:hot===j?`rgb(${rgb[side]})`:'#e9eef3';
+   out.push(`${c} ${at.toFixed(2)}% calc(${(at+w).toFixed(2)}% - 1px)`,`transparent 0 ${(at+w).toFixed(2)}%`);at+=w;
+  });
+  return out.length?`linear-gradient(90deg,${out.join()},transparent 0),${sum}`:sum;
+ }
+ function paint(){
+  const r=axis;
+  if(!r||!markets.length)return;
+  const top=at,from=Math.max(0,Math.floor(top/ROW)-OVER),to=Math.min(2*r.n,Math.ceil((top+room)/ROW)+OVER);
+  // A row keeps its element for as long as it is in sight, whatever the middle does.
+  const slots=Math.max(lines.length,to-from+3);
+  while(lines.length<slots)lines.push(line());
+  const rows=[],wide=saved.look==='apart';
+  for(let v=from;v<=to;v++)if(v!==r.n){const k=v<r.n?1:0,i=k?r.n-1-v:v-r.n-1;rows.push({v,k,i,at:k?r.first[1]+i:r.first[0]-i,...r.row(k,i)})}
+  const most=Math.max(...rows.map(x=>x.btc+x.other),1e-9),peak=Math.max(...rows.flatMap(x=>x.cells.map((c,j)=>(c||0)+x.wrong[j])),1e-9);
+  const edge=[0,1].map(k=>r.find(r.mid*(1+(k?1:-1)*saved.reach))[1]),full=Math.max(...rows.map(x=>x.total),1e-9),within=num(saved.reach*100,2)+'% 内 ',used=new Set(),digits=saved.step<1?1:0;
+  for(const x of rows){
+   const slot=(x.at%slots+slots)%slots,n=lines[slot],side=x.k?'ask':'bid',half=x.i===edge[x.k];used.add(slot);n.at=x.at;
+   style(n.el,'transform',`translateY(${x.v*ROW}px)`);style(n.el,'visibility','visible');
+   as(n.el,'b112-row b112-'+side+(half?' b112-half':'')+(pin===x.at?' b112-pin':''));
+   put(n.price,num(x.price,digits));put(n.btc,x.cells.every(c=>c===null)?'—':amount(x.btc,x.price));put(n.total,(x.part?'≥ ':'')+amount(x.total,x.price));
+   if(!wide)style(n.fill,'background',strip(x,x.k,most,full));
+   put(n.edge,half?within+(x.part?'≥ ':'')+amount(x.total,x.price):'');mark(n.mark,marks.get(x.at));
+   n.cells.forEach((c,j)=>{
+    const q=x.cells[j],other=x.wrong[j],live=views[j],mine=other>(q||0)?other:q,tone=other>(q||0)?(x.k?'bid':'ask'):side,none=mine===null;
+    put(c,none?(!live?'':x.i===r.known[j][x.k]?'没有数据':'—'):amount(mine,x.price));
+    as(c,'b112-venue'+(none&&live?' b112-none':!mine?' b112-zero':'')+(hot===j?' b112-hot':'')+(marks.get(x.at)?.some(o=>o.key===markets[j])?' b112-has':''));
+    const part=mine?mine/peak:0;
+    style(c,'background',!part?'':wide?`linear-gradient(90deg,${tints[tone][group(markets[j])]} ${(100*part).toFixed(1)}%,transparent 0)`:`rgba(${rgb[tone]},${(Math.round(25*part)/50).toFixed(2)})`);
+   });
+  }
+  lines.forEach((n,i)=>{if(!used.has(i))style(n.el,'visibility','hidden')});
+  back.hidden=follow;
+  if(!follow)put(back,(top>spot(r.n)?'↑':'↓')+' 回到现价 '+num(r.mid));
+ }
+ let views=[],sync=[];
+ // Rows are added and dropped as the middle moves. A reader who scrolled away
+ // keeps the same prices in sight, but never against a scroll that is under way.
+ function settle(now){
+  if(size!==axis.n){size=axis.n;sheet.style.height=(2*size+1)*ROW+'px';middle.style.transform=`translateY(${size*ROW}px)`}
+  if(owed&&!follow&&now-moved>150){move(at+owed*ROW);owed=0}
+  if(follow){owed=0;const want=Math.round(spot(size));if(Math.abs(at-want)>1)move(want)}
+ }
+ let frame=0;
+ scroll.addEventListener('scroll',()=>{
+  // Sticky prices cost a layer each, so they only stick while they have to.
+  scroll.classList.toggle('b112-aside',scroll.scrollLeft>0);
+  if(!axis||Math.abs(scroll.scrollTop-lock)<=1)return;
+  lock=-9;at=scroll.scrollTop;moved=Date.now();follow=Math.abs(at-spot(size))<ROW;
+  frame||=requestAnimationFrame(()=>{frame=0;paint()});
+ },{passive:true});
+ back.onclick=()=>{follow=true;settle(Date.now());paint();scroll.focus({preventScroll:true})};
+ function go(price){
+  if(!axis)return;
+  const [k,i]=axis.find(price),row=Math.min(size-1,i);
+  follow=false;owed=0;move(Math.round(spot(k?size-1-row:size+1+row)));
+  pin=k?axis.first[1]+row:axis.first[0]-row;slow=0;draw();
+ }
+ // A row that was clicked stays marked at its price, here and in the depth chart.
+ sheet.onclick=e=>{
+  const n=lines.find(n=>n.el.contains(e.target));
+  if(n){pin=pin===n.at?null:n.at;slow=0;draw()}
+ };
+ function draw(){
+  if(!active)return;
+  const now=drawn=Date.now(),on=enabled();looks=new Map();
+  status(on);
+  if(paused)return;
+  views=on.map(key=>{const v=seen(key);return v&&{...v,name:label(key),key,group:group(key)}});
+  const live=views.filter(Boolean),late=now-slow>=Math.max(200,4*cost);
+  if(late){slow=now;sync=hedge112.groups(mates());tapeList(now,on)}
+  if(!live.length){
+   put(note,on.length?'正在连接交易所…':'至少选一个市场。');scroll.classList.add('b112-wait');
+   // Another selection has nothing in common with what is still on the screen.
+   if(on.join()!==markets.join()){skeleton(on);axis=null;follow=back.hidden=true}
+   return;
+  }
+  scroll.classList.toggle('b112-wait',false);
+  skeleton(on);
+  const was=axis,rows=was&&was.step===saved.step?was.n:Math.ceil(live[0].mid*SPAN/saved.step);
+  axis=book112.rungs(views,saved.step,rows);
+  if(was&&was.step===axis.step)owed+=axis.first[1]-was.first[1];
+  settle(now);
+  if(late){
+   marks=new Map();
+   const list=walls();
+   for(const w of list.rows){const [k,i]=axis.find(w.price),at=k?axis.first[1]+i:axis.first[0]-i;if(marks.has(at))marks.get(at).push(w);else marks.set(at,[w])}
+   // Orders one program placed on several exchanges, for as long as they rest there.
+   for(const g of sync)if(g.what==='order'&&now-g.seen<120000)for(const x of g.parts){
+    const [k,i]=axis.find(x.price),at=k?axis.first[1]+i:axis.first[0]-i,here=marks.get(at)??[];
+    if(here.some(w=>w.key===x.key&&w.side===x.side&&w.price===x.price)||!book112.holds(seen(x.key),x.side,x.price,x.btc))continue;
+    marks.set(at,[...here,{...x,venue:label(x.key),since:x.t,label:'machine',said:g.kind==='opposite'?'疑似对冲':'几所同单',ground:proof(g)}]);
+   }
+   share(live);depth(live,list);
+  }
+  paint();
+  const mids=g=>live.filter(v=>v.group===g).map(v=>v.mid),[s,p]=['spot','perp'].map(g=>book112.median(mids(g))),all=live.map(v=>v.mid);
+  put(middle,'中间价 '+num(axis.mid,1)+(s&&p?'　合约比现货'+(p<s?'低 ':'高 ')+num(Math.abs(p-s),1)+' 美元':'')+(all.length>1?'　各所最多相差 '+num(Math.max(...all)-Math.min(...all),1)+' 美元':''));
+  put(note,paused?'已暂停':'行情一到就更新');
+  hooks.drawn();
+ }
+ function share(live){
+  const b=book112.balance(live,saved.reach),pct=num(saved.reach*100,2)+'%',mid=axis.mid;
+  put(el('b112Share'),b.share==null?'—':num(100*b.share)+'%');
+  put(el('b112ShareNote'),b.share==null?'没有市场看得到上下 '+pct:'上下 '+pct+' 内，买 '+wan(b.buy*mid)+'美元，卖 '+wan(b.sell*mid)+'美元'+(b.left.length?'。'+b.left.join('、')+'看不到这么远，没算':''));
+  el('b112ShareBar').style.width=(100*(b.share??.5)).toFixed(1)+'%';
+ }
+ function mark(n,rows){
+  let text='',tone='',title='';
+  if(rows){
+   const [a]=rows,[said,t,brief]=hooks.labels[a.label];
+   text='◆ '+num(a.usd/1e4)+' 万 '+(a.hedge?'疑似对冲':a.said??brief??said)+' · '+hooks.span(Date.now()-a.since)+(rows.length>1?' +'+(rows.length-1):'');
+   tone=a.label==='machine'?'machine':t;
+   title=rows.map(x=>x.venue+' '+num(x.price,Number.isInteger(x.price)?0:2)+'，'+wan(x.usd)+'美元，挂了'+(x.old?'至少 ':' ')+hooks.span(Date.now()-x.since)+'，'+(x.said??hooks.labels[x.label][0])+'，'+hooks.why(x)).join('\n');
+  }
+  put(n,text);
+  if(n.tone!==tone)n.dataset.tone=n.tone=tone;
+  if(n.tip!==title)n.title=n.tip=title;
+ }
+ for(const g of ['spot','perp']){
+  const p=make(chips,'div',null,'b112-group');make(p,'b',names[g]);
+  for(const key of keys.filter(k=>group(k)===g)){
+   const b=make(p,'button');b.type='button';b.dataset.key=key;make(b,'i');make(b,'span',feeds112.venues[key].name);make(b,'small');
+   b.onclick=()=>pick(saved.off.includes(key)?saved.off.filter(k=>k!==key):[...saved.off,key]);
+  }
+ }
+ function pick(off){saved.off=off;keep();shape='';slow=foundAt=0;tick();draw();hooks.drawn()}
+ const sets={all:()=>[],spot:()=>keys.filter(k=>group(k)==='perp'),perp:()=>keys.filter(k=>group(k)==='spot'),flip:()=>enabled()};
+ for(const b of el('b112Sets').children)b.onclick=()=>pick(sets[b.dataset.set]());
+ function status(on){
+  for(const b of el('b112Sets').children)if(b.dataset.set!=='flip')b.setAttribute('aria-pressed',String(String(sets[b.dataset.set]())===String(keys.filter(k=>!on.includes(k)))));
+  for(const b of chips.querySelectorAll('button')){
+   const key=b.dataset.key,v=seen(key),state=!on.includes(key)?'off':v?v.quiet>2500?'slow':'live':open.get(key)?.failed()?'down':'wait';
+   if(b.dataset.state!==state)b.dataset.state=state;
+   b.setAttribute('aria-pressed',String(state!=='off'));
+   put(b.children[2],state==='slow'?num(v.quiet/1000)+' 秒没更新':state==='down'?'连不上':state==='wait'?'连接中':'');
+  }
+ }
+ // What makes a group look like one program: who, where, how far apart.
+ const proof=g=>g.parts.map(x=>label(x.key)+' '+num(x.price,Number.isInteger(x.price)?0:1)+(g.what==='trade'?' 主动':' 挂')+(x.side==='buy'?'买':'卖')).join('，')+'，前后 '+num(g.gap)+' 毫秒，数量'+(g.off?'相差 '+num(g.off*100,2)+'%':'完全一样');
+ const title=g=>{
+  const way=g.parts[0].side==='buy'?'买':'卖',trade=g.what==='trade';
+  return g.kind==='opposite'?'疑似对冲'+(trade?'成交':'挂单'):g.kind==='quote'?'几所同时两边挂':'几所同时'+(trade?'主动'+way:'挂'+way+'单');
+ };
+ function machines(){
+  const same=sync.filter(g=>g.kind!=='opposite'),against=sync.filter(g=>g.kind==='opposite'),by=a=>'成交 '+a.filter(g=>g.what==='trade').length+' 组，挂单 '+a.filter(g=>g.what==='order').length+' 组';
+  put(el('b112Sync'),same.length+' 组');put(el('b112SyncNote'),same.length?by(same):twins.age<300000?'刚打开，还在积累样本':'');
+  const all=['trade','order'].map(k=>twins.chance[k]?.opposite).filter(Boolean),n=book112.sum(all.map(x=>x.n)),luck=book112.sum(all.map(x=>x.luck));
+  put(el('b112Hedge'),against.length?against.length+' 组':'没认出来');
+  put(el('b112HedgeNote'),against.length?by(against):twins.age<300000?'刚打开，还在积累样本':'近 '+hooks.span(twins.age)+'反向同量 '+n+' 组，只靠碰巧也会有约 '+num(luck,luck<10?1:0)+' 组');
+ }
+ let kind='all';
+ for(const b of el('b112Kinds').children)b.onclick=()=>{
+  kind=b.dataset.kind;for(const x of el('b112Kinds').children)x.setAttribute('aria-pressed',String(x===b));slow=0;draw();
+ };
+ function tapeList(now,on){
+  const mine=g=>{const a=on.filter(k=>!g||group(k)===g);return x=>a.includes(x)};
+  const t=tape.read(now,saved.min,mine()),short=t.age<295000?'（只有 '+hooks.span(Math.max(1000,t.age))+'）':'';
+  const tone=x=>x>0?'o112-up':x<0?'o112-down':'',both=['spot','perp'].every(g=>on.some(k=>group(k)===g));
+  const parts=both?['spot','perp'].map(g=>[names[g],tape.read(now,saved.min,mine(g))]):[];
+  for(const [id,key] of [['b112Net1','net1'],['b112Net5','net5']]){
+   put(el(id),sign(t[key]));el(id).className=tone(t[key]);
+   put(el(id+'By'),parts.map(([name,x])=>name+' '+sign(x[key])).join('\n'));
+  }
+  put(el('b112Net5Name'),'近 5 分钟净主动买入'+short);
+  el('b112Forced').hidden=!on.some(k=>group(k)==='perp');
+  put(el('b112Long'),wan(t.long));put(el('b112Short'),wan(t.short));
+  const clock=x=>new Date(x+28800000).toISOString().slice(11,19),price=x=>num(x,Number.isInteger(x)?0:1);
+  const rows=[
+   ...kind==='all'||kind==='trade'?t.big.map(x=>({t:x.t,cls:x.k?'up':'down',what:x.k?'主动买':'主动卖',...x})):[],
+   ...kind==='all'||kind==='force'?t.forced.filter(x=>kind==='force'||x.usd>=saved.min).map(x=>({cls:x.side==='short'?'up':'down',what:x.side==='long'?'多单强平':'空单强平',...x})):[],
+   ...kind==='all'||kind==='wall'?t.walls.map(x=>({cls:x.side==='buy'?'up':'down',what:(x.side==='buy'?'买单':'卖单')+hooks.results[x.verdict][0],p:x.price,...x})):[]
+   ,...sync.filter(g=>kind==='pair'||kind==='all'&&g.kind==='opposite').map(g=>({t:g.t,cls:g.kind==='same'?g.parts[0].side==='buy'?'up':'down':'both',what:title(g),usd:g.parts[0].usd,btc:g.parts[0].btc,ids:g.parts.length,said:proof(g)}))
+  ].sort((a,b)=>b.t-a.t).slice(0,60);
+  machines();
+  const key=rows.map(x=>[x.t,x.key,x.usd|0,x.ids].join()).join('|');
+  if(list.dataset.key===key)return;
+  list.dataset.key=key;list.replaceChildren();
+  if(!rows.length)return void make(list,'li',kind==='force'?'还没收到强平。':kind==='pair'?'还没有几所同时、同量的记录。刚打开时要先积累几分钟，才分得出是不是碰巧。':'还没有达到门槛的记录。','o112-note');
+  for(const x of rows){
+   const li=make(list,'li');
+   make(li,'time',clock(x.t));make(li,'b',x.what,'o112-'+x.cls);
+   if(x.said){make(li,'span',num(x.btc,3)+' BTC');make(li,'span',wan(x.usd));make(li,'p',x.said);continue}
+   make(li,'span',price(x.p));make(li,'span',wan(x.usd));make(li,'small',label(x.key).replace(/^(Coinbase|Kraken|Upbit|Hyperliquid) .*/,'$1'));
+  }
+ }
+ // The depth chart stands upright, prices run the same way as in the ladder.
+ const W=100,H=1000,ns='http://www.w3.org/2000/svg';
+ const svg=(p,tag,a)=>{const n=document.createElementNS(ns,tag);for(const k in a)n.setAttribute(k,a[k]);p.appendChild(n);return n};
+ let art;
+ const zoom=x=>{saved.range=+Math.min(SPAN,Math.max(.0025,x)).toFixed(4);keep();span();slow=0;draw()};
+ function depth(live,found){
+  const mid=axis.mid,range=saved.range,c=book112.curve(live,range,120),n=c.buy.length-1,top=Math.max(c.buy[n],c.sell[n],1e-9)*1.08;
+  const y=i=>H/2-i/n*H/2,x=v=>v/top*W,place=price=>50-50*(price/mid-1)/range;
+  if(!art){
+   const tags=make(el('b112Plot'),'div',null,'b112-tags');
+   art={bid:svg(plot,'path',{class:'b112-bidarea'}),ask:svg(plot,'path',{class:'b112-askarea'}),
+    lines:[0,1].map(()=>svg(plot,'line',{class:'b112-cross',x1:0,x2:W})),tags,seen:make(tags,'i',null,'b112-window'),pin:make(tags,'i',null,'b112-pinned'),
+    ticks:[1,.5,0,-.5,-1].map(f=>{const t=make(tags,'span');t.style.top=50-50*f+'%';return [f,t]}),walls:[0,1].map(()=>{const b=make(tags,'button');b.type='button';return b})};
+   const at=e=>{const r=plot.getBoundingClientRect();return 1-2*(e.clientY-r.top)/r.height};
+   plot.onpointermove=e=>{hover=Math.abs(at(e));slow=0;soon()};
+   plot.onpointerleave=()=>{hover=null;slow=0;soon()};
+   plot.onclick=e=>go(axis.mid*(1+at(e)*saved.range));
+   plot.ondblclick=()=>zoom(.02);
+   plot.addEventListener('wheel',e=>{if(!e.deltaY)return;e.preventDefault();zoom(saved.range*(e.deltaY>0?1.15:1/1.15))},{passive:false});
+  }
+  const area=(a,s,end)=>'M0,'+y(0)+a.slice(0,end+1).map((v,i)=>'L'+x(v).toFixed(1)+','+y(s*i).toFixed(1)).join('')+'L0,'+y(s*end)+'Z';
+  art.bid.setAttribute('d',area(c.buy,-1,c.seen[0]));art.ask.setAttribute('d',area(c.sell,1,c.seen[1]));
+  for(const [f,t] of art.ticks)put(t,num(mid*(1+f*range)));
+  // What the ladder shows now, the marked row, and the largest order on either
+  // side that does not come from a machine.
+  const line=(node,price)=>{const p=place(price);node.hidden=!(p>=0&&p<=100);if(!node.hidden)style(node,'top',p.toFixed(2)+'%')};
+  const price=v=>(v<size?axis.first[1]+size-1-v:axis.first[0]-(v-size-1))*axis.step;
+  const [a,b]=[at/ROW,(at+room)/ROW].map(v=>Math.max(0,Math.min(100,place(price(v)))));
+  style(art.seen,'top',a.toFixed(2)+'%');style(art.seen,'height',Math.max(.4,b-a).toFixed(2)+'%');
+  if(pin==null)art.pin.hidden=true;else line(art.pin,pin*axis.step);
+  ['sell','buy'].forEach((side,i)=>{
+   const node=art.walls[i],w=found.rows.find(w=>w.side===side&&w.label!=='machine'&&Math.abs(w.price/mid-1)<=range);
+   node.hidden=!w;
+   if(!w)return;
+   line(node,w.price);put(node,'◆ '+num(w.usd/1e4)+' 万');node.dataset.side=side;node.onclick=()=>go(w.price);
+   node.title=(side==='buy'?'最大买单 ':'最大卖单 ')+w.venue+' '+num(w.price);
+  });
+  const i=hover==null?n:Math.max(1,Math.min(n,Math.round(hover*n))),d=i/n*range;
+  art.lines.forEach((l,k)=>{const at=y(k?i:-i);l.setAttribute('y1',at);l.setAttribute('y2',at);l.style.display=hover==null?'none':''});
+  put(hint,'离中间价 '+num(d*100,2)+'% 以内：买单 '+wan(c.buy[i]*mid)+'美元（到 '+num(mid*(1-d))+'），卖单 '+wan(c.sell[i]*mid)+'美元（到 '+num(mid*(1+d))+'）'+
+   (c.short.length?'。看不到这么远的：'+c.short.map(([name,r])=>name+' '+num(r*100,2)+'%').join('，')+'，再往外的没有算进去':''));
+  for(const [j,k] of markets.entries()){const v=views[j],l=v&&book112.layerFor(v,saved.step),near=v&&l&&Math.min(1-l.lo/v.mid,l.hi/v.mid-1);put(heads[j].far,near==null?'':near>=SPAN?'±25%':'±'+num(near*100,near<.01?2:1)+'%')}
+ }
+ const whole=el('b112Full');
+ whole.hidden=!document.fullscreenEnabled;
+ whole.onclick=()=>document.fullscreenElement?document.exitFullscreen():box.requestFullscreen().catch(()=>{});
+ document.addEventListener('fullscreenchange',()=>put(whole,document.fullscreenElement===box?'退出全屏':'全屏'));
+ el('b112Pause').onclick=()=>{paused=!paused;put(el('b112Pause'),paused?'继续':'暂停');el('b112Pause').setAttribute('aria-pressed',String(paused));slow=0;draw()};
+ return {
+  walls,pairs,facts,
+  groups:()=>['spot','perp'].filter(g=>enabled().some(k=>group(k)===g)),
+  show(on){
+   active=on;box.hidden=!on;
+   clearInterval(painter);painter=null;
+   if(!on)return;
+   follow=true;slow=0;ticker??=setInterval(tick,200);tick();draw();
+   // The clock parts, such as ages and net flow, move on even when nothing arrives.
+   painter=setInterval(()=>{if(!document.hidden&&Date.now()-drawn>=500)draw()},500);
+  }};
+}
