@@ -225,13 +225,14 @@ test('without the service the page keeps asking, politely, and only while somebo
 });
 
 test('the picture names the markets that are missing and says nothing of an AI',()=>{
- const c=vm.createContext({URL});vm.runInContext(read('js/shot116.js')+'\nglobalThis.shot116=shot116',c);
+ const c=vm.createContext({URL});vm.runInContext(read('js/live115.js')+'\n'+read('js/shot116.js')+'\nglobalThis.shot116=shot116',c);
  const said=[],pen=new Proxy({},{get:(o,k)=>k==='measureText'?t=>({width:20*t.length}):k==='fillText'?t=>said.push(String(t)):()=>{},set:()=>true}),canvas={getContext:()=>pen};
- const row=price=>({price,home:[1,2],cross:[0,1],sum:'15.0',total:'≥ 40'});
- c.shot116.draw({at:Date.UTC(2026,11,25,21,30,7),mid:50000,spread:'',step:10,unit:'usd',venues:[{group:'spot',name:'Kraken',state:'live'},{group:'perp',name:'Bybit',state:'down'}],rows:[[row(49990)],[row(50010)]],
-  orders:[{key:'spot:kraken',venue:'Kraken 现货',side:'sell',price:50400,usd:1.3e7,bps:80,tag:'未考验',age:'≥ 1 分钟'}],stats:[['近 1 分钟净主动买入','+20.0 万']]},null,canvas);
+ // 1,000 dollars in every ten dollars from 48,000 to 52,000, a tenth less a minute before.
+ const book=q=>({key:'spot:kraken',name:'Kraken',x:{mid:50010,from:48000,to:52000,buy:Array.from({length:400},(_,i)=>i<201?q:0),sell:Array.from({length:400},(_,i)=>i<201?0:q)}}),at=Date.UTC(2026,11,25,21,30,7);
+ c.shot116.draw({at,books:[book(1e4)],before:{at:at-60000,books:[book(9e3)]},venues:[{group:'spot',name:'Kraken',used:true},{group:'spot',name:'Upbit',used:false},{group:'perp',name:'Bybit',used:false}],
+  orders:[{key:'spot:kraken',venue:'Kraken 现货',side:'sell',price:50400,usd:1.3e7,tag:'未考验'}]},null,canvas);
  assert.deepEqual([canvas.width,canvas.height],[3200,1800]);
- for(const t of ['2026-12-26 05:30:07 GMT+8','算入：现货 Kraken','没连上，没算入：合约 Bybit','卖 50,400','1,300 万美元','下方没有机器单以外的大单','@PhyrexNi'])assert.ok(said.includes(t),t);
- assert.ok(!said.some(t=>/AI|当前总结/.test(t)));
+ for(const t of ['2026-12-26 05:30:07 GMT+8','Kraken','没算入：Upbit','合约没连上：Bybit','一所现货挂单，每档 500 美元','和 1 分钟前比','50,500–51,000','50.0','买卖均衡','+5.0','卖单合计','150.00 万','$50,500–52,000','卖 50,400','1,300 万','下方没有机器单以外的大单','@PhyrexNi'])assert.ok(said.includes(t),t+' in '+said.join('|'));
+ assert.ok(!said.some(t=>/AI|当前总结|NaN|undefined/.test(t)));
  assert.match(read('index.html'),/id="s116Png"/);
 });

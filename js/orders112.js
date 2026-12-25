@@ -96,7 +96,7 @@ function initOrders112(){
  const say=text=>{note.textContent=text;clearTimeout(gone);gone=setTimeout(()=>{note.textContent=''},8000)};
  png.onclick=async()=>{
   const s=book.shot();
-  if(!s)return say('行情还没到，稍后再点');
+  if(!s)return say('现货盘口还没到，稍后再点');
   png.disabled=true;
   let ok=false;try{ok=await shot116.save(shot116.draw(s),shot116.file(s))}catch(error){console.error(error)}
   png.disabled=false;say(ok?'已保存 '+clock(s.at)+' 的画面':'图没有生成，请再点一次');

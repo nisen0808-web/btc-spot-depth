@@ -255,6 +255,7 @@ function initBook112(el,hooks){
   // Trades and orders of one moment are compared here, also while the picture is paused.
   const up=since(on);for(const x of up)if(!first.has(x.key))first.set(x.key,x.t);
   tape.flush(now);twins=finder.read(now,up.length>1);
+  if(active&&!paused)remember(now,on);
   if(!active&&!wanted.size&&!open.size){clearInterval(ticker);ticker=null}
  }
  // One picture reads every book once.
@@ -617,28 +618,33 @@ function initBook112(el,hooks){
  // On a phone the settings would fill the first screen, so they fold away.
  const more=el('b112More');
  more.onclick=()=>{const on=box.classList.toggle('b112-open');put(more,on?'收起':'设置');more.setAttribute('aria-expanded',String(on))};
+ // What one market's book holds in every ten dollars. Upbit's market in dollars takes
+ // part, as in the snapshots, because its market in won ends close to the price.
+ const tens=key=>{const f=open.get(key);return live115.steps(key==='spot:upbit'?f?.beside():f?.view())};
+ const counted=on=>on.map(key=>({key,name:feeds112.venues[key].name,x:tens(key)})).filter(b=>b.x);
+ // The spot markets make the table of the picture, futures only if no spot is chosen.
+ const table=on=>{const spot=on.filter(k=>group(k)==='spot');return spot.length?spot:on};
+ // A look at them every five seconds, so that there is something to compare with.
+ const EVERY=5000,BACK=60000,LEAST=10000;let past=[];
+ function remember(now,on){
+  if(past.length&&now-past.at(-1).at<EVERY)return;
+  past=past.filter(x=>now-x.at<=BACK+3*EVERY);past.push({at:now,books:counted(table(on))});
+ }
  // One moment for a picture or a report, read in one go. Nothing in it changes later,
- // so whatever is made from it belongs together. The figures are the page's own words.
- // While the page is paused it is the moment that is on the screen.
- const NEAR=8;let still=null;
+ // so whatever is made from it belongs together. While the page is paused it is the
+ // moment that is on the screen.
+ let still=null;
  function shot(){
   if(paused)return still;
   if(!active)return null;
   slow=foundAt=0;draw();
   if(!views.some(Boolean))return null;
-  const on=markets,read=facts(),said=id=>el(id).textContent,both=cells=>['spot','perp'].map(g=>book112.sum(cells.filter((_,j)=>group(on[j])===g)));
-  const row=(k,i)=>{
-   const x=axis.row(k,i),none=x.cells.every(c=>c===null);
-   return {price:x.price,home:both(x.cells),cross:both(x.wrong),sum:none?'—':(x.thin.includes(true)?'≥ ':'')+amount(x.btc,x.price),total:(x.part?'≥ ':'')+amount(x.total,x.price)};
-  };
+  const on=markets,read=facts(),books=counted(table(on)),used=new Set(books.map(b=>b.key)),off=x=>Math.abs(read.now-BACK-x.at);
+  if(!books.length)return null;
+  const before=past.filter(x=>read.now-x.at>=LEAST&&books.every(b=>x.books.some(o=>o.key===b.key))).sort((a,b)=>off(a)-off(b))[0]??null;
   const tag=w=>{const [name,,brief]=hooks.labels[w.label];return w.hedge?'疑似对冲':w.label==='known'?'已知地址':brief??name};
-  return {at:read.now,mid:axis.mid,spread:middle.textContent.split('　').slice(1).join('　'),step:axis.step,unit:saved.unit,
-   venues:on.map(key=>({group:group(key),name:feeds112.venues[key].name,state:state(key,on)})),
-   rows:[0,1].map(k=>Array.from({length:Math.min(NEAR,axis.n)},(_,i)=>row(k,i))),
-   orders:read.rows.filter(w=>w.label!=='machine').map(w=>({key:w.key,venue:w.venue,side:w.side,price:w.price,usd:w.usd,bps:w.bps,tag:tag(w),age:(w.old?'≥ ':'')+hooks.span(Math.max(1000,read.now-w.since))})),
-   stats:[['买盘占比（上下 '+num(saved.reach*100,2)+'%）',said('b112Share')],[said('b112Net1Name'),said('b112Net1')],[said('b112Net5Name'),said('b112Net5')],
-    on.some(k=>group(k)==='perp')?['近 5 分钟强平','多 '+said('b112Long')+'　空 '+said('b112Short')]:null,['近 5 分钟几所同时同量',said('b112Sync')],['近 5 分钟疑似对冲',said('b112Hedge')]].filter(Boolean),
-   facts:read};
+  return {at:read.now,books,before,venues:on.map((key,j)=>({group:group(key),name:feeds112.venues[key].name,used:table(on).includes(key)?used.has(key):!!views[j]})),
+   orders:read.rows.filter(w=>w.label!=='machine').map(w=>({key:w.key,venue:w.venue,side:w.side,price:w.price,usd:w.usd,tag:tag(w)})),facts:read};
  }
  el('b112Pause').onclick=()=>{if(!paused)still=shot();paused=!paused;put(el('b112Pause'),paused?'继续':'暂停');el('b112Pause').setAttribute('aria-pressed',String(paused));slow=0;draw()};
  theme?.on(()=>{if(active){slow=0;draw()}});
