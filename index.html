@@ -19,34 +19,39 @@
 <meta name="twitter:title" content="BTC 订单簿与大单 · 实时盘口、历史挂单、合约清算">
 <meta name="twitter:description" content="十个市场的 BTC 现货和合约挂单，行情一到就更新。另有历史挂单和合约清算两个标签，可以按分钟回看。">
 <meta name="twitter:image" content="https://nisen0808-web.github.io/btc-spot-depth/share-card.png">
-<link rel="stylesheet" href="./styles/site.css?v=113">
-<link rel="stylesheet" href="./styles/orders112.css?v=114">
-<link rel="stylesheet" href="./styles/book112.css?v=114">
-<link rel="stylesheet" href="./styles/book-lens.css?v=113">
-<link rel="stylesheet" href="./styles/wall-history.css?v=113">
-<link rel="stylesheet" href="./styles/comments.css?v=113">
-<link rel="stylesheet" href="./styles/brief106.css?v=113">
-<link rel="stylesheet" href="./styles/link106.css?v=113">
-<link rel="stylesheet" href="./styles/day110.css?v=113">
-<link rel="stylesheet" href="./styles/fast86.css?v=113">
-<link rel="stylesheet" href="./styles/page113.css?v=114">
-<script src="./js/tab113.js?v=113"></script>
-<script defer src="./js/walls112.js?v=113"></script>
-<script defer src="./js/feeds112.js?v=114"></script>
-<script defer src="./js/hedge112.js?v=113"></script>
-<script defer src="./js/book112.js?v=114"></script>
-<script defer src="./js/whales112.js?v=113"></script>
-<script defer src="./js/owners112.js?v=113"></script>
-<script defer src="./js/records113.js?v=113"></script>
-<script defer src="./js/orders112.js?v=114"></script>
-<script defer src="./js/minute90.js?v=113"></script>
-<script defer src="./js/fast86.js?v=113"></script>
-<script type="module" src="./js/page113.js?v=114"></script>
+<link rel="stylesheet" href="./styles/site.css?v=115">
+<link rel="stylesheet" href="./styles/orders112.css?v=115">
+<link rel="stylesheet" href="./styles/book112.css?v=115">
+<link rel="stylesheet" href="./styles/book-lens.css?v=115">
+<link rel="stylesheet" href="./styles/wall-history.css?v=115">
+<link rel="stylesheet" href="./styles/comments.css?v=115">
+<link rel="stylesheet" href="./styles/brief106.css?v=115">
+<link rel="stylesheet" href="./styles/link106.css?v=115">
+<link rel="stylesheet" href="./styles/day110.css?v=115">
+<link rel="stylesheet" href="./styles/fast86.css?v=115">
+<link rel="stylesheet" href="./styles/page113.css?v=115">
+<link rel="stylesheet" href="./styles/night115.css?v=115">
+<link rel="stylesheet" href="./styles/theme115.css?v=115">
+<script src="./js/theme115.js?v=115"></script>
+<script src="./js/tab113.js?v=115"></script>
+<script defer src="./js/walls112.js?v=115"></script>
+<script defer src="./js/feeds112.js?v=115"></script>
+<script defer src="./js/hedge112.js?v=115"></script>
+<script defer src="./js/book112.js?v=115"></script>
+<script defer src="./js/live115.js?v=115"></script>
+<script defer src="./js/whales112.js?v=115"></script>
+<script defer src="./js/owners112.js?v=115"></script>
+<script defer src="./js/records113.js?v=115"></script>
+<script defer src="./js/orders112.js?v=115"></script>
+<script defer src="./js/minute90.js?v=115"></script>
+<script defer src="./js/fast86.js?v=115"></script>
+<script type="module" src="./js/page113.js?v=115"></script>
 </head>
 <body id="page113">
 <header>
  <strong>BTC 订单簿与大单</strong><a href="https://x.com/PhyrexNi" target="_blank" rel="noopener noreferrer">@PhyrexNi</a>
  <nav id="tabs113" aria-label="三个标签"><a href="#live">实时订单簿</a><a href="#history">历史挂单</a><a href="#futures">合约与清算</a></nav>
+ <button type="button" class="theme115"><span class="byDay">夜间模式</span><span class="byNight">白天模式</span></button>
  <a id="toComments" href="#comments">留言</a>
 </header>
 <noscript>请启用 JavaScript 查看订单簿和图表。</noscript>
@@ -138,7 +143,7 @@
   <div><span id="dayTime"></span><button type="button" id="saveTweet" disabled>保存推文图</button><span id="dayMsg" role="status"></span></div></details>
 </section>
 <div class="head113"><h2 id="historyTitle">历史挂单</h2><span id="dataTime"></span><span id="status" role="status"></span><span id="budget"></span></div>
-<p class="note113">本站服务每分钟存一张六所现货的同步快照，这里看的是过去和变化。口径和「实时订单簿」不同：只有现货，每 500 美元一档，买单占比按各所中间价上下最多 1% 统计，50 为均衡。</p>
+<p class="note113">最新一格和右侧的分价挂单是六所现货此刻的盘口，行情一到就更新。过去每分钟一格，用本站服务存的同步快照。口径和「实时订单簿」不同：只有现货，每 500 美元一档，买单占比按各所中间价上下最多 1% 统计，50 为均衡。</p>
 <section id="loading" role="status" aria-live="polite">
   <strong id="loadingText">正在载入六所 1 分钟快照…</strong>
   <button id="retry" type="button" hidden>重新载入</button>
@@ -156,7 +161,7 @@
 <label><input type="checkbox" id="wide"> 全部价档</label>
 <a id="rangeJump" href="#rangePanel">自选买卖区间 ↓</a>
 <a id="obJump" href="#rankings">强弱、增减和大额记录 ↓</a>
-<div class="group"><label for="topSpan">强弱与挂单对比</label><select id="topSpan"><option value="0.016666666666666666" selected>1 分钟前</option><option value="0.16666666666666666">10 分钟前</option><option value="1">1 小时前</option><option value="4">4 小时前</option><option value="12">12 小时前</option><option value="24">24 小时前</option></select><span id="topMove" aria-live="polite"></span></div>
+<div class="group"><label for="topSpan">强弱与挂单对比</label><select id="topSpan"><option value="0.016666666666666666" selected>1 分钟前</option><option value="0.16666666666666666">10 分钟前</option><option value="1">1 小时前</option><option value="4">4 小时前</option><option value="12">12 小时前</option><option value="24">24 小时前</option></select><span id="topMove"></span></div>
 </nav>
 <section id="brief106" aria-label="六所盘口速览" hidden>
  <header><h2>六所盘口速览</h2><span id="scope106"></span><a href="#linked106">对照合约与强平 ↓</a></header>
@@ -245,7 +250,7 @@
 <div id="guide" hidden></div>
 <div hidden id="tip"></div>
 </div></div>
-<div class="readline" aria-live="polite"><label for="tier">查价档</label><select id="tier"></select><span id="read"></span><span class="subtle" id="sides"></span></div>
+<div class="readline"><label for="tier">查价档</label><select id="tier"></select><span id="read"></span><span class="subtle" id="sides"></span></div>
 <div id="closes" class="subtle"></div>
 <section id="linked106" aria-label="现货与合约联动"></section>
 <section id="rankings" aria-labelledby="rankTitle">
@@ -297,8 +302,8 @@
 <details><summary>金额、时间和覆盖范围</summary>
 <ul>
 <li>直接采集 Binance、Coinbase、OKX、Bybit、Kraken 和 Upbit 的 BTC 现货买卖挂单。金额按美元显示，1 USDT 约按 1 美元估算。时间为 GMT+8。</li>
-<li>仅计已结束的时段。1 分钟图取该分钟内一张六所同步快照。10 分钟图取每段至少 8 次同步采样的均值。深色线取六家中间价的中位数，10 分钟图先对各所取均值。挂单金额不能跨时段累加。</li>
-<li>每档 500 美元。例如 $40,000–40,500 包含 $40,000，不含 $40,500。买卖按交易所盘口方向分别统计，同一档可以同时有买单和卖单。绿色代表买单，红色代表卖单，颜色越深表示挂单越多。</li>
+<li>仅计已结束的时段。1 分钟图取该分钟内一张六所同步快照。10 分钟图取每段至少 8 次同步采样的均值。<span class="byDay">深色</span><span class="byNight">亮色</span>线取六家中间价的中位数，10 分钟图先对各所取均值。挂单金额不能跨时段累加。</li>
+<li>每档 500 美元。例如 $40,000–40,500 包含 $40,000，不含 $40,500。买卖按交易所盘口方向分别统计，同一档可以同时有买单和卖单。绿色代表买单，红色代表卖单，颜色<span class="byDay">越深</span><span class="byNight">越亮</span>表示挂单越多。</li>
 <li>各所能看到的深度不同。星号表示部分可见，金额仅为可见下限。未覆盖用「—」表示，已覆盖但没有挂单时显示零。</li>
 <li>区间走势图与热力图共用时间轴，买卖两图各自缩放纵轴。勾选「叠加卖单合计」可在第一张走势中对照独立卖单区间的六所卖单合计。「复制主区间」只复制一次，手动区间在切换时段时保持不变。</li>
 </ul>
@@ -313,8 +318,12 @@
 </section>
 </div>
 <details class="release87" id="updates">
-  <summary>更新说明　<span>断网后更快接上，电脑上一屏看到买卖两边</span></summary>
+  <summary>更新说明　<span>历史挂单的图改成即时，加了夜间模式</span></summary>
   <ul>
+    <li><a href="#history">历史挂单</a>最右一格和右侧的分价挂单改成即时，行情一到就更新。过去每分钟一格还是用本站服务存的快照。哪一所暂时连不上，就用它最近一分钟的快照顶上，页面会写明是哪一所。</li>
+    <li>这张图和实时订单簿的口径不同：只算六所现货，每 500 美元一档，用来看挂单怎么变过来的。实时订单簿是现货和合约放在一起，看的是此刻。</li>
+    <li>加了夜间模式和白天模式，右上角切换，三个标签一起变。没选过的话跟着电脑或手机的设置，选过就记住。保存的图片还是浅色。</li>
+    <li><a href="#futures">合约与清算</a>里，断线后从交易所历史补回来的分钟用 ▲ 标出，把鼠标放上去能看到说明。</li>
     <li>网络断了再恢复，行情会马上重新连，不用再等几秒。断开时漏掉的成交和强平还是补不回来，页面会写明。</li>
     <li>电脑上把标题、标签和概况并成两行，常见笔记本第一屏就能同时看到卖盘和买盘，十个市场也不用左右拖了。</li>
     <li>手机上先显示价格表，每档、单位和选市场这些收进「设置」里。大单、去向和地址三张表改成一条一张卡片，不用左右滑。</li>

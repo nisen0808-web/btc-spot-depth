@@ -1,11 +1,14 @@
-import { HOUR, SLOT,VENUES,NAMES,spanLabel, local, date, hour, rangeLabel, mark, num, usd, level, amount, total, full } from './format.js?v=86';
-import { stats as rangeStats, band, rankValue, depthRanks, pressureZone, strength, samePriceChange } from './metrics.js?v=109';
-import { createCharts } from './charts.js?v=109';
-import { createLink106, locate106, requestedMinute106 } from './link106.js?v=113';
-import { perps113 } from './perps113.js?v=113';
-import { renderBrief106 } from './brief106.js?v=109';
-import { createLens } from './book-lens.js?v=113';
-import { createWallHistory } from './wall-history.js?v=87';
+import { HOUR, SLOT,VENUES,NAMES,spanLabel, local, date, hour, rangeLabel, mark, num, usd, level, amount, total, full } from './format.js?v=115';
+import { stats as rangeStats, band, rankValue, depthRanks, pressureZone, strength, samePriceChange } from './metrics.js?v=115';
+import { createCharts } from './charts.js?v=115';
+import { createLink106, locate106, requestedMinute106 } from './link106.js?v=115';
+import { perps113 } from './perps113.js?v=115';
+import { renderBrief106 } from './brief106.js?v=115';
+import { createLens } from './book-lens.js?v=115';
+import { createWallHistory } from './wall-history.js?v=115';
+import { clock, stamp } from './now115.js?v=115';
+
+const theme=globalThis.theme115;
 
 // Mount once, after every referenced data part has been checked.
 export function mount(DATA) {
@@ -58,7 +61,7 @@ function summary(r){
   }));
   $(prefix+'Info').textContent=d.reason?'':'买单 $'+num(d.side[0])+'　卖单 $'+num(d.side[2])+'　全部 $'+num(d.all);
  }
- $('closes').textContent=(SLOT===60?'各所中间价　':'各所中间价均值　')+marketList(r.markets.map(m=>m.mid))+'　·　同步样本 '+r.n+'/'+(SLOT/60);
+ $('closes').textContent=(SLOT===60?'各所中间价　':'各所中间价均值　')+marketList(r.markets.map(m=>m.mid))+(r.live?'　·　即时':'　·　同步样本 '+r.n+'/'+(SLOT/60));
 }
 let idx=rows.length-1,anchor=idx,focus=-1,view;
 let inspected=null;
@@ -90,16 +93,19 @@ function coverageSummary(hours){
 function trendData(){
  const mode=$('trendMode').value,enabled=controls.map(id=>$(id).checked);
  const key=[view.start,view.end,lower,upper,mode,enabled[7],askLower,askUpper].join('|');
- if(!trend||trend.key!==key){
+ // Only a minute that has changed since is counted again.
+ const old=trend?.key===key?trend.hours:null,rowAt=t=>rows[byTime.get(t)];
+ if(!old||old.some(h=>h.r!==rowAt(h.t))){
   const hours=[];
   for(let t=view.start;t<=view.end;t+=SLOT){
-   const i=byTime.get(t),r=rows[i],missing={reason:'缺测'};
+   const r=rowAt(t),missing={reason:'缺测'},same=old?.[hours.length];
+   if(same&&same.r===r){hours.push(same);continue}
    const z=r?stats(r):missing;
    const ref=r?stats(r,askLower,askUpper):missing;
    const pair=direction(z,mode),asks=direction(ref,'ask');
    const sales=[...asks,ref.reason?null:sum(asks)];
    const values=[...pair,z.reason?null:sum(pair),enabled[7]?sales[6]:null];
-   hours.push({t,z,ref,values,sales});
+   hours.push({t,r,z,ref,values,sales});
   }
   trend={key,mode,hours};
   coverageSummary(hours);
@@ -117,7 +123,7 @@ const panelStep=520;
 function describe(r,j){
  const v=r.grid[j];
  if(!v)return level(lows[j])+'   未覆盖';
- return [level(lows[j])+'  '+(full(v)?'合计':'可见')+' $'+num(total(v))+' · '+r.n+'/'+(SLOT/60)+' 次',
+ return [level(lows[j])+'  '+(full(v)?'合计':'可见')+' $'+num(total(v))+(r.live?' · 即时':' · '+r.n+'/'+(SLOT/60)+' 次'),
   '买单 '+amount(v[0])+'　卖单 '+amount(v[2])+' 美元',
   ...r.markets.map((m,i)=>{const a=band(m,lows[j]);return NAMES[i]+'  '+(!a?'—':(a.full?'':'* ')+'$'+num(a.buy+a.sell))})].join('\n');
 }
@@ -133,7 +139,7 @@ function scrub(i){
  idx=i;
  syncZones(r);
  syncHourTools();
- $('stamp').textContent=mark(r.t)+'  GMT+8';
+ $('stamp').textContent=stamp(r)+'  GMT+8';
  summary(r);
  tip.hidden=true;
  placeGuide(r.t);
@@ -153,31 +159,76 @@ function show(i=idx,j=focus,reset=false,at){
  if(reset||!view||r.t<view.start||r.t>view.end)anchor=idx;
  syncZones(r);
  view=layout();
- if(j<view.j0||j>=view.j1||j<0||j>=lows.length){
-  j=r.grid.reduce((best,v,k)=>v&&(best<0||total(v)>total(r.grid[best]))?k:best,-1);
-  if(j<0)j=Math.max(0,Math.min(lows.length-1,Math.floor((r.mid-lows[0])/500)));
- }
- focus=j;
- const v=r.grid[focus];
+ focus=inside(r,j);
  tip.hidden=$('guide').hidden=true;
  $('time').value=idx;
  $('tier').value=focus;
  syncHourTools();
- $('stamp').textContent=mark(r.t)+'  GMT+8';
  $('linkMsg').textContent='';
  $('prev').disabled=idx===0;
  $('next').disabled=idx===rows.length-1;
  $('end').className=inspected==null?'active':'';
  $('rkLatest').disabled=inspected==null;
- $('read').textContent=v?(full(v)?'合计 $':'可见 $')+num(total(v))+'　'+v[4]+'/6 所有覆盖':'此档未覆盖';
- $('sides').textContent=v?'买单 '+amount(v[0])+'　卖单 '+amount(v[2])+' 美元':'';
- summary(r);
+ figures(r);
  draw();
  renderRanks();
  syncLink106();
  if($('phoneBlock').clientWidth)drawPhone();
 }
+// A price level that can be seen in the picture, the largest if there was none.
+function inside(r,j){
+ if(j>=view.j0&&j<view.j1&&j>=0&&j<lows.length)return j;
+ j=r.grid.reduce((best,v,k)=>v&&(best<0||total(v)>total(r.grid[best]))?k:best,-1);
+ return j<0?Math.max(0,Math.min(lows.length-1,Math.floor((r.mid-lows[0])/500))):j;
+}
+const put=(id,text)=>{const el=$(id);if(el.textContent!==text)el.textContent=text};
+function figures(r){
+ const v=r.grid[focus];
+ put('stamp',stamp(r)+'  GMT+8');
+ put('read',v?(full(v)?'合计 $':'可见 $')+num(total(v))+'　'+v[4]+'/6 所有覆盖':'此档未覆盖');
+ put('sides',v?'买单 '+amount(v[0])+'　卖单 '+amount(v[2])+' 美元':'');
+ summary(r);
+}
+// The running minute has changed. The chart and its figures follow each time, the
+// curves and lists once a second. A list waits while somebody points at it, since
+// the row under a finger must not change. What is out of sight waits as well.
+const inSight={};
+if(typeof IntersectionObserver!=='undefined')for(const id of ['frame','phoneBlock','brief106','linked106','rankings']){
+ inSight[id]=true;
+ new IntersectionObserver(list=>{inSight[id]=list.at(-1).isIntersecting},{rootMargin:'300px'}).observe($(id));
+}
+const busy=el=>el.contains(document.activeElement)&&/^(BUTTON|SELECT)$/.test(document.activeElement.tagName)||globalThis.matchMedia?.('(hover:hover)').matches&&el.matches(':hover');
+let slow=0,pointer=null;
+function tick(row){
+ rows[rows.length-1]=row;
+ const now=Date.now(),all=now-slow>=1000||now<slow;
+ if(all)slow=now;
+ if(idx!==rows.length-1){
+  // Somebody looks back. Only the last column of the picture goes on.
+  if(all&&inSight.frame&&row.t<=view.end){view={...view,...layout()};draw(canvas,null,true)}
+  return;
+ }
+ syncZones(row);
+ // What only drawing works out stays as it was until the next drawing.
+ view={...view,...layout()};focus=inside(row,focus);
+ figures(row);
+ const small=$('phoneBlock').clientWidth;
+ if(small?all&&inSight.phoneBlock:inSight.frame){draw(canvas,null,!all);if(small)drawPhone()}
+ if(pointer&&!tip.hidden)canvas.onpointermove(pointer);
+ if(!all)return;
+ if(inSight.rankings&&!busy($('rankings')))renderRanks(true);
+ else renderPressure(true);
+ if(inSight.brief106||inSight.linked106)syncLink106();
+}
 const phone=$('phoneChart'),pLeft=134,pRight=866;
+for(const c of [canvas,phone,$('deltaPlot')])theme?.pen(c);
+// Between day and night only the pictures have to be made again.
+theme?.on(()=>{
+ if(!view)return;
+ draw();
+ if($('phoneBlock').clientWidth)drawPhone();
+ if($('change113').open&&pressureView)drawPressure();
+});
 phone.onclick=e=>{
  const box=phone.getBoundingClientRect(),x=(e.clientX-box.left)*900/box.width,y=(e.clientY-box.top)*1550/box.height;
  if(x<pLeft||x>=pRight||![[140,664],[843,1073],[1233,1463]].some(([a,b])=>y>=a&&y<=b))return;
@@ -212,12 +263,13 @@ function point(e){
  return {i:byTime.get(t),t,j,x:sx,y:sy,q};
 }
 canvas.onpointermove=e=>{
+ pointer=e;
  const u=point(e),guide=$('guide');guide.hidden=true;
  if(!u){tip.hidden=true;return}
  if(u.x*W/u.q.width<R){
   placeGuide(u.t);
  }
- tip.textContent=mark(u.t)+'   GMT+8\n'+(u.hint?u.hint:u.h?describeTrend(u.h,u.isSale):u.i==null?'此时段数据不全':describe(rows[u.i],u.j));
+ tip.textContent=(u.i==null?mark(u.t):stamp(rows[u.i]))+'   GMT+8\n'+(u.hint?u.hint:u.h?describeTrend(u.h,u.isSale):u.i==null?'此时段数据不全':describe(rows[u.i],u.j));
  tip.hidden=false;
  const frame=$('frame'),left=frame.scrollLeft,right=left+frame.clientWidth;
  const profile=u.x*W/u.q.width>=A;
@@ -225,7 +277,7 @@ canvas.onpointermove=e=>{
  tip.style.left=Math.max(left+3,Math.min(right-tip.offsetWidth-3,preferred))+'px';
  tip.style.top=Math.max(3,Math.min(u.q.height-tip.offsetHeight-3,u.y+12))+'px';
 };
-canvas.onpointerleave=()=>{tip.hidden=$('guide').hidden=true};
+canvas.onpointerleave=()=>{pointer=null;tip.hidden=$('guide').hidden=true};
 canvas.onclick=e=>{const u=point(e);if(u&&u.i!=null)show(u.i,u.j)};
 const zoneAuto=[true,true],zoneDirty=[false,false];
 function syncZones(r){
@@ -342,7 +394,7 @@ function rkDetail(){
  const check=s=>rankValue(rows[byTime.get(s)],p,side,cfg.venue);
  const current=check(t),prior=check(t-cfg.span*HOUR);
  const wall=rkCache.results[side===0?0:1].walls.find(a=>a.j===j);
- detail.style.setProperty('--trace',side===0?buy:sell);
+ detail.style.setProperty('--trace',side===0?'var(--buy)':'var(--sell)');
  $('rkDetailTitle').textContent=rkNames[cfg.venue]+' · '+(side===0?'买单':'卖单')+' '+level(p);
  const metric=q=>!q?'无同侧可用数据':(q.partial?'可见下限 ':'')+'$'+num(q.value);
  const delta=current&&prior&&!current.partial&&!prior.partial?' · 变化 '+rkDelta(current.value-prior.value):' · 不计算增减';
@@ -392,13 +444,14 @@ function pressureViewFor(cfg){
  return {t,now,base,history,cfg,score,change,label,sides,limit,paired,venue:rkNames[cfg.venue]};
 }
 const signedWan=v=>Math.abs(v)<.01?'0':(v>0?'+':'−')+(Math.abs(v)<100?'＜0.01':num(Math.abs(v)/1e4));
-function renderPressure(){
+function renderPressure(light=false){
  const cfg=rkConfig();
  pressureView=pressureViewFor(cfg);
  const {score,venue,label,change,sides}=pressureView;
- $('topSpan').value=String(cfg.span);
- $('topMove').textContent=change;
- if($('change113').open)changeRows=drawChanges(changes,$('deltaBox').clientWidth>0&&$('deltaBox').clientWidth<820);
+ if(!light)$('topSpan').value=String(cfg.span);
+ put('topMove',change);
+ if(light&&(!inSight.rankings||document.activeElement===$('deltaPick')))return;
+ if($('change113').open)drawPressure();
  const menu=$('deltaPick');
  menu.replaceChildren(rkText('option','选择价档看明细'));
  changeRows.forEach((a,i)=>{
@@ -408,6 +461,7 @@ function renderPressure(){
  menu.disabled=!changeRows.length;menu.selectedIndex=0;
  changes.setAttribute('aria-label',venue+'买卖盘强弱 '+(score==null?'—':score.toFixed(1))+'，'+label+'，较 '+spanLabel(cfg.span)+'前 '+change+'。下方列表可按价档查看增减金额。');
 }
+function drawPressure(){changeRows=drawChanges(changes,$('deltaBox').clientWidth>0&&$('deltaBox').clientWidth<820)}
 function selectChange(a){
  if(!a)return;
  rkPicked={j:a.j,side:a.side};rkCache=null;renderRanks();
@@ -426,7 +480,8 @@ function initPressure(){
   const width=$('deltaBox').clientWidth;
   if(pressureView&&$('change113').open&&(width>0&&width<820)!==(changes.width===850))renderPressure();
  });
- $('saveBook').onclick=$('saveChange').onclick=savePicture;
+ // Everything in the picture has to be of the same moment.
+ $('saveBook').onclick=$('saveChange').onclick=()=>{draw();rkCache=null;renderRanks(true);savePicture()};
 }
 // Closed minutes stay readable for about a day, ten-minute means for a week.
 async function copyLink(){
@@ -435,7 +490,7 @@ async function copyLink(){
  const left=Math.floor((t+kept-Date.now()/1000)/HOUR);
  try{
   await navigator.clipboard.writeText(url);
-  note.textContent='已复制 '+date(t)+' '+rangeLabel(t)+' 的链接，'+
+  note.textContent='已复制 '+date(t)+' '+rangeLabel(t)+' 的链接，'+(rows[idx].live?'打开后看到的是这一分钟的快照，':'')+
    (left<1?'不到 1 小时后':'约 '+(left<48?left+' 小时':Math.floor(left/24)+' 天')+'后')+'失效。';
  }catch{
   const link=rkText('a',url);link.href=url;
@@ -458,14 +513,15 @@ function refreshAnalysis(){
  if($('lens113').open)renderLens(selection);
  if($('log113').open)renderWallLog(selection);
 }
-function renderRanks(){
+function renderRanks(light=false){
  const cfg=rkConfig(),t=rows[idx].t,key=[idx,cfg.span,cfg.venue,cfg.min,rkOpen].join('/');
- if(rkCache?.key===key)return;
+ if(rkCache?.key===key&&rkCache.row===rows[idx])return;
  const results=[0,2].map(side=>depthRanks(rows,lows,idx,cfg.span,side,cfg.venue,cfg.min));
- rkCache={key,results};
- renderPressure();
- refreshAnalysis();
- $('rkTime').textContent=rkDate(t);
+ rkCache={key,results,row:rows[idx]};
+ renderPressure(light);
+ // The long histories further down only change with the minute.
+ if(!light)refreshAnalysis();
+ $('rkTime').textContent=date(t)+' '+clock(rows[idx]);
  $('rkBase').textContent='对比 '+rkDate(t-cfg.span*HOUR)+' · GMT+8 · 金额单位为美元';
  $('rkPrev').disabled=idx===0;$('rkNext').disabled=idx===rows.length-1;
  rkPanel('rkBid','rkBInfo',0,results[0],cfg);
@@ -500,13 +556,13 @@ function syncHourTools(){
  $('pickHour').value=String(idx);
  $('backDay').disabled=!byTime.has(t-24*HOUR);
  $('nextDay').disabled=!byTime.has(t+24*HOUR);
- $('time').setAttribute('aria-valuetext',mark(t)+' GMT+8');
+ $('time').setAttribute('aria-valuetext',(r.live?'即时':mark(t))+' GMT+8');
 }
 function initHourTools(){
  const pick=$('pickHour');
  for(let i=rows.length-1;i>=0;i--){
   const opt=document.createElement('option');opt.value=String(i);
-  opt.textContent=mark(rows[i].t).slice(5);pick.appendChild(opt);
+  opt.textContent=rows[i].live?'即时':mark(rows[i].t).slice(5);pick.appendChild(opt);
  }
  pick.onchange=()=>show(+pick.value,focus,true);
  for(const [id,sign] of [['backDay',-1],['nextDay',1]])$(id).onclick=()=>{
@@ -565,8 +621,6 @@ const { layout, draw, drawPhone, drawChanges, savePicture } = createCharts({
 init();
 // Keep an original minute cursor when temporarily looking at a wider bucket.
 return Object.assign(next=>{
- const switched=next.slot!==DATA.slot;
- if(!switched&&next.end<=DATA.end)return;
  const price=lows[focus],pickedPrice=rkPicked&&lows[rkPicked.j];
  rows.splice(0,rows.length,...next.rows);
  lows.splice(0,lows.length,...next.lows);
@@ -584,5 +638,5 @@ return Object.assign(next=>{
   rkPicked=j<0?null:{...rkPicked,j};
  }
  show(locate106(rows,SLOT,inspected),lows.indexOf(price),true,inspected);
-},{goto});
+},{goto,tick});
 }

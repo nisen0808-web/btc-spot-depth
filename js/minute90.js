@@ -85,11 +85,18 @@ function venueStats91(rows,id){
  const {n,full,long,short}=summarize90(parts);
  return {kind,n,full,long,short};
 }
+// Minutes in which a feed was down and the venue's own history was read later.
+// Each is one reading from the start of the minute, never part of an average.
+function filled90(row){
+ const good=(x,max)=>Number.isFinite(x)&&x>0&&x<max;
+ return (Array.isArray(row.filled)?row.filled:[]).filter((x,i,all)=>['binance','okx','bybit','kraken'].includes(x?.id)&&
+  good(x.price,1e7)&&good(x.btc,1e7)&&!row.markets.some(m=>m.id===x.id)&&all.findIndex(y=>y?.id===x.id)===i);
+}
 function modelFast86(v,key,width,source='binance'){
  const ids=key==='six'?perpVenues90:key==='dual'?perpVenues90.slice(0,2):[key];
  return v.rows.map(r=>{
-  const selected=ids.map(id=>r.markets.find(x=>x.id===id)),ok=selected.every(Boolean);
-  return {t:r.t,markets:r.markets,...minuteForce91(r,source,width),
+  const selected=ids.map(id=>r.markets.find(x=>x.id===id)),ok=selected.every(Boolean),filled=filled90(r);
+  return {t:r.t,markets:r.markets,filled,mended:filled.some(x=>ids.includes(x.id)),...minuteForce91(r,source,width),
    price:ok?selected.reduce((a,x)=>a+x.price,0)/ids.length:null,
    btc:ok?selected.reduce((a,x)=>a+x.btc,0):null,
    partial:ok&&selected.some(x=>x.n<12)};

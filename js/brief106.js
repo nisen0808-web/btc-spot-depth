@@ -1,5 +1,6 @@
-import {NAMES,local,num,usd,spanLabel} from './format.js?v=86';
-import {breadth,pressureZone,rankValue,band,samePriceChange} from './metrics.js?v=109';
+import {NAMES,local,hour,num,usd,spanLabel} from './format.js?v=115';
+import {clock} from './now115.js?v=115';
+import {breadth,pressureZone,rankValue,band,samePriceChange} from './metrics.js?v=115';
 
 const label=p=>usd(p)+' 至 '+usd(p+500)+' 美元';
 const money=v=>Math.abs(v)<10000?num(v)+' 美元':num(v/10000)+' 万美元';
@@ -72,7 +73,7 @@ export function renderBrief106(cfg){
  const {now,delta,walls}=briefModel106(cfg);
  const {venue,span,perp}=cfg,ref=spanLabel(span)+'前';
  const name=venue==='all'?'六所合计':NAMES[r.markets.findIndex(m=>m.id===venue)];
- get('scope106').textContent=local(r.t)+' GMT+8 · 主图及区间用六所，强弱与增减选用 '+name;
+ get('scope106').textContent=(r.live?local(r.t).slice(0,10)+' '+clock(r):local(r.t))+' GMT+8 · 主图及区间用六所，强弱与增减选用 '+name;
  const diff=!valid(delta)?'与 1 小时前不可比':Math.abs(delta)<.05?'较 1 小时前基本不变':
   '较 1 小时前'+(delta>0?'扩大 ':'缩小 ')+Math.abs(delta).toFixed(1)+' 个百分点';
  get('breadth106').textContent=now?'近价买单占 '+scoreText(now.near.score)+'，'+now.bid+' 家买单多，'+now.ask+
@@ -83,7 +84,7 @@ export function renderBrief106(cfg){
  const oi=perp?.t===r.t?perp:null;
  const oiChange=valid(oi?.oi)&&valid(oi.previousOi)?oi.oi-oi.previousOi:null;
  get('oi106').textContent=oi?.loading?'正在核对同一时段的持仓和强平…':
-  (!valid(oi?.oi)?'缺少同段六所持仓':('六所永续持仓 '+num(oi.oi)+' BTC'+(valid(oiChange)?
+  (!valid(oi?.oi)?'缺少同段六所持仓':('六所永续持仓'+(r.live?'（'+hour(oi.at)+'）':'')+' '+num(oi.oi)+' BTC'+(valid(oiChange)?
   '，较 '+ref+(Math.abs(oiChange)<.005?'持平':(oiChange>0?'增加 ':'减少 ')+num(Math.abs(oiChange))+' BTC'):'，缺少 '+ref+'对照')+
   (oi.partialOi||oi.previousPartialOi?'（部分采样）':'')+'，含 Deribit 延迟持仓'))+
   (valid(oi?.long)&&valid(oi?.short)?'。三所已收强平样本中，多单 '+money(oi.long)+'，空单 '+money(oi.short)+

@@ -1,8 +1,9 @@
-import {hour,num,date} from './format.js?v=86';
-import {strength} from './metrics.js?v=109';
-import {createPerps113} from './perps113.js?v=113';
+import {hour,num,date} from './format.js?v=115';
+import {strength} from './metrics.js?v=115';
+import {createPerps113} from './perps113.js?v=115';
+import {clock} from './now115.js?v=115';
 
-export {merge106} from './perps113.js?v=113';
+export {merge106} from './perps113.js?v=115';
 const minute=60;
 const startOf=(t,slot)=>Math.floor(t/slot)*slot;
 
@@ -90,6 +91,7 @@ function build(host){
  return {stamp,more,note,tracks,first,last,foot};
 }
 
+const theme=globalThis.theme115;
 function drawTrack(el,i,points,cursor){
  const width=Math.max(el.clientWidth||500,80),height=52;
  const scale=Math.min(3,globalThis.devicePixelRatio||1);
@@ -155,20 +157,23 @@ export function createLink106(host,pick,brief,store=createPerps113()){
    cache=aggregate106(minutes,slot);
    cacheSlot=slot;
   }
-  const t=rows[idx].t,chosen=cache.get(t),prior=cache.get(t-Math.round(span*3600)),total=slot/minute;
-  const loading=(t+slot)*1000>end&&busy;
-  const perp={t,total,oi:chosen?.oi??null,previousOi:prior?.oi??null,partialOi:!!chosen?.partialOi,
+  // Futures are published by the minute. Next to the running minute stands the latest.
+  const t=rows[idx].t,live=!!rows[idx].live,at=live?Math.min(t,startOf(end/1000,slot)-slot):t;
+  const chosen=cache.get(at),prior=cache.get(at-Math.round(span*3600)),total=slot/minute;
+  const loading=(at+slot)*1000>end&&busy||live&&!end;
+  const perp={t,at,total,oi:chosen?.oi??null,previousOi:prior?.oi??null,partialOi:!!chosen?.partialOi,
    previousPartialOi:!!prior?.partialOi,long:chosen?.long??null,short:chosen?.short??null,full:chosen?.full??0,loading};
   brief({...data,perp,minutes,failed});
-  const selected=inspected!=null&&startOf(inspected,slot)===t?inspected:t;
+  const selected=inspected!=null&&startOf(inspected,slot)===t?inspected:at;
   ui.more.href='./?at='+selected+'&step='+slot+'#futures';
-  ui.stamp.textContent=formatTime(t)+' 至 '+hour(t+slot)+' GMT+8';
+  ui.stamp.textContent=live?clock(rows[idx])+' GMT+8':formatTime(t)+' 至 '+hour(t+slot)+' GMT+8';
   const info=[];
   if(inspected!=null&&startOf(inspected,slot)!==t){
    info.push('所选 '+formatTime(inspected)+' 超出当前范围或缺测，暂显 '+formatTime(t)+'。');
   }
   if(failed)info.push('合约暂时未更新，保留已核对的数据。');
   else if(loading)info.push('正在核对合约。');
+  else if(live&&chosen)info.push('现货为此刻，持仓和强平每分钟更新，这里是 '+hour(at)+' 至 '+hour(at+slot)+' 的。');
   else if(t*1000<oldest)info.push('公开合约只显示近 24 小时，所选时段未完整覆盖。');
   else if((t+slot)*1000>end)info.push('所选时段合约尚未封存。');
   ui.note.textContent=info.join(' ');
@@ -179,7 +184,8 @@ export function createLink106(host,pick,brief,store=createPerps113()){
     [spot&&spot.n<total,spot&&spot.n<total,p?.partialOi,p&&p.full<total],s.span,k];
   });
   cursor=(t-view.start)/slot;
-  const v=points[cursor];
+  const v=[...points[cursor]];
+  if(live)v.splice(2,3,chosen?.oi,chosen?.long,chosen?.short);
   const labels=[price(v[0]),v[1]==null?'—':v[1].toFixed(1)+'%',
    v[2]==null?'—':num(v[2])+' BTC',
    '多 '+amount(v[3])+'　空 '+amount(v[4])];
@@ -195,7 +201,9 @@ export function createLink106(host,pick,brief,store=createPerps113()){
    '强平推送完整 '+perp.full+'/'+total+' 分钟。';
   redraw();
  }
+ theme?.on(redraw);
  for(const {canvas} of ui.tracks){
+  theme?.pen(canvas);
   canvas.onclick=e=>{
    const box=canvas.getBoundingClientRect();
    const j=Math.max(0,Math.min(points.length-1,Math.floor((e.clientX-box.left)*points.length/box.width)));

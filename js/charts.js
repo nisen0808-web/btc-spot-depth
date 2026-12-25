@@ -1,5 +1,6 @@
-import { SLOT,HOUR,sampling,spanLabel, local, date, hour, rangeLabel, mark, num, usd, level, amount, total, full } from './format.js?v=86';
-import { strength } from './metrics.js?v=109';
+import { SLOT,HOUR,sampling,spanLabel, local, date, hour, rangeLabel, mark, num, usd, level, amount, total, full } from './format.js?v=115';
+import { strength } from './metrics.js?v=115';
+import { clock, stamp, digits, gaps } from './now115.js?v=115';
 
 // The desktop view, mobile view and PNG share the same canvas drawing functions.
 export function createCharts({
@@ -65,7 +66,7 @@ function drawTrend(isSale,pen,combined=false){
  stroke(xx,topY,xx,baseY,'#4c506c',2,[8,6]);
  if(!combined){
   stroke(A-8,1306,A-8,1756,line,2);
-  txt(A+30,1325,date(now.t)+'   '+rangeLabel(now.t)+'   GMT+8',30,ink,600);
+  txt(A+30,1325,date(now.t)+'   '+clock(rows[idx])+'   GMT+8',30,ink,600);
  }
  let row=0;
  for(let k=0;k<enabled.length;k++){
@@ -113,17 +114,32 @@ function drawTrend(isSale,pen,combined=false){
  return {peak:cap*unit,available};
 }
 const mustLabel=v=>v&&total(v)>15000000;
+// What a row adds to the frame of the picture. Published rows never change.
+const sizes=new WeakMap();
+function size(r){
+ let s=sizes.get(r);
+ if(!s||s.base!==lows[0]){
+  s={base:lows[0],lo:Infinity,hi:-Infinity,top:0};
+  r.grid.forEach((v,j)=>{if(v){s.lo=Math.min(s.lo,lows[j]);s.hi=Math.max(s.hi,lows[j]+500);s.top=Math.max(s.top,total(v)/1e6)}});
+  sizes.set(r,s);
+ }
+ return s;
+}
+let barScale=0;
 function layout(){
  const {anchor, idx, lower, upper, askLower, askUpper}=selection();
  const end=rows[anchor].t,start=Math.max(rows[0].t,end-Number($('span').value)*HOUR+SLOT);
- const count=(end-start)/SLOT+1,points=[],vals=[];
+ const count=(end-start)/SLOT+1,points=[];let top=1;
  let lo=Infinity,hi=-Infinity;
  for(let n=0;n<count;n++){
   const i=byTime.get(start+n*SLOT);
   if(i==null)continue;
   const r=rows[i];points.push([n,r]);
   lo=Math.min(lo,r.mid);hi=Math.max(hi,r.mid);
-  r.grid.forEach((v,j)=>{if(v){lo=Math.min(lo,lows[j]);hi=Math.max(hi,lows[j]+500);vals.push(total(v)/1e6)}});
+  const s=size(r);
+  lo=Math.min(lo,s.lo);hi=Math.max(hi,s.hi);
+  // The running minute takes the colours of the others instead of changing them all.
+  if(!r.live)top=Math.max(top,s.top);
  }
  if(!$('wide').checked){
   const ref=rows[anchor].mid;
@@ -139,8 +155,9 @@ function layout(){
  const low=Math.max(0,Math.floor(lo/500)*500),high=Math.max(low+1000,Math.ceil(hi/500)*500);
  const j0=(low-lows[0])/500,j1=(high-lows[0])/500,step=(B-T)*500/(high-low);
  const X=n=>L+n*(R-L)/count,Y=p=>B-(p-low)*step/500;
- const maxHeat=axis(vals.reduce((a,b)=>Math.max(a,b),1));
- const maxBar=axis(Math.max(1,...rows[idx].grid.filter(Boolean).map(v=>total(v)/1e6)));
+ const maxHeat=axis(top),longest=Math.max(1,size(rows[idx]).top),fits=axis(longest);
+ // Bars that grow and shrink by the moment need a scale that stands still.
+ const maxBar=barScale=rows[idx].live&&longest<=barScale&&fits>=.6*barScale?barScale:fits;
  return {start,end,count,points,low,high,j0,j1,step,X,Y,maxHeat,maxBar};
 }
 const modeName={bid:'买单',ask:'主区卖单',all:'全部'};
@@ -169,24 +186,34 @@ function depthBands(x,y,w,h,v,scale,{g,rect}){
  if(!full(v))rect(x,y+h-2,Math.max(1,w*.5),1.5,'#d39236');
 }
 // The heatmap depends on the visible window, not on the selected minute.
-// Keep the last one, so that moving the cursor does not repaint every cell.
-let heat,heatKey='',heatRow;
+// Keep the last one, so that moving the cursor does not repaint every cell, and a
+// new state of the running minute only repaints its own column.
+let heat,heatKey='',painted=[];
+const theme=globalThis.theme115,word=(day,night)=>theme?.word(day,night)??day;
 function heatLayer({start,count,points,low,high,j0,j1,X,Y,maxHeat}){
- const key=[SLOT,start,count,points.length,low,high,lows[0],maxHeat].join('/');
- if(heat&&key===heatKey&&heatRow===rows.at(-1))return heat;
- heat??=document.createElement('canvas');
- heat.width=R-L;heat.height=B-T;
+ const key=[SLOT,start,count,low,high,lows[0],maxHeat,theme?.dark].join('/');
+ let some=null;
+ if(heat&&key===heatKey){
+  some=points.filter(([n,r])=>painted[n]!==r);
+  if(points.length<painted.reduce(n=>n+1,0))some=null; // a minute has gone
+  else if(!some.length)return heat;
+ }
+ if(!heat){heat=document.createElement('canvas');theme?.pen(heat)}
+ if(!some){heat.width=R-L;heat.height=B-T;painted=[]}
  const pen=brush(heat.getContext('2d'));
- pen.g.translate(-L,-T);
- paintHeat(pen,{points,j0,j1,X,Y,maxHeat});
- heatKey=key;heatRow=rows.at(-1);
+ pen.g.save();pen.g.translate(-L,-T);
+ paintHeat(pen,{points:some??points,j0,j1,X,Y,maxHeat},!!some);
+ pen.g.restore();
+ for(const [n,r] of points)painted[n]=r;
+ heatKey=key;
  return heat;
 }
-function paintHeat(pen,{points,j0,j1,X,Y,maxHeat}){
+function paintHeat(pen,{points,j0,j1,X,Y,maxHeat},some=false){
  const {rect}=pen;
- rect(L,T,R-L,B-T,gap);
+ if(!some)rect(L,T,R-L,B-T,gap);
  for(const [n,h] of points){
   const x=Math.round(X(n)),dx=Math.round(X(n+1))-x;
+  if(some)rect(x,T,dx,B-T,gap);
   for(let j=j0;j<j1;j++){
    const v=h.grid[j];if(!v)continue;
    const y=Math.round(Y(lows[j]+500)),dy=Math.round(Y(lows[j]))-y;
@@ -195,7 +222,9 @@ function paintHeat(pen,{points,j0,j1,X,Y,maxHeat}){
   }
  }
 }
-function draw(target=canvas,combined=null){
+// The part above the curves alone is quick enough to follow every order.
+const TOP=1262;
+function draw(target=canvas,combined=null,quick=false){
  const {view, idx, focus, lower, upper, askLower, askUpper}=selection();
  const pen=brush(target.getContext('2d')), {g,txt,rect,stroke,dot}=pen;
  const chart=combined?{...view}:view;
@@ -210,11 +239,11 @@ function draw(target=canvas,combined=null){
  const r=rows[idx],t=r.t,price=r.mid,z=stats(r);
  const {start,end,count,points,low,high,j0,j1,step,X,Y,maxHeat,maxBar}=chart;
  const gapHours=count-points.length;
- rect(0,0,target.width,target.height,'#fff');
+ rect(0,0,target.width,quick?TOP:target.height,'#fff');
  txt(56,79,combined?'BTC 现货挂单分布与买卖盘强弱':'BTC 现货买卖挂单分布',66,ink,700);
- txt(60,153,'六所合计热图与价档    ·    '+sampling()+'    ·    每档 500 美元    ·    深色线为各所中间价'+(SLOT===60?'':'均值')+'的中位数',32,muted,400,'left',1590);
+ txt(60,153,(r.live?'六所即时盘口与热图    ·    过去每格 ':'六所合计热图与价档    ·    ')+sampling()+'    ·    每档 500 美元    ·    '+word('深色','亮色')+'线为各所中间价'+(SLOT===60?'':'均值')+'的中位数',32,muted,400,'left',1590);
  txt(target.width-60,74,local(t).slice(0,10).replaceAll('-',' / '),43,ink,700,'right');
- txt(target.width-60,154,'GMT+8    '+rangeLabel(t),32,muted,400,'right');
+ txt(target.width-60,154,'GMT+8    '+clock(r),32,r.live?ink:muted,r.live?600:400,'right');
  stroke(60,190,target.width-60,190);
  {
   for(const [x,col,text] of [[L,buy,'买单'],[395,sell,'卖单']]){
@@ -223,11 +252,13 @@ function draw(target=canvas,combined=null){
    }
    g.globalAlpha=1;txt(x+91,232,text,26,ink,600);
   }
-  txt(590,232,'同步 '+r.n+'/'+(SLOT/60),25,ink,600);txt(770,232,'越深金额越大',25,muted);
+  const late=gaps(r);
+  txt(590,232,r.live?'即时 '+(6-r.live.late.length)+'/6':'同步 '+r.n+'/'+(SLOT/60),25,ink,600);
+  txt(late?720:770,232,late||word('越深','越亮')+'金额越大',late?22:25,late?'#994c0c':muted,late?600:400,'left',late?236:180);
   rect(965,221,22,22,gap);txt(998,232,'缺数据',25,muted);
   rect(1104,230,22,4,'#d39236');txt(1136,232,'部分可见',25,muted);
  }
- if(!combined)$('phoneLegend').textContent='绿为买单，红为卖单，灰为缺测或无覆盖。颜色越深金额越大，橙线表示部分可见。';
+ if(!combined)$('phoneLegend').textContent='绿为买单，红为卖单，灰为缺测或无覆盖。颜色'+word('越深','越亮')+'金额越大，橙线表示部分可见。';
  txt(R,232,'中间价  $'+num(price),29,ink,600,'right',389);
  txt(A,232,'分价挂单',29,ink,700);
  for(let [x,c,s] of [[1926,buy,'买单'],[2124,sell,'卖单'],[2322,muted,'可见下限 *']]){
@@ -359,6 +390,7 @@ function draw(target=canvas,combined=null){
   drawFullReport(pen,combined,chart);
   return;
  }
+ if(quick)return;
  view.scales=[drawTrend(false,pen),drawTrend(true,pen)];
  g.save();g.translate(0,1040);
  stroke(60,1271,W-60,1271);
@@ -366,7 +398,7 @@ function draw(target=canvas,combined=null){
  txt(426,1320,modes[trend.mode]+' '+(z.reason?z.reason:(z.partial?'部分 ':'')+compact(now.values[6])+' 美元'),30,accent,600,'left',650);
  txt(1120,1320,askTitle()+'  卖单 '+(asks.reason?'—':(asks.partial?'部分 ':'')+compact(now.sales[6])+' 美元'),30,sell,600,'left',735);
  txt(W-60,1320,'六所直采  /  @PhyrexNi',29,muted,400,'right');
- txt(62,1384,(SLOT===60?'每分钟一张六所同步快照。':'每 10 分钟至少 8 次六所同步观测。')+'1 USDT 按 1 美元计。橙线或星号为部分覆盖，未覆盖的金额不计入。',26,muted,400,'left',2250);
+ txt(62,1384,(r.live?'此刻的盘口来自各所推送，看不到的更远价位沿用上一张快照。':'')+(SLOT===60?'每分钟一张六所同步快照。':'每 10 分钟至少 8 次六所同步观测。')+'1 USDT 按 1 美元计。橙线或星号为部分覆盖，未覆盖的金额不计入。',26,muted,400,'left',2250);
  txt(62,1435,'直接按订单簿买卖两侧分档。挂单金额不代表成交额。',26,muted,400,'left',1975);
  txt(W-60,1435,gapHours?'缺 '+gapHours+' 段':date(start)+' – '+date(end),26,muted,500,'right');
  g.restore();
@@ -387,7 +419,7 @@ function drawPhone(){
  fill(0,0,900,1550,'#fff');
  label(12,36,'BTC 现货挂单',40,ink,'left',350,true);
  label(pRight,36,'中间价 $'+num(ref.mid),34,ink,'right',490,true);
- label(12,94,mark(ref.t)+'  GMT+8  ·  '+sampling(),33,muted);
+ label(12,94,stamp(ref)+'  GMT+8  ·  '+sampling(),33,muted);
  c.drawImage(canvas,L,T,R-L,B-T,pLeft,140,pRight-pLeft,524);
  for(let k=0;k<=5;k++){
   const v=view.high-(view.high-view.low)*k/5;
@@ -408,7 +440,7 @@ function drawPhone(){
  const selectedBand=ref.grid[focus];
  const selectedText=level(lows[focus])+'   '+(!selectedBand?'缺少六所覆盖':
   (full(selectedBand)?'合计 ':'可见 ')+compact(total(selectedBand))+' 美元');
- $('phoneValues').textContent=selectedText+'\n所选时段  '+date(ref.t)+' '+rangeLabel(ref.t)+'\n'+
+ $('phoneValues').textContent=selectedText+'\n所选时段  '+date(ref.t)+' '+clock(ref)+'\n'+
   [0,1].map(i=>{
    const h=trend.hours[p],m=i?h.ref:h.z,v=i?h.sales:h.values;
    return (i?'卖单 ':modes[trend.mode]+' ')+(m.reason||(m.partial?'部分可见  ':'')+'合计 $'+compact(v[6]));
@@ -447,7 +479,7 @@ function paintChanges(c,state,layout){
  const tone=score==null||label==='买卖均衡'?ink:score>50?nearColor:farColor;
  drawText(pad,53,'BTC  买卖盘强弱指数',mobile?43:52,ink,700);
  drawText(width-pad,53,venue,mobile?31:34,muted,600,'right',mobile?260:570);
- drawText(pad,116,mark(t)+'  GMT+8',mobile?28:32,muted,500,'left',mobile?inner:900);
+ drawText(pad,116,stamp(rows[byTime.get(t)])+'  GMT+8',mobile?28:32,muted,500,'left',mobile?inner:900);
  drawText(pad,218,score==null?'—':score.toFixed(1),98,tone,700,'left',240);
  drawText(pad+260,194,label,39,tone,700);
  drawText(pad+260,248,'较 '+spanLabel(cfg.span)+'前  '+change,30,muted,600,'left',mobile?500:553);
@@ -588,7 +620,8 @@ function drawFullReport(pen,state,chart){
  txt(60,foot+45,'Binance、Coinbase、OKX、Bybit、Kraken、Upbit 现货盘口。'+sampling()+'，1 USDT 按 1 美元计。挂单不代表成交。',27,muted);
  txt(60,foot+92,'灰底为缺失，橙色为部分可见。主图及区间走势为六所合计和分所数据。强弱指数及挂单增减按所选交易所计算。',27,muted);
  txt(end,foot+45,'六所直采    /    @PhyrexNi',32,ink,700,'right');
- txt(end,foot+92,local(start)+'  –  '+local(chart.end+SLOT)+'  GMT+8',27,muted,500,'right');
+ const now=rows[byTime.get(t)];
+ txt(end,foot+92,local(start)+'  –  '+(now.live&&t===chart.end?stamp(now):local(chart.end+SLOT))+'  GMT+8',27,muted,500,'right');
 }
 function watermark(ctx){
  const w=ctx.canvas.width,h=ctx.canvas.height;
@@ -603,6 +636,7 @@ function watermark(ctx){
  ctx.fillText(tag,0,0);
  ctx.restore();
 }
+// Saved pictures look as they do by day, so that they fit a post.
 function picture(){
  const {pressureView}=selection();
  const sheet=document.createElement('canvas');
@@ -617,12 +651,12 @@ function savePicture(){
  const {idx}=selection();
  const buttons=[$('saveBook'),$('saveChange')],messages=[$('bookMsg'),$('changeMsg')];
  if(buttons.some(b=>b.disabled))return;
- const name='BTC-depth-'+(SLOT/60)+'m-'+local(rows[idx].t).replace(/[-: ]/g,'')+'-GMT+8.png';
+ const name='BTC-depth-'+(rows[idx].live?'live':SLOT/60+'m')+'-'+digits(rows[idx])+'-GMT+8.png';
  const status=(busy,text)=>{for(const b of buttons)b.disabled=busy;for(const m of messages)m.textContent=text};
  status(true,'正在生成完整图…');
  const fail=()=>status(false,'图片生成失败，请重试。');
  try{
-  picture().toBlob(blob=>{
+  (theme?theme.day(picture):picture()).toBlob(blob=>{
    if(!blob||blob.type!=='image/png')return fail();
    try{
     const link=document.createElement('a');

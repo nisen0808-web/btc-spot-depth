@@ -198,5 +198,7 @@ function initOrders112(){
   void records.tick();follow();owners.tick();
   if((listed()||named())&&Date.now()-drawn>=500)draw();
  },500);
+ return book.lend;
 }
-initOrders112();
+// The minute chart reads the same books.
+globalThis.lend115=initOrders112();

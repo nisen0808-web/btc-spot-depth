@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {VENUES} from '../js/format.js?v=86';
+import {VENUES} from '../js/format.js?v=115';
 import {briefModel106,renderBrief106} from '../js/brief106.js';
 function row(t,now){
  return {t,mid:41000,markets:VENUES.map((id,i)=>({id,mid:41000,lo:39500,hi:42500,

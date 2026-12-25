@@ -92,7 +92,8 @@ const hyperliquid=(j,on)=>{
 };
 // Upbit trades in won. Its own dollar token gives the rate, from the same stream,
 // so that nothing else has to be asked. Bids and asks come as whole books of 30
-// prices, once at every price and again in coarser groups that reach further.
+// prices, once at every price and again in coarser groups that reach further. The
+// small book that trades against the dollar token is what the minute snapshots hold.
 const upbit=(j,on)=>{
  check(!j.error);
  if(j.type==='orderbook'){
@@ -101,6 +102,7 @@ const upbit=(j,on)=>{
   // between it stands, or every Upbit order would jump with each single won.
   if(j.code==='KRW-USDT')on.rate((u[0].bid_price*u[0].ask_size+u[0].ask_price*u[0].bid_size)/(u[0].ask_size+u[0].bid_size));
   else if(j.code==='KRW-BTC')on.layer({step:j.level||0,name:'w'+(j.level||0),bids:side('bid'),asks:side('ask'),t:time(j.timestamp)});
+  else if(j.code==='USDT-BTC')on.beside(side('bid'),side('ask'));
  }else if(j.type==='trade'&&j.code==='KRW-BTC'&&j.stream_type!=='SNAPSHOT')on.trade(j.ask_bid==='ASK'?0:1,j.trade_price,j.trade_volume,time(j.trade_timestamp),true);
 };
 // The end of a book that only a request can tell in full. Until then, and past the
@@ -156,7 +158,7 @@ const venues={
  // A page may ask Upbit once in ten seconds, a connection included, so there is
  // one message for everything and a longer wait before the next attempt.
  'spot:upbit':{name:'Upbit',min:500000,size:30,read:upbit,layers:true,krw:true,pause:11000,urls:['wss://api.upbit.com/websocket/v1'],
-  hello:[[{ticket:'book'},{type:'orderbook',codes:['KRW-USDT.1']},...[0,10000,100000,1000000].map(level=>({type:'orderbook',codes:['KRW-BTC'],level})),{type:'trade',codes:['KRW-BTC']},{format:'DEFAULT'}]]},
+  hello:[[{ticket:'book'},{type:'orderbook',codes:['KRW-USDT.1']},{type:'orderbook',codes:['USDT-BTC']},...[0,10000,100000,1000000].map(level=>({type:'orderbook',codes:['KRW-BTC'],level})),{type:'trade',codes:['KRW-BTC']},{format:'DEFAULT'}]]},
  // Depth and trades are served from separate paths since April 2026.
  'perp:binance':{name:'Binance',min:1000000,size:1000,read:binance(true),
   urls:['wss://fstream.binance.com/public/stream?streams=btcusdt@depth@500ms',
@@ -229,11 +231,11 @@ function feed(key,hooks,options={}){
  // Both copies follow the same updates, each at its own place in the sequence.
  const late={cursor:null,seed:walls.seed,depth:walls.depth,book:()=>walls.levels().book},front=hooks.change&&!v.layers?screen(v.limit,span):null;
  const copies=front?[late,front]:[late],changed=()=>{seen=null;try{hooks.change?.()}catch{}};
- let sockets=[],queue=[],layers={},close=null,deep=0,due=0,opened=0,last=0,errors=0,barred=0,proof=0,abort,stopped=false,asked=false,ticked=0,pinged=0,rate=v.krw?0:1,wide=null,seen=null,wideDue=0,wideAt=0,pruned=0,summed=0,far=null,farDue=0,farTries=0,since=null,again=0,centre=0,greeted=false;
+ let sockets=[],queue=[],layers={},close=null,deep=0,due=0,opened=0,last=0,errors=0,barred=0,proof=0,abort,stopped=false,asked=false,ticked=0,pinged=0,rate=v.krw?0:1,wide=null,seen=null,wideDue=0,wideAt=0,pruned=0,summed=0,far=null,farDue=0,farTries=0,since=null,again=0,centre=0,greeted=false,beside=null;
  // The earliest moment an exchange allows another try.
  const allowed=()=>Math.max(barred,opened+(v.pause??0));
  function drop(wait=0){
-  const old=sockets;sockets=[];queue=[];asked=false;layers={};close=null;seen=null;summed=0;far=since=null;centre=0;
+  const old=sockets;sockets=[];queue=[];asked=false;layers={};close=null;seen=null;summed=0;far=since=beside=null;centre=0;
   for(const c of copies)c.cursor=null;
   abort?.abort();
   for(const s of old)try{s.close()}catch{}
@@ -391,6 +393,14 @@ function feed(key,hooks,options={}){
    far.update({bids:parse(d.bids),asks:parse(d.asks),id:d.id});
   },
   rate(x){check(x>100&&x<1e5);rate=x},
+  beside(...a){
+   last=now;
+   const book=a.map(x=>new Map(rows(x,v.size)));
+   if(!book[0].size||!book[1].size)return;
+   const [b,k]=[[...book[0].keys()],[...book[1].keys()]];
+   beside={mid:(Math.max(...b)+Math.min(...k))/2,layers:[{step:0,book,lo:Math.min(...b),hi:Math.max(...k)}]};
+   try{hooks.change?.()}catch{}
+  },
   first(){const x=!greeted;greeted=true;return x},
   layer(d){
    last=now;
@@ -486,6 +496,8 @@ function feed(key,hooks,options={}){
    if(!seen||!front&&!v.layers||clock()-seen.at>=1000){seen=fresh();if(seen)seen.at=clock()}
    return seen&&{...seen,quiet:clock()-last};
   },
+  // The market's second, smaller book, for whoever compares with the snapshots.
+  beside:()=>clock()-last<=15000?beside:null,
   // Since when nothing was missed. No exchange sends again what a lost line cost.
   heard:()=>sockets.length&&last>opened?opened:0,
   failed:()=>errors>1&&!late.cursor&&!Object.keys(layers).length,

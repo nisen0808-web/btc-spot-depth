@@ -1,4 +1,4 @@
-import {VENUES,sampling} from './format.js?v=86';
+import {VENUES,sampling} from './format.js?v=115';
 export const ENDPOINT='https://btc-spot-minute-sg-0qlf.onrender.com/public-ten/latest';
 export const MINUTE_ENDPOINT='https://btc-spot-minute-sg-0qlf.onrender.com/public-minute/latest';
 // Include one extra snapshot so the latest minute has an exact 24h reference.
@@ -60,6 +60,7 @@ function grid(r,p){
  }
  return seen?[b/100,0,s/100,complete,seen]:null;
 }
+export const bands=(r,lows)=>lows.map(p=>grid(r,p));
 export function mergeBatch(prev,batch){
  const {slot}=batch;
  check(!prev||prev.slot===slot);
@@ -74,7 +75,7 @@ export function mergeBatch(prev,batch){
  check(hi>lo&&hi-lo<=500000);
  const lows=Array.from({length:(hi-lo)/500},(_,i)=>lo+500*i);
  for(const r of rows)if(!r.grid||r.base!==lo||r.grid.length!==lows.length){
-  r.grid=lows.map(p=>grid(r,p));r.base=lo;
+  r.grid=bands(r,lows);r.base=lo;
  }
  return {slot,rows,lows,end:batch.end,target:batch.end-slot,generated:batch.end,
   status:'六所直采 · '+sampling(slot),budget:''};

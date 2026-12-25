@@ -221,10 +221,13 @@ function initBook112(el,hooks){
   return '（'+(2*short.length>all.length?'':short.length>2?short.length+' 个市场':short.map(x=>label(x.key)).join('、')+' ')+only+'）';
  }
  const enabled=()=>keys.filter(k=>!saved.off.includes(k));
+ // Another chart may look at the same books. While it does, they stay open, also
+ // the ones that are switched off here, and nothing is asked for twice.
+ const guests=[],lent=()=>guests.flatMap(g=>g.on?g.keys:[]);
  function begin(key){
-  open.set(key,{left:0,...feeds112.feed(key,{change:soon,event:e=>{tape.wall(key,e);hooks.event(key,e);soon()},
+  open.set(key,{left:0,...feeds112.feed(key,{change:()=>{soon();for(const g of guests)if(g.on&&g.keys.includes(key))g.changed()},event:e=>{tape.wall(key,e);hooks.event(key,e);soon()},
    trade:(k,p,q,t)=>{tape.trade(key,k,p,q,t);soon()},force:(side,p,q,t)=>{tape.force(key,side,p,q,t);soon()},
-   placed:(k,p,q,t)=>finder.add('order',key,k?'sell':'buy',p,q,t)},{span:SPAN+.01,large:hedge112.RULES.order.min,idle:resting})});
+   placed:(k,p,q,t)=>finder.add('order',key,k?'sell':'buy',p,q,t)},{span:SPAN+.01,large:hedge112.RULES.order.min,idle:()=>resting()&&!lent().includes(key)})});
   open.get(key).tick();
  }
  // The page may say that nobody can see the book, because it was scrolled past.
@@ -242,17 +245,17 @@ function initBook112(el,hooks){
   }),Math.max(0,drawn+Math.max(every(),REST*cost)-Date.now()));
  }
  function tick(){
-  const now=Date.now(),on=active?enabled():[];
+  const now=Date.now(),on=active?enabled():[],wanted=new Set([...on,...lent()]);
   if(document.hidden)hiddenAt||=now;else hiddenAt=0;
   for(const [key,f] of open){
-   f.left=on.includes(key)?0:f.left||now;
+   f.left=wanted.has(key)?0:f.left||now;
    if(f.left&&now-f.left>LINGER||hiddenAt&&now-hiddenAt>LINGER){f.stop();open.delete(key)}else f.tick();
   }
-  if(!hiddenAt)for(const key of on)if(!open.has(key))begin(key);
+  if(!hiddenAt)for(const key of wanted)if(!open.has(key))begin(key);
   // Trades and orders of one moment are compared here, also while the picture is paused.
   const up=since(on);for(const x of up)if(!first.has(x.key))first.set(x.key,x.t);
   tape.flush(now);twins=finder.read(now,up.length>1);
-  if(!active&&!open.size){clearInterval(ticker);ticker=null}
+  if(!active&&!wanted.size&&!open.size){clearInterval(ticker);ticker=null}
  }
  // One picture reads every book once.
  let looks=new Map();
@@ -331,7 +334,7 @@ function initBook112(el,hooks){
   const cell=(text,cls,small)=>{const n=make(head,'div',text,cls);n.setAttribute('role','columnheader');if(small)make(n,'small',small);return n};
   const unit=saved.unit==='usd'?'万美元':'BTC';
   cell('价格','b112-price');cell('合计','',unit);cell('累计','','从现价起');
-  const bar=cell('各所占多少','b112-bar');make(bar,'small','深色现货，浅色合约');
+  const bar=cell('各所占多少','b112-bar');make(bar,'small','深色现货，浅色合约','byDay');make(bar,'small','亮色现货，暗色合约','byNight');
   const big=cell('大单','b112-mark');make(big,'small','粗体数字是所在市场');
   heads=on.map((k,j)=>{
    const n=cell(feeds112.venues[k].name,'b112-venue',names[group(k)]);n.dataset.group=group(k);
@@ -354,12 +357,16 @@ function initBook112(el,hooks){
   return !x?'0':num(x,x<(saved.unit==='usd'?100:10)?1:0);
  };
  // Offers red, bids green, spot darker than futures. One market can be singled out.
+ const theme=globalThis.theme115,hue=c=>theme?.now(c)??c;
  const tints={ask:{spot:'#e795b0',perp:'#f6cfdb'},bid:{spot:'#7cc7b1',perp:'#c3e8dd'}},rgb={ask:'182,31,80',bid:'0,116,95'};
+ // The bars are pale so that they stay behind the figures. On black the same
+ // step would hardly show.
+ const dusk={ask:{spot:'#b04468',perp:'#6d2f45'},bid:{spot:'#2b8f73',perp:'#1d5847'}},tint=(side,j)=>(theme?.dark?dusk:tints)[side][group(markets[j])];
  function strip(x,k,most){
   const out=[];let at=0;
   for(const [side,cells] of [[k?'ask':'bid',x.cells],[k?'bid':'ask',x.wrong]])cells.forEach((q,j)=>{
    if(!q)return;
-   const w=100*q/most,c=hot==null?tints[side][group(markets[j])]:hot===j?`rgb(${rgb[side]})`:'#e9eef3';
+   const w=100*q/most,c=hot==null?tint(side,j):hue(hot===j?`rgb(${rgb[side]})`:'#e9eef3');
    out.push(`${c} ${at.toFixed(2)}% calc(${(at+w).toFixed(2)}% - 1px)`,`transparent 0 ${(at+w).toFixed(2)}%`);at+=w;
   });
   return out.length?`linear-gradient(90deg,${out.join()},transparent 0)`:'';
@@ -374,7 +381,7 @@ function initBook112(el,hooks){
   const rows=[],wide=saved.look==='apart';
   for(let v=from;v<=to;v++)if(v!==r.n){const k=v<r.n?1:0,i=k?r.n-1-v:v-r.n-1;rows.push({v,k,i,at:k?r.first[1]+i:r.first[0]-i,...r.row(k,i)})}
   const most=Math.max(...rows.map(x=>x.btc+x.other),1e-9),peak=Math.max(...rows.flatMap(x=>x.cells.map((c,j)=>(c||0)+x.wrong[j])),1e-9);
-  const edge=[0,1].map(k=>r.find(r.mid*(1+(k?1:-1)*saved.reach))[1]),full=Math.max(...rows.map(x=>x.total),1e-9),within=num(saved.reach*100,2)+'% 内 ',used=new Set(),digits=saved.step<1?1:0;
+  const edge=[0,1].map(k=>r.find(r.mid*(1+(k?1:-1)*saved.reach))[1]),full=Math.max(...rows.map(x=>x.total),1e-9),within=num(saved.reach*100,2)+'% 内',used=new Set(),digits=saved.step<1?1:0;
   for(const x of rows){
    const slot=(x.at%slots+slots)%slots,n=lines[slot],side=x.k?'ask':'bid',half=x.i===edge[x.k];used.add(slot);n.at=x.at;
    style(n.el,'transform',`translateY(${x.v*ROW}px)`);style(n.el,'visibility','visible');
@@ -382,15 +389,15 @@ function initBook112(el,hooks){
    put(n.price,num(x.price,digits));put(n.btc,x.cells.every(c=>c===null)?'—':(x.thin.includes(true)?'≥ ':'')+amount(x.btc,x.price));put(n.total,(x.part?'≥ ':'')+amount(x.total,x.price));
    // How much has added up belongs to its own figure. Next to the shares it would
    // look like orders in rows where nothing is known.
-   style(n.total,'background',`linear-gradient(90deg,${x.k?'#fbe6ec':'#e0f2ec'} ${(100*x.total/full).toFixed(1)}%,transparent 0)`);
+   style(n.total,'background',`linear-gradient(90deg,${hue(x.k?'#fbe6ec':'#e0f2ec')} ${(100*x.total/full).toFixed(1)}%,transparent 0)`);
    if(!wide)style(n.fill,'background',strip(x,x.k,most));
-   put(n.edge,half?within+(x.part?'≥ ':'')+amount(x.total,x.price):'');mark(n.mark,marks.get(x.at));
+   put(n.edge,half?within:'');mark(n.mark,marks.get(x.at));
    n.cells.forEach((c,j)=>{
     const q=x.cells[j],other=x.wrong[j],live=views[j],thin=x.thin[j]&&q>=other,mine=other>(q||0)?other:q,tone=other>(q||0)?(x.k?'bid':'ask'):side,none=mine===null;
     put(c,none?(!live?'':x.i===r.known[j][x.k]?'没有数据':'—'):(thin?'≥':'')+amount(mine,x.price));
     as(c,'b112-venue'+(none&&live?' b112-none':thin?' b112-thin':!mine?' b112-zero':'')+(hot===j?' b112-hot':'')+(marks.get(x.at)?.some(o=>o.key===markets[j])?' b112-has':''));
     const part=mine?mine/peak:0;
-    style(c,'background',!part||thin?'':wide?`linear-gradient(90deg,${tints[tone][group(markets[j])]} ${(100*part).toFixed(1)}%,transparent 0)`:`rgba(${rgb[tone]},${(Math.round(25*part)/50).toFixed(2)})`);
+    style(c,'background',!part||thin?'':wide?`linear-gradient(90deg,${tint(tone,j)} ${(100*part).toFixed(1)}%,transparent 0)`:hue(`rgba(${rgb[tone]},${(Math.round(25*part)/50).toFixed(2)})`));
    });
   }
   lines.forEach((n,i)=>{if(!used.has(i))style(n.el,'visibility','hidden')});
@@ -610,8 +617,16 @@ function initBook112(el,hooks){
  const more=el('b112More');
  more.onclick=()=>{const on=box.classList.toggle('b112-open');put(more,on?'收起':'设置');more.setAttribute('aria-expanded',String(on))};
  el('b112Pause').onclick=()=>{paused=!paused;put(el('b112Pause'),paused?'继续':'暂停');el('b112Pause').setAttribute('aria-pressed',String(paused));slow=0;draw()};
+ theme?.on(()=>{if(active){slow=0;draw()}});
  return {
   walls,pairs,facts,
+  lend(keys,changed){
+   const guest={keys,changed,on:false};guests.push(guest);
+   return {read:key=>open.get(key)??null,want(on){
+    if(guest.on===on)return;
+    guest.on=on;if(on){ticker??=setInterval(tick,200);tick()}
+   }};
+  },
   groups:()=>['spot','perp'].filter(g=>enabled().some(k=>group(k)===g)),
   show(on){
    active=on;box.hidden=!on;

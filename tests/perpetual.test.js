@@ -249,3 +249,22 @@ test('offline chart keeps lock, uses the selected reference and exports that sam
   assert.equal(feed.value,'okx');assert.equal(canvas.hidden,false);
   assert.match(plots.join(' '),/当前时段无此来源/);
 });
+
+test('a minute read later from history is listed beside the averages and never joins them',()=>{
+  const v=payload(),r=v.rows.at(-1),other=v.rows.at(-2);
+  r.markets=r.markets.filter(m=>m.id!=='bybit');
+  r.filled=[{id:'bybit',price:45030,btc:103}];
+  other.filled=[{id:'deribit',price:45000,btc:1},{id:'okx',price:NaN,btc:1},{id:'okx',price:45000,btc:0},null];
+  validate(v,60,end+12000);
+  let last=model(v,'bybit',100).at(-1);
+  assert.equal(last.price,null);assert.equal(last.btc,null);assert.equal(last.mended,true);
+  assert.deepEqual(JSON.parse(JSON.stringify(last.filled)),[{id:'bybit',price:45030,btc:103}]);
+  assert.equal(model(v,'six',100).at(-1).mended,true);
+  last=model(v,'binance',100).at(-1);assert.equal(last.mended,false);assert.equal(last.btc,100);
+  assert.deepEqual([...model(v,'okx',100).at(-2).filled],[]);
+  // A venue with live readings keeps them.
+  r.filled=[{id:'okx',price:1000,btc:1}];
+  assert.deepEqual([...model(v,'okx',100).at(-1).filled],[]);
+  delete r.filled;delete other.filled;
+  assert.ok(model(v,'six',100).every(row=>!row.mended&&!row.filled.length));
+});

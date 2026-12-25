@@ -1,7 +1,9 @@
-// The minute history below the live book. Imported once it comes into sight.
-import { loadSnapshot,nextBatch } from './data.js?v=113';
-import { mount } from './dashboard.js?v=113';
-import { local,SLOT,setSlot,sampling } from './format.js?v=86';
+// The minute history, and the minute in progress at its end. Imported once its
+// tab is opened.
+import { loadSnapshot,nextBatch } from './data.js?v=115';
+import { mount } from './dashboard.js?v=115';
+import { createNow115,clock,gaps } from './now115.js?v=115';
+import { local,SLOT,setSlot,sampling } from './format.js?v=115';
 
 const el=id=>document.getElementById(id),main=document.getElementById('past113');
 const status=el('status'),loading=el('loading'),button=el('checkHour'),retry=el('retry');
@@ -11,7 +13,7 @@ let data,apply,busy=false,due=0,near=()=>true,ready;
 // second, more on a phone, and must not hold up the live book for nobody.
 export const watch=f=>{near=f};
 export const mounted=new Promise(done=>{ready=done});
-export const wake=()=>sync();
+export const wake=()=>{now.follow();sync()};
 export const goto=t=>apply?.goto(t);
 resolution.value=new URLSearchParams(globalThis.location?.search).get('step')==='600'?'600':'60';
 let requestedCompare=60,requestedHours=Number(el('span').value);
@@ -33,14 +35,31 @@ function display(next){
   }
  }
  main.hidden=false;loading.hidden=true;
- if(!data){apply=mount(next);data=next;ready()}
- else apply(next);
+ data=next;
+ const first=!apply;
+ redraw(true);
+ if(first){ready();now.follow()}
 }
+// The chart holds the published rows and, after them, the ones that only this page
+// has seen so far. Rows come and go twice a minute. In between only the last changes.
+let last=null,shown='';
+function redraw(all=false){
+ const more=now.rows(),row=more.at(-1),key=more.map(r=>r.t+':'+!!r.live).join();
+ if(key!==shown){all=true;shown=key}
+ last=row?.live?row:null;
+ if(all){
+  const next={...data,rows:[...data.rows,...more],lows:[...data.lows]};
+  if(apply)apply(next);else apply=mount(next);
+ }else if(last)apply.tick(last);
+ freshness();
+}
+const now=createNow115({data:()=>data,near:()=>near(),show:redraw});
 function freshness(){
- const last=data.rows.at(-1),behind=Math.max(data.target,Math.floor(Date.now()/1000/SLOT)*SLOT-SLOT)-last.t;
- const stamp=el('dataTime');
- stamp.classList.toggle('stale',behind>0);
- stamp.textContent='数据截至 '+local(last.t+SLOT)+' GMT+8'+(behind>0?' · 待更新 '+behind/SLOT+' 段':'');
+ const end=data.rows.at(-1).t,behind=Math.max(data.target,Math.floor(Date.now()/1000/SLOT)*SLOT-SLOT)-end;
+ const stamp=el('dataTime'),late=last?gaps(last):'';
+ stamp.classList.toggle('stale',last?!!late:behind>0);
+ stamp.textContent=last?clock(last)+' GMT+8'+(late?' · '+late:'')+' · 每分钟快照到 '+local(end+SLOT).slice(-5):
+  '数据截至 '+local(end+SLOT)+' GMT+8'+(behind>0?' · 待更新 '+behind/SLOT+' 段':'');
 }
 async function sync(manual=false){
  if(busy||(!manual&&(document.hidden||!near()||Date.now()<due)))return;
@@ -61,7 +80,8 @@ async function sync(manual=false){
   freshness();
   const fallback=requested!==SLOT;
   status.textContent=(fallback?'1 分钟暂不可用，当前显示 ':'六所直采 · ')+sampling()+' · 已核对 '+local(Date.now()/1000).slice(-5);
-  due=fallback?Date.now()+60000:Math.max(Date.now()+15000,(data.end+SLOT)*1000+4000);
+  // A minute is published as soon as it is over.
+  due=fallback?Date.now()+60000:Math.max(Date.now()+5000,(data.end+SLOT)*1000+2000);
  }catch{
   due=Date.now()+30000;
   if(data){
@@ -82,5 +102,5 @@ el('end').addEventListener('click',()=>sync());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 window.addEventListener('pageshow',()=>sync());
 window.addEventListener('online',()=>sync(true));
-window.setInterval(()=>sync(),15000);
+window.setInterval(()=>sync(),1000);
 sync();

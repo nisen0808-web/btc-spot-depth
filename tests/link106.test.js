@@ -229,7 +229,9 @@ test('real dashboard keeps custom ranges, original minute and comparison on reso
  get('span').value='24';
  const env={
   document:{getElementById:get,querySelector:get,createElement:()=>get(Symbol()),addEventListener:none},
-  window:{addEventListener:none,setInterval:none}
+  window:{addEventListener:none,setInterval:none},
+  // The page has it from a classic script. Its clock would keep this process alive.
+  live115:new Function('setInterval',source('live115')+';return live115')(none)
  };
  Object.assign(globalThis,env);
  t.after(()=>{for(const k of Object.keys(env))delete globalThis[k]});
@@ -244,7 +246,7 @@ test('real dashboard keeps custom ranges, original minute and comparison on reso
   ]);
   return Response.json({version:1,interval,step:500,start,end,rows,venues:['binance','coinbase','okx','bybit','kraken','upbit']});
  });
- await import('../js/main.js?v=110');
+ await import('../js/main.js?v=115');
  await settle();
  assert.match(get('status').textContent,/1 分钟快照/);
  get('time').value='17';get('time').oninput();
