@@ -93,8 +93,8 @@ function draw(s,report=null,canvas=document.createElement('canvas'),scale=2){
  s.stats.forEach(([name,value],i)=>{
   const x=from+(i%3)*(RIGHT-from)/3,y=top+446+Math.floor(i/3)*82,[,title,note]=/^([^（]+)(?:（(.+)）)?$/.exec(name)??[,name];
   box(x,y-22,(RIGHT-from)/3-16,2,line);
-  write(x,y+10,title,20,muted,400);write(x,y+46,value,i===3?24:28,/^\+/.test(value)?tone.buy:/^-/.test(value)?tone.sell:ink);
-  if(note)write(x+wide(value,i===3?24:28,700)+10,y+45,note,18,muted,400);
+  write(x,y+10,title,20,muted,400);const said=value.replace(/^-/,'−');write(x,y+46,said,i===3?24:28,/^\+/.test(said)?tone.buy:/^−/.test(said)?tone.sell:ink);
+  if(note)write(x+wide(said,i===3?24:28,700)+10,y+45,note,18,muted,400);
  });
  write(LEFT,H-26,'数据来自各交易所公开推送。挂单随时能撤。'+(crossed?'颜色相反的是各市场价差造成的交叉，只算进累计。':'')+'金额单位美元，单个价位现货 50 万、合约 100 万以上才算大单。',20,muted,400);
 
