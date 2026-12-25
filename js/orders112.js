@@ -96,7 +96,7 @@ function initOrders112(){
   const books=async()=>{
    const {fetchBatch}=await import('./data.js?v=118'),{rows}=await fetchBatch(60,'?after='+(minute-180000),8000);
    // The collector looks nine seconds into each minute.
-   return past116.pick(rows.map(r=>({at:r.t*1000+9000,markets:r.markets})),at).map(f=>({at:f.at,books:f.markets.map(m=>({key:'spot:'+m.id,name:feeds112.venues['spot:'+m.id].name,at:f.at,x:past116.coarse(m)}))}));
+   return past116.recent(rows.map(r=>({at:r.t*1000+9000,markets:r.markets})),at).map(f=>({at:f.at,books:f.markets.map(m=>({key:'spot:'+m.id,name:feeds112.venues['spot:'+m.id].name,at:f.at,x:past116.coarse(m)}))}));
   };
   const liquidations=async()=>{
    const r=await fetch('https://btc-spot-minute-sg-0qlf.onrender.com/public-minute/perps?count=60',{credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(8000)});

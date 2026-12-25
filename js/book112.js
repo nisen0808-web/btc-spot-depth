@@ -677,8 +677,8 @@ function initBook112(el,hooks){
  // The same moment with what the page has missed: the books of a minute earlier, the
  // last snapshot of a market that has not answered yet, and the minutes before.
  function complete(s,{frames,forced,flow}){
-  const near=past116.pick(frames??[],s.at),last=near.at(-1),missing=table(s.venues.map(v=>v.key)).filter(k=>!s.books.some(b=>b.key===k));
-  const late=missing.map(k=>last?.books.find(b=>b.key===k)).filter(Boolean),books=[...s.books,...late].sort((a,b)=>keys.indexOf(a.key)-keys.indexOf(b.key));
+  const near=past116.recent(frames??[],s.at),missing=table(s.venues.map(v=>v.key)).filter(k=>!s.books.some(b=>b.key===k));
+  const late=missing.map(k=>near.findLast(f=>f.books.some(b=>b.key===k))?.books.find(b=>b.key===k)).filter(Boolean),books=[...s.books,...late].sort((a,b)=>keys.indexOf(a.key)-keys.indexOf(b.key));
   const lost=x=>books.filter(b=>!x.books.some(o=>o.key===b.key)).length,off=x=>Math.abs(s.at-BACK-x.at)+BACK/4*lost(x);
   let before=[...near,s.before].filter(x=>x&&s.at-x.at>=LEAST).sort((a,b)=>off(a)-off(b))[0]??null;
   // A snapshot can only be compared with an older one.

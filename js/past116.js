@@ -29,11 +29,9 @@ function around(x,share){
  const a=Math.ceil(x.mid*(1-share)/TEN-1e-8)*TEN,b=Math.floor(x.mid*(1+share)/TEN+1e-8)*TEN;
  return a>=x.mid||b<=x.mid?null:live115.sum(x,a,b);
 }
-// Of recorded moments the one closest to a minute earlier, and the last one before.
-function pick(frames,at){
- const done=frames.filter(f=>f.at<=at&&at-f.at<=2*MINUTE),off=f=>Math.abs(at-MINUTE-f.at);
- return [...new Set([done.reduce((a,b)=>a&&off(a)<=off(b)?a:b,null),done.at(-1)])].filter(Boolean);
-}
+// Recorded moments that are still of use. Any of them may lack a market, so which one
+// serves is decided for every market on its own.
+const recent=(frames,at)=>frames.filter(f=>f.at<=at&&at-f.at<=2*MINUTE);
 // Net buying by takers on Binance's spot market, and how far its price moved. Candles
 // of one second hold the trades that the page would have added up itself.
 async function flow(at){
@@ -60,5 +58,5 @@ function forced(rows,step,at,ids){
  const seen=ids.filter(id=>part.every(r=>on(r,id))),sum=side=>part.reduce((s,r)=>s+seen.reduce((s,id)=>s+r.liquidations[id][side],0),0);
  return seen.length?{long:sum('long'),short:sum('short'),from:part[0].t,to:part.at(-1).t+step,lost:ids.filter(id=>!seen.includes(id))}:null;
 }
-return {fine,coarse,between,around,pick,flow,forced};
+return {fine,coarse,between,around,recent,flow,forced};
 })();
