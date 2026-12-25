@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {rowOf,clock,digits,gaps} from '../js/now115.js';
-import {VENUES} from '../js/format.js?v=117';
+import {VENUES} from '../js/format.js?v=118';
 const build=(...args)=>new Function('document','setInterval',readFileSync(new URL('../js/live115.js',import.meta.url),'utf8')+';return live115')(...args);
 globalThis.live115=build({addEventListener(){}},()=>{});
 

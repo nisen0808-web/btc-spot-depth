@@ -10,12 +10,12 @@ const load=(files,extra={})=>{
  vm.runInContext(files.map(read).join('\n')+'\nglobalThis.out={walls112,feeds112,hedge112,book112,whales112,records113}',c);
  return c.out;
 };
-const parts=names.slice(0,9),{feeds112,hedge112,book112}=load(parts);
+const parts=names.slice(0,10),{feeds112,hedge112,book112}=load(parts);
 const hidden=eval(read('js/orders112.js').match(/const hidden=(\[[^\]]*\])/)[1]);
 const service='https://btc-spot-minute-sg-0qlf.onrender.com';
 
 test('the page loads its scripts in the order they need each other',()=>{
- assert.deepEqual(names,['walls112','feeds112','hedge112','book112','shot116','live115','whales112','owners112','records113','orders112','minute90','fast86'].map(n=>'js/'+n+'.js'));
+ assert.deepEqual(names,['walls112','feeds112','hedge112','book112','past116','shot116','live115','whales112','owners112','records113','orders112','minute90','fast86'].map(n=>'js/'+n+'.js'));
 });
 
 test('the page may reach the exchanges it shows, three public routes and the comments',()=>{
@@ -225,7 +225,7 @@ test('without the service the page keeps asking, politely, and only while somebo
 });
 
 test('the picture names the markets that are missing and says nothing of an AI',()=>{
- const c=vm.createContext({URL});vm.runInContext(read('js/live115.js')+'\n'+read('js/shot116.js')+'\nglobalThis.shot116=shot116',c);
+ const c=vm.createContext({URL});vm.runInContext(read('js/live115.js')+'\n'+read('js/past116.js')+'\n'+read('js/shot116.js')+'\nglobalThis.shot116=shot116',c);
  const said=[],pen=new Proxy({},{get:(o,k)=>k==='measureText'?t=>({width:20*t.length}):k==='fillText'?t=>said.push(String(t)):()=>{},set:()=>true}),canvas={getContext:()=>pen};
  // 1,000 dollars in every ten dollars from 48,000 to 52,000, a tenth less a minute before.
  const book=q=>({key:'spot:kraken',name:'Kraken',x:{mid:50010,from:48000,to:52000,buy:Array.from({length:400},(_,i)=>i<201?q:0),sell:Array.from({length:400},(_,i)=>i<201?0:q)}}),at=Date.UTC(2026,11,25,21,30,7);

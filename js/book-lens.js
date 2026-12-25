@@ -1,6 +1,6 @@
-import {bookModel} from './book-model.js?v=117';
-import {breadth} from './metrics.js?v=117';
-import {local,SLOT,VENUES,NAMES,spanLabel} from './format.js?v=117';
+import {bookModel} from './book-model.js?v=118';
+import {breadth} from './metrics.js?v=118';
+import {local,SLOT,VENUES,NAMES,spanLabel} from './format.js?v=118';
 
 // All displayed values come from the selected period or earlier, even during replay.
 export function createLens(root,tools){

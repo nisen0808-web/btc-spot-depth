@@ -204,7 +204,7 @@ function initBook112(el,hooks){
  // saves it a quarter of the work.
  const phone=globalThis.matchMedia?.('(max-width:860px) and (pointer:coarse)'),every=()=>phone?.matches?100:50,REST=1.5;
  let due=null,drawn=0,cost=0,slow=0;
- let active=false,paused=false,ticker=null,painter=null,hover=null,hiddenAt=0;
+ let active=false,shown=0,paused=false,ticker=null,painter=null,hover=null,hiddenAt=0;
  const open=new Map(); // open feeds, kept for a minute after they were last wanted
  const finder=hedge112.finder(x=>open.get(x.key)?.rests(x.side==='sell'?1:0,x.price,x.btc)??false),tape=book112.tape((x,now)=>finder.add('trade',x.key,x.k?'buy':'sell',x.p,x.btc,x.t,now));
  let twins={pairs:[],chance:{},age:0};
@@ -213,12 +213,13 @@ function initBook112(el,hooks){
  // far back it is whole. A market that cannot be reached at all has its own mark.
  const first=new Map();
  const since=on=>on.map(key=>({key,t:open.get(key)?.heard()})).filter(x=>x.t).sort((a,b)=>b.t-a.t);
+ const most=(some,all)=>2*some.length>all.length;
  const intact=(now,on)=>{const all=since(on);return all.length?now-all[0].t:0};
  function gap(now,on,span){
   const all=since(on),short=all.filter(x=>now-x.t<span-5000);
   if(!short.length)return '';
   const only='只有 '+hooks.span(Math.max(1000,now-short[0].t));
-  return '（'+(2*short.length>all.length?'':short.length>2?short.length+' 个市场':short.map(x=>label(x.key)).join('、')+' ')+only+'）';
+  return '（'+(most(short,all)?'':short.length>2?short.length+' 个市场':short.map(x=>label(x.key)).join('、')+' ')+only+'）';
  }
  const enabled=()=>keys.filter(k=>!saved.off.includes(k));
  // Another chart may look at the same books. While it does, they stay open, also
@@ -625,7 +626,7 @@ function initBook112(el,hooks){
  // The spot markets make the table of the picture, futures only if no spot is chosen.
  const table=on=>{const spot=on.filter(k=>group(k)==='spot');return spot.length?spot:on};
  // A look at them every five seconds, so that there is something to compare with.
- const EVERY=5000,BACK=60000,LEAST=10000;let past=[];
+ const EVERY=5000,BACK=60000,LEAST=10000,FORCES=['perp:binance','perp:okx','perp:bybit'];let past=[];
  function remember(now,on){
   if(past.length&&now-past.at(-1).at<EVERY)return;
   past=past.filter(x=>now-x.at<=BACK+3*EVERY);past.push({at:now,books:counted(table(on))});
@@ -639,22 +640,75 @@ function initBook112(el,hooks){
   if(!active)return null;
   slow=foundAt=0;draw();
   if(!views.some(Boolean))return null;
-  const on=markets,read=facts(),said=id=>el(id).textContent,books=counted(table(on)),used=new Set(books.map(b=>b.key));
+  const on=markets,read=facts(),now=read.now,said=id=>el(id).textContent,books=counted(table(on)),used=new Set(books.map(b=>b.key));
   if(!books.length)return null;
   // A minute back is what to compare with. A market that was missing then counts as much
   // as a quarter of a minute off.
-  const lost=x=>books.filter(b=>!x.books.some(o=>o.key===b.key)).length,off=x=>Math.abs(read.now-BACK-x.at)+BACK/4*lost(x);
-  const before=past.filter(x=>read.now-x.at>=LEAST&&lost(x)<books.length).sort((a,b)=>off(a)-off(b))[0]??null;
+  const lost=x=>books.filter(b=>!x.books.some(o=>o.key===b.key)).length,off=x=>Math.abs(now-BACK-x.at)+BACK/4*lost(x);
+  const before=past.filter(x=>now-x.at>=LEAST&&lost(x)<books.length).sort((a,b)=>off(a)-off(b))[0]??null;
   const tag=w=>{const [name,,brief]=hooks.labels[w.label];return w.hedge?'疑似对冲':w.label==='known'?'已知地址':brief??name};
-  return {at:read.now,books,before,venues:on.map((key,j)=>({group:group(key),name:feeds112.venues[key].name,used:table(on).includes(key)?used.has(key):!!views[j]})),
-   orders:read.rows.filter(w=>w.label!=='machine').map(w=>({key:w.key,venue:w.venue,side:w.side,price:w.price,usd:w.usd,bps:w.bps,tag:tag(w),age:(w.old?'≥ ':'')+hooks.span(Math.max(1000,read.now-w.since))})),
-   stats:[['买盘占比（上下 '+num(saved.reach*100,2)+'%）',said('b112Share')],[said('b112Net1Name'),said('b112Net1')],[said('b112Net5Name'),said('b112Net5')],
-    on.some(k=>group(k)==='perp')?['近 5 分钟强平','多 '+said('b112Long')+'　空 '+said('b112Short')]:null,['近 5 分钟几所同时同量',said('b112Sync')],['近 5 分钟疑似对冲',said('b112Hedge')]].filter(Boolean),facts:read};
+  // What the page has not watched for long enough to say it itself.
+  const all=since(on),short=span=>!all.length||most(all.filter(x=>now-x.t<span-5000),all),forces=on.filter(k=>FORCES.includes(k));
+  const lacks={books:!before||off(before)>BACK/4||table(on).some(k=>!used.has(k)),net1:short(60000),net5:short(300000),
+   forced:forces.some(k=>!all.some(x=>x.key===k&&now-x.t>=295000)),twins:twins.age<300000};
+  const s={at:now,books,before,venues:on.map((key,j)=>({key,group:group(key),name:feeds112.venues[key].name,used:table(on).includes(key)?used.has(key):!!views[j]})),
+   orders:read.rows.filter(w=>w.label!=='machine').map(w=>({key:w.key,venue:w.venue,side:w.side,price:w.price,usd:w.usd,bps:w.bps,tag:tag(w),age:(w.old?'≥ ':'')+hooks.span(Math.max(1000,now-w.since))})),
+   lacks,forces,watched:hooks.span(Math.max(1000,intact(now,on))),
+   said:{share:['买盘占比（上下 '+num(saved.reach*100,2)+'%）',said('b112Share')],net1:[said('b112Net1Name'),said('b112Net1')],net5:[said('b112Net5Name'),said('b112Net5')],
+    // Hyperliquid does not publish any, so alone it says nothing about them.
+    forced:forces.length?['近 5 分钟强平','多 '+said('b112Long')+'　空 '+said('b112Short')]:null,twins:['近 5 分钟几所同时同量',said('b112Sync')],hedge:['近 5 分钟疑似对冲',said('b112Hedge')]},facts:read};
+  return {...s,...figures(s)};
+ }
+ // The six figures under the table. A window that is not full is never shown as if it
+ // were: what was recorded elsewhere stands in and says what it covers.
+ function figures(s,flow=null,forced=null){
+  const {lacks,said}=s,clock=t=>new Date(t+28800000).toISOString().slice(11,16),until=(name,n)=>[name+'（已看 '+s.watched+'，满 '+n+' 分钟才有）','积累中'],only='（只算 Binance 现货）';
+  const names=ids=>ids.map(id=>feeds112.venues['perp:'+id].name).join('、'),more=x=>(Math.abs(x)<500?'':x>0?'+':'−')+wan(Math.abs(x));
+  const net1=!lacks.net1?said.net1:flow?['近 1 分钟净主动买入'+only,sign(flow.net1)]:until('近 1 分钟净主动买入',1);
+  const net5=!lacks.net5?said.net5:flow?['近 5 分钟净主动买入'+only,sign(flow.net5)]:until('近 5 分钟净主动买入',5);
+  const force=!said.forced||!lacks.forced?said.forced:forced?['近 5 分钟强平（'+clock(forced.from)+' 到 '+clock(forced.to)+(forced.lost.length?'，不含 '+names(forced.lost):'')+'）','多 '+wan(forced.long)+'　空 '+wan(forced.short)]:until('近 5 分钟强平',5);
+  // Which exchanges act together can only be seen live. Until then its two places tell
+  // something about the same minutes that is known.
+  const turn=lacks.twins?shot116.turned(shot116.board(s)):null;
+  const two=!lacks.twins?[said.twins,said.hedge]:[turn?['图内挂单增减','买 '+more(turn.buy)+'　卖 '+more(turn.sell)]:until('近 5 分钟几所同时同量',5),
+   flow?['近 5 分钟涨跌（Binance 现货）',(flow.turn>=.00005?'+':flow.turn<=-.00005?'−':'')+num(Math.abs(flow.turn)*100,2)+'%']:until('近 5 分钟疑似对冲',5)];
+  return {stats:[said.share,net1,net5,force,...two].filter(Boolean),aside:turn||flow&&lacks.twins?'几所同时同量、疑似对冲要开页满 5 分钟':null};
+ }
+ // The same moment with what the page has missed: the books of a minute earlier, the
+ // last snapshot of a market that has not answered yet, and the minutes before.
+ function complete(s,{frames,forced,flow}){
+  const near=past116.recent(frames??[],s.at),missing=table(s.venues.map(v=>v.key)).filter(k=>!s.books.some(b=>b.key===k));
+  const late=missing.map(k=>near.findLast(f=>f.books.some(b=>b.key===k))?.books.find(b=>b.key===k)).filter(Boolean),books=[...s.books,...late].sort((a,b)=>keys.indexOf(a.key)-keys.indexOf(b.key));
+  const lost=x=>books.filter(b=>!x.books.some(o=>o.key===b.key)).length,off=x=>Math.abs(s.at-BACK-x.at)+BACK/4*lost(x);
+  let before=[...near,s.before].filter(x=>x&&s.at-x.at>=LEAST).sort((a,b)=>off(a)-off(b))[0]??null;
+  // A snapshot can only be compared with an older one.
+  if(before)before={...before,books:before.books.filter(b=>!late.some(l=>l.key===b.key&&l.at-before.at<LEAST))};
+  const done={...s,books,before,venues:s.venues.map(v=>({...v,used:v.used||late.some(b=>b.key===v.key)}))};
+  return {...done,...figures(done,flow,forced)};
+ }
+ // A moment that is fit to be shown to others, also right after the page was opened.
+ const WAIT=5000,rest=ms=>new Promise(done=>setTimeout(done,ms));
+ async function take(tell=()=>{}){
+  const answered=()=>enabled().every(k=>open.get(k)?.view()&&(!table(enabled()).includes(k)||tens(k)));
+  while(active&&!paused&&Date.now()-shown<WAIT&&!answered()){tell('交易所还在连接，最多等 '+WAIT/1000+' 秒…');await rest(200)}
+  let s=shot();
+  if(!s||!Object.values(s.lacks).some(Boolean))return s;
+  tell('正在补前几分钟的数据…');
+  const none=()=>null,{lacks}=s,[kept,flow]=await Promise.all([lacks.books||lacks.forced?Promise.resolve(hooks.past?.(s.at,lacks,s.forces)).catch(none):null,
+   (lacks.net1||lacks.net5||lacks.twins)&&s.venues.some(v=>v.key==='spot:binance')?past116.flow(s.at).catch(none):null]),more={...kept,flow};
+  let done=complete(s,more);
+  // Without a record the page needs ten seconds of its own to have something to compare.
+  for(let i=0;!done.before&&!paused&&active&&i<15;i++){
+   tell('前一分钟的快照没读到，先攒 '+LEAST/1000+' 秒再比…');await rest(1000);
+   s=shot();if(!s)break;
+   done=complete(s,more);
+  }
+  return done;
  }
  el('b112Pause').onclick=()=>{if(!paused)still=shot();paused=!paused;put(el('b112Pause'),paused?'继续':'暂停');el('b112Pause').setAttribute('aria-pressed',String(paused));slow=0;draw()};
  theme?.on(()=>{if(active){slow=0;draw()}});
  return {
-  walls,pairs,facts,shot,
+  walls,pairs,facts,shot,take,
   lend(keys,changed){
    const guest={keys,changed,on:false};guests.push(guest);
    return {read:key=>open.get(key)??null,want(on){
@@ -667,6 +721,7 @@ function initBook112(el,hooks){
    active=on;box.hidden=!on;
    clearInterval(painter);painter=null;
    if(!on)return;
+   shown=Date.now();
    follow=true;slow=0;ticker??=setInterval(tick,200);tick();draw();
    // The clock parts, such as ages and net flow, move on even when nothing arrives.
    painter=setInterval(()=>{if(!resting()&&Date.now()-drawn>=500)draw()},500);
