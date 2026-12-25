@@ -30,3 +30,45 @@
 .o112-more{padding:13px 0;border-top:1px solid #dbe4ed;line-height:1.75;margin-top:22px}
 .o112-more summary{cursor:pointer;font-weight:650}
 @media(max-width:860px){#ordersPane td .o112-wrap{min-width:150px}#ordersPane h1{font-size:22px}#ordersPane th,#ordersPane td{padding:8px}.o112-lead{padding:12px}.o112-note{font-size:13px}}
+/* On a phone every row of a wide table becomes a card, so that nothing worth
+   reading hides behind the right edge. */
+@media(max-width:860px){
+ #ordersPane .o112-tested :is(th,td){padding:7px 4px}
+ #ordersPane .o112-tested th{white-space:normal;vertical-align:bottom}
+ .o112-cards{overflow:visible;border-top:1px solid #dbe4ed}
+ .o112-cards :is(table,tbody){display:block}
+ .o112-cards thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .o112-cards tbody tr{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:baseline;padding:10px 0;border-bottom:1px solid #dbe4ed}
+ #ordersPane .o112-cards td{padding:0;border:0;min-width:0;text-align:left;font-size:13px;color:#536881}
+ #ordersPane .o112-cards td b{font-size:15px}
+ #ordersPane .o112-cards td.o112-text{white-space:normal}
+ #ordersPane .o112-cards td .o112-wrap{margin:0;min-width:0;max-width:none}
+ .o112-walls tbody tr{grid-template-areas:"price market money" "said said far" "why why age"}
+ .o112-events tbody tr{grid-template-areas:"price market money" "said said time" "far share age"}
+ .o112-walls td:nth-child(1),.o112-events td:nth-child(3){grid-area:price}
+ .o112-cards:not(.o112-wallets) td:nth-child(2){grid-area:market}
+ .o112-walls td:nth-child(3),.o112-events td:nth-child(4){grid-area:money}
+ .o112-walls td:nth-child(4),.o112-events td:nth-child(6){grid-area:far}
+ .o112-walls td:nth-child(5),.o112-events td:nth-child(7){grid-area:age}
+ .o112-walls td:nth-child(6),.o112-events td:nth-child(5){grid-area:said}
+ .o112-walls td:nth-child(7){grid-area:why}
+ .o112-events td:nth-child(1){grid-area:time}
+ .o112-events td:nth-child(8){grid-area:share}
+ #ordersPane :is(.o112-walls td:is(:nth-child(3),:nth-child(4),:nth-child(5)),.o112-events td:is(:nth-child(1),:nth-child(4),:nth-child(7))){text-align:right}
+ #ordersPane :is(.o112-walls td:nth-child(3),.o112-events td:nth-child(4)){font-size:15px;color:#132d46}
+ .o112-walls td small{display:none!important}
+ .o112-walls td:nth-child(4)::before,.o112-events td:nth-child(6)::before{content:"离现价 "}
+ .o112-walls td:nth-child(5)::before,.o112-events td:nth-child(7)::before{content:"挂了 "}
+ .o112-events td:nth-child(8)::before{content:"成交解释 "}
+ .o112-wallets tbody tr{grid-template:"who does" "holds wins" "sells buys" "most most"/1fr 1fr;gap:7px 14px}
+ .o112-wallets td:nth-child(1){grid-area:who}.o112-wallets td:nth-child(2){grid-area:does}
+ .o112-wallets td:nth-child(3){grid-area:wins}.o112-wallets td:nth-child(4){grid-area:holds}
+ .o112-wallets td:nth-child(5){grid-area:sells}.o112-wallets td:nth-child(6){grid-area:buys}
+ .o112-wallets td:nth-child(7){grid-area:most}
+ #ordersPane .o112-wallets td{white-space:normal}
+ #ordersPane .o112-wallets td>span{font-size:14px;color:#132d46}
+ #ordersPane .o112-wallets td:is(:nth-child(1),:nth-child(2))>span{font-size:15px;font-weight:650}
+ .o112-wallets td:nth-child(3)::before{content:"平仓胜率 "}
+ .o112-wallets td:nth-child(5)::before{content:"卖单 "}
+ .o112-wallets td:nth-child(6)::before{content:"买单 "}
+}

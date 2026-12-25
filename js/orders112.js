@@ -30,14 +30,17 @@ function initOrders112(){
  const roles={maker:'两边挂单 · 做市或网格',closeSell:'多头减仓',openSell:'挂空单',closeBuy:'空头平仓',openBuy:'等低价买入'};
  const sideName=s=>s==='sell'?'卖':'买';
  function tag(p,[text,tone]){return add(p,'span',text,'o112-tag '+tone)}
- function table(p,heads,rows,empty){
+ // Phones show the rows of a wide table as cards. The roles keep it a table for a
+ // reader that listens.
+ function table(p,kind,heads,rows,empty){
   if(!rows.length)return add(p,'p',empty,'o112-note');
-  const box=add(p,'div',null,'o112-scroll');box.tabIndex=0;
+  const box=add(p,'div',null,'o112-scroll o112-'+kind+(kind==='tested'?'':' o112-cards'));box.tabIndex=0;
   const t=add(box,'table'),h=add(add(t,'thead'),'tr'),b=add(t,'tbody');
-  for(const x of heads)add(h,'th',x,x==='依据'||x==='最大几笔'?'o112-text':'').scope='col';
+  for(const x of heads){const th=add(h,'th',x,x==='依据'||x==='最大几笔'?'o112-text':'');th.scope='col';th.role='columnheader'}
+  t.role='table';h.role='row';
   for(const row of rows){
-   const r=add(b,'tr');
-   for(const x of row){const td=add(r,'td');if(typeof x==='function')x(td);else td.textContent=x}
+   const r=add(b,'tr');r.role='row';
+   for(const x of row){const td=add(r,'td');td.role='cell';if(typeof x==='function')x(td);else td.textContent=x}
   }
  }
  const place=(side,p)=>td=>{add(td,'b',sideName(side)+' '+price(p),side==='sell'?'o112-down':'o112-up')};
@@ -119,7 +122,7 @@ function initOrders112(){
   const toggle=add(head,'button',machines?'隐藏机器单':'显示机器单');toggle.type='button';
   toggle.onclick=()=>{machines=!machines;draw()};
   const all=m.rows.filter(w=>machines||w.label!=='machine'),rows=few('walls',all);
-  table(out,['价位 / 美元','市场','金额','离现价','已挂','判断','依据'],rows.map(w=>[place(w.side,w.price),w.venue,cell(money(w.usd),number(w.btc,2)+' BTC'),away(w.bps),
+  table(out,'walls',['价位 / 美元','市场','金额','离现价','已挂','判断','依据'],rows.map(w=>[place(w.side,w.price),w.venue,cell(money(w.usd),number(w.btc,2)+' BTC'),away(w.bps),
    (w.old?'至少 ':'')+span(Math.max(1000,now-w.since)),td=>tag(td,w.hedge?['疑似对冲','']:w.said?[w.said,'good']:labels[w.label]),td=>{td.className='o112-text';td.textContent=why(w)}]),'目前没有机器单以外的大单。');
   more('walls',all.length,'笔');
   past();
@@ -136,9 +139,9 @@ function initOrders112(){
   const mine=events.filter(e=>!days.some(d=>d.key===e.key)),n=v=>mine.filter(e=>e.verdict===v).length;
   add(out,'p',(days.length?'其他市场':'全部市场')+'从 '+clock(opened)+' 打开页面开始记，刷新后重来：没撤 '+n('held')+' 次，被成交吃掉 '+n('filled')+' 次，靠近就撤 '+n('dodged')+' 次。','o112-note');
   const tested=days.flatMap(d=>Object.entries(d.tested).map(([k,v])=>[d.name,labels[k][0],v.held,v.filled,v.dodged,share(v.dodged,v.held+v.filled+v.dodged)]));
-  if(tested.length)table(out,['Binance 近 24 小时','靠近前的判断','没撤','被吃掉','靠近就撤','撤走占比'],tested,'');
+  if(tested.length)table(out,'tested',['Binance 近 24 小时','靠近前的判断','没撤','被吃掉','靠近就撤','撤走占比'],tested,'');
   const rows=[...own,...days.flatMap(d=>d.events.map(e=>({...e,key:d.key})))].sort((a,b)=>b.t-a.t);
-  table(out,['时间','市场','价位 / 美元','金额','结果','当时离现价','挂了多久','成交解释了多少'],few('events',rows).map(e=>[Date.now()-e.t>43200000?day(e.t)+' '+clock(e.t):clock(e.t),market(e.key),place(e.side,e.price),money(e.usd),
+  table(out,'events',['时间','市场','价位 / 美元','金额','结果','当时离现价','挂了多久','成交解释了多少'],few('events',rows).map(e=>[Date.now()-e.t>43200000?day(e.t)+' '+clock(e.t):clock(e.t),market(e.key),place(e.side,e.price),money(e.usd),
    td=>tag(td,results[e.verdict]),away(e.bps),(e.old?'至少 ':'')+span(e.life),e.share==null?'—':number(100*e.share)+'%']),'还没有大单受到考验，页面开久一点才会有记录。');
   more('events',rows.length,'条');
  }
@@ -155,7 +158,7 @@ function initOrders112(){
   add(head,'span','名单和胜率更新于 '+clock(w.at)+' GMT+8','o112-note');
   const toggle=add(head,'button',makers?'隐藏做市和网格':'显示做市和网格');toggle.type='button';
   toggle.onclick=()=>{makers=!makers;draw()};
-  table(out,['地址','疑似在做什么','平仓胜率','BTC 持仓','卖单','买单','最大几笔'],few('wallets',rows).map(x=>[
+  table(out,'wallets',['地址','疑似在做什么','平仓胜率','BTC 持仓','卖单','买单','最大几笔'],few('wallets',rows).map(x=>[
    cell(x.name||short(x.address),(x.name?short(x.address)+'，名字据公开报道　':'')+'查于 '+clock(x.checked)),
    cell(roles[x.role]||'—',x.twin?'和 '+x.twin[0].slice(0,6)+' 有 '+number(100*x.twin[1])+'% 价位相同，疑似同一套程序':'','o112-wrap'),
    x.record?.n?cell(share(x.record.wins,x.record.n),x.record.wins+'/'+x.record.n+' 单，净'+(x.record.pnl<0?'亏 ':'赚 ')+money(Math.abs(x.record.pnl))+(x.record.from?'，'+day(x.record.from)+' 起':''),'o112-wrap'):'—',

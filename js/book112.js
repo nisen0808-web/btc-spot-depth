@@ -200,8 +200,9 @@ function initBook112(el,hooks){
   show();
  }
  // Twenty pictures a second are all an eye can follow. A slow device gets fewer,
- // so that drawing never holds up the updates themselves.
- const GAP=50,REST=1.5;
+ // so that drawing never holds up the updates themselves. A phone gets ten, which
+ // saves it a quarter of the work.
+ const phone=globalThis.matchMedia?.('(max-width:860px) and (pointer:coarse)'),every=()=>phone?.matches?100:50,REST=1.5;
  let due=null,drawn=0,cost=0,slow=0;
  let active=false,paused=false,ticker=null,painter=null,hover=null,hiddenAt=0;
  const open=new Map(); // open feeds, kept for a minute after they were last wanted
@@ -223,7 +224,7 @@ function initBook112(el,hooks){
  function begin(key){
   open.set(key,{left:0,...feeds112.feed(key,{change:soon,event:e=>{tape.wall(key,e);hooks.event(key,e);soon()},
    trade:(k,p,q,t)=>{tape.trade(key,k,p,q,t);soon()},force:(side,p,q,t)=>{tape.force(key,side,p,q,t);soon()},
-   placed:(k,p,q,t)=>finder.add('order',key,k?'sell':'buy',p,q,t)},{span:SPAN+.01,large:hedge112.RULES.order.min})});
+   placed:(k,p,q,t)=>finder.add('order',key,k?'sell':'buy',p,q,t)},{span:SPAN+.01,large:hedge112.RULES.order.min,idle:resting})});
   open.get(key).tick();
  }
  // The page may say that nobody can see the book, because it was scrolled past.
@@ -238,7 +239,7 @@ function initBook112(el,hooks){
    const from=performance.now();draw();
    // This runs once the browser has painted, which costs as much as the drawing.
    setTimeout(()=>{cost=.8*cost+.2*(performance.now()-from)});
-  }),Math.max(0,drawn+Math.max(GAP,REST*cost)-Date.now()));
+  }),Math.max(0,drawn+Math.max(every(),REST*cost)-Date.now()));
  }
  function tick(){
   const now=Date.now(),on=active?enabled():[];
@@ -323,9 +324,10 @@ function initBook112(el,hooks){
   if(key===shape)return;
   shape=key;markets=on;head.replaceChildren();for(const n of lines)n.el.remove();lines=[];
   scroll.dataset.look=saved.look;
-  const apart=saved.look==='apart',wide=on.map(k=>(feeds112.venues[k].name.length>9?74:58)+(apart?16:0));
-  scroll.style.setProperty('--cells',wide.map(w=>apart?`minmax(${w}px,1fr)`:w+'px').join(' ')||'0px');
-  scroll.style.setProperty('--sum',wide.reduce((a,b)=>a+b,0)+'px');
+  const apart=saved.look==='apart',wide=on.map(k=>feeds112.venues[k].name.length>9?'var(--long)':'var(--cell)');
+  // How wide a market is belongs to the style sheet, which knows the screen.
+  scroll.style.setProperty('--cells',wide.map(w=>apart?`minmax(calc(${w} + 16px),1fr)`:w).join(' ')||'0px');
+  scroll.style.setProperty('--sum',on.length?`calc(${wide.join(' + ')} + ${apart?16*on.length:0}px)`:'0px');
   const cell=(text,cls,small)=>{const n=make(head,'div',text,cls);n.setAttribute('role','columnheader');if(small)make(n,'small',small);return n};
   const unit=saved.unit==='usd'?'万美元':'BTC';
   cell('价格','b112-price');cell('合计','',unit);cell('累计','','从现价起');
@@ -427,7 +429,7 @@ function initBook112(el,hooks){
   if(!active)return;
   const now=drawn=Date.now(),on=enabled();looks=new Map();
   status(on);
-  if(paused)return;
+  if(paused)return put(note,'已暂停');
   views=on.map(key=>{const v=seen(key);return v&&{...v,name:label(key),key,group:group(key)}});
   const live=views.filter(Boolean),late=now-slow>=Math.max(200,4*cost);
   if(late){slow=now;sync=hedge112.groups(mates());tapeList(now,on)}
@@ -458,7 +460,7 @@ function initBook112(el,hooks){
   paint();
   const mids=g=>live.filter(v=>v.group===g).map(v=>v.mid),[s,p]=['spot','perp'].map(g=>book112.median(mids(g))),all=live.map(v=>v.mid);
   put(middle,'中间价 '+num(axis.mid,1)+(s&&p?'　合约比现货'+(p<s?'低 ':'高 ')+num(Math.abs(p-s),1)+' 美元':'')+(all.length>1?'　各所最多相差 '+num(Math.max(...all)-Math.min(...all),1)+' 美元':''));
-  put(note,paused?'已暂停':'行情一到就更新');
+  put(note,live.length<on.length?on.length+' 个市场里 '+live.length+' 个有行情':'行情一到就更新');
   hooks.drawn();
  }
  function share(live){
@@ -604,6 +606,9 @@ function initBook112(el,hooks){
  whole.hidden=!document.fullscreenEnabled;
  whole.onclick=()=>document.fullscreenElement?document.exitFullscreen():box.requestFullscreen().catch(()=>{});
  document.addEventListener('fullscreenchange',()=>put(whole,document.fullscreenElement===box?'退出全屏':'全屏'));
+ // On a phone the settings would fill the first screen, so they fold away.
+ const more=el('b112More');
+ more.onclick=()=>{const on=box.classList.toggle('b112-open');put(more,on?'收起':'设置');more.setAttribute('aria-expanded',String(on))};
  el('b112Pause').onclick=()=>{paused=!paused;put(el('b112Pause'),paused?'继续':'暂停');el('b112Pause').setAttribute('aria-pressed',String(paused));slow=0;draw()};
  return {
   walls,pairs,facts,

@@ -229,14 +229,26 @@ function feed(key,hooks,options={}){
  // Both copies follow the same updates, each at its own place in the sequence.
  const late={cursor:null,seed:walls.seed,depth:walls.depth,book:()=>walls.levels().book},front=hooks.change&&!v.layers?screen(v.limit,span):null;
  const copies=front?[late,front]:[late],changed=()=>{seen=null;try{hooks.change?.()}catch{}};
- let sockets=[],queue=[],layers={},close=null,deep=0,due=0,opened=0,last=0,errors=0,abort,stopped=false,asked=false,ticked=0,pinged=0,rate=v.krw?0:1,wide=null,seen=null,wideDue=0,pruned=0,summed=0,far=null,farDue=0,farTries=0,since=null,again=0,centre=0,greeted=false;
+ let sockets=[],queue=[],layers={},close=null,deep=0,due=0,opened=0,last=0,errors=0,barred=0,proof=0,abort,stopped=false,asked=false,ticked=0,pinged=0,rate=v.krw?0:1,wide=null,seen=null,wideDue=0,wideAt=0,pruned=0,summed=0,far=null,farDue=0,farTries=0,since=null,again=0,centre=0,greeted=false;
+ // The earliest moment an exchange allows another try.
+ const allowed=()=>Math.max(barred,opened+(v.pause??0));
  function drop(wait=0){
   const old=sockets;sockets=[];queue=[];asked=false;layers={};close=null;seen=null;summed=0;far=since=null;centre=0;
   for(const c of copies)c.cursor=null;
   abort?.abort();
   for(const s of old)try{s.close()}catch{}
+  proof=0;if(wait)barred=clock()+wait;
   due=clock()+Math.max(wait,v.pause??0,Math.min(120000,2000*2**Math.min(6,errors++)));
  }
+ // The network is back. Whoever waited for a later try goes now. A line that is
+ // still open gets a moment to show that it survived.
+ function online(){
+  if(stopped)return;
+  errors=0;
+  if(sockets.length)proof=clock()+2000;else due=allowed();
+  tick();
+ }
+ globalThis.addEventListener?.('online',online);
  const parse=a=>rows(a,120000,v.unit);
  function follows(d,cursor){
   if(!v.book)return d.prior==null||d.prior===cursor.id;
@@ -294,7 +306,7 @@ function feed(key,hooks,options={}){
   }catch{if(mine===sockets&&!stopped)drop()}
  }
  async function widen(now){
-  wideDue=now+5000;
+  wideAt=now;
   try{
    const r=await request(v.wide,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(4500)});
    if(!r.ok){wideDue=clock()+60000;await r.body?.cancel();return}
@@ -429,10 +441,17 @@ function feed(key,hooks,options={}){
   const now=clock(),stalled=now-ticked>STALE/2;ticked=now;
   try{
    // After a stall in this thread the sockets need a moment to catch up.
-   if(sockets.length&&!stalled&&now-last>STALE)drop();
+   if(proof&&now>=proof){
+    const dead=last<proof-2000;proof=0;
+    if(dead&&sockets.length){drop();due=allowed()}
+   }
+   // A silent line has not been refused, so the first new try comes at once.
+   if(sockets.length&&!stalled&&now-last>STALE){const first=!errors;drop();if(first)due=allowed()}
    if(!sockets.length&&now>=due)connect(now);
    if(v.ping&&sockets.length&&now-pinged>=15000){pinged=now;for(const s of sockets)if(s.readyState===1)s.send(v.ping)}
-   if(v.wide&&late.cursor&&now>=wideDue)void widen(now);
+   // Nobody sees the far prices of a book that is out of sight. Often enough to
+   // have them at hand when it comes back is enough.
+   if(v.wide&&late.cursor&&now>=wideDue&&now-wideAt>=(options.idle?.()?15000:5000))void widen(now);
    if(far&&!far.exact()&&now>=farDue)void complete(now);
    if(v.book&&front?.cursor?.live&&!since&&now>=again&&moved())void further(now);
    drain(now);
@@ -473,7 +492,7 @@ function feed(key,hooks,options={}){
   // Whether at least nine tenths of an amount are still on offer at a price.
   rests:(k,p,q)=>(front?.book()?.[k].get(p)??0)>=.9*q,
   flashes:walls.flashes,
-  stop(){stopped=true;drop()}};
+  stop(){stopped=true;globalThis.removeEventListener?.('online',online);drop()}};
 }
 return {feed,venues};
 })();
