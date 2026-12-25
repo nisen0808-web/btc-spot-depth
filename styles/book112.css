@@ -106,7 +106,7 @@
  .b112-head .b112-venue small{font-size:11.5px}
  .b112-head .b112-venue,.b112-row>.b112-venue{padding-right:3px}
  .b112-head .b112-bar small{display:none}
- #b112Grid .b112-head .b112-bar{padding-inline:2px 0;font-size:11.5px}
+ #b112Grid .b112-head .b112-bar{padding-inline:2px 0;font-size:11.5px;line-height:17.5px}
  #b112Grid .b112-mark{font-size:12px;padding-right:0}
 }
 @media(min-width:1181px) and (max-width:1560px){.b112-cols{grid-template-columns:minmax(0,1fr) 112px 268px;gap:12px}}
