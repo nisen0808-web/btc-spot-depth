@@ -9,7 +9,8 @@ html{scroll-padding-top:62px}
 /* Title, tabs and comments share one bar that stays in sight. */
 #page113>header{position:sticky;top:0;z-index:20;flex-wrap:nowrap;padding:7px 0;gap:6px 16px;margin:0;background:#fff;border-bottom:1px solid var(--border)}
 #page113 a{color:#174fae}
-#toComments{margin-left:auto}
+#page113 .theme115{margin-left:auto}
+#toComments{margin-left:0}
 #tabs113{margin:0 0 0 12px;gap:6px;flex-wrap:nowrap}
 #tabs113 a{flex:none;padding:7px 18px;border-radius:6px;background:none;color:#24405f;font-size:15px;font-weight:600;text-decoration:none}
 #tabs113 a:hover{background:#edf3f9;text-decoration:none}

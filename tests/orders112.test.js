@@ -10,12 +10,12 @@ const load=(files,extra={})=>{
  vm.runInContext(files.map(read).join('\n')+'\nglobalThis.out={walls112,feeds112,hedge112,book112,whales112,records113}',c);
  return c.out;
 };
-const parts=names.slice(0,7),{feeds112,hedge112,book112}=load(parts);
+const parts=names.slice(0,8),{feeds112,hedge112,book112}=load(parts);
 const hidden=eval(read('js/orders112.js').match(/const hidden=(\[[^\]]*\])/)[1]);
 const service='https://btc-spot-minute-sg-0qlf.onrender.com';
 
 test('the page loads its scripts in the order they need each other',()=>{
- assert.deepEqual(names,['walls112','feeds112','hedge112','book112','whales112','owners112','records113','orders112','minute90','fast86'].map(n=>'js/'+n+'.js'));
+ assert.deepEqual(names,['walls112','feeds112','hedge112','book112','live115','whales112','owners112','records113','orders112','minute90','fast86'].map(n=>'js/'+n+'.js'));
 });
 
 test('the page may reach the exchanges it shows, three public routes and the comments',()=>{

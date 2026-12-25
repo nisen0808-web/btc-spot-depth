@@ -4,7 +4,7 @@ import { loadSnapshot, parseBatch, mergeBatch, nextBatch } from '../js/data.js';
 import { SLOT, VENUES, rangeLabel, spanLabel } from '../js/format.js';
 import { stats, rankValue, samePriceChange, depthRanks, strength, pressureZone } from '../js/metrics.js';
 import { readFileSync } from 'node:fs';
-import { setSlot, rangeLabel as slotLabel } from '../js/format.js?v=86';
+import { setSlot, rangeLabel as slotLabel } from '../js/format.js?v=115';
 import { bookModel } from '../js/book-model.js';
 
 const MS = 600000;
@@ -258,7 +258,9 @@ test('minute refresh, temporary ten-minute fallback, switch back, and offline re
   element('span').value='24';
   globalThis.document={getElementById:element,querySelector:element,createElement:()=>element(Symbol()),addEventListener:empty};
   globalThis.window={addEventListener:empty,setInterval:empty};
-  t.after(()=>{delete globalThis.document;delete globalThis.window;setSlot(600)});
+  t.after(()=>{delete globalThis.document;delete globalThis.window;delete globalThis.live115;setSlot(600)});
+  // The page has it from a classic script. Its clock would keep this process alive.
+  globalThis.live115=new Function('setInterval',readFileSync(new URL('../js/live115.js',import.meta.url),'utf8')+';return live115')(()=>{});
   await import('../js/main.js');
   await new Promise(resolve=>setImmediate(resolve));
   assert.match(element('status').textContent,/1 分钟暂不可用，当前显示 10 分钟均值/);

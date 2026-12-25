@@ -1,6 +1,6 @@
-import {bookModel} from './book-model.js?v=109';
-import {breadth} from './metrics.js?v=109';
-import {local,SLOT,VENUES,NAMES,spanLabel} from './format.js?v=86';
+import {bookModel} from './book-model.js?v=115';
+import {breadth} from './metrics.js?v=115';
+import {local,SLOT,VENUES,NAMES,spanLabel} from './format.js?v=115';
 
 // All displayed values come from the selected period or earlier, even during replay.
 export function createLens(root,tools){
@@ -24,6 +24,7 @@ export function createLens(root,tools){
   const text=(x,y,s,anchor='middle',fill='#607387',size=12)=>'<text x="'+x+'" y="'+y+'" fill="'+fill+'" text-anchor="'+anchor+'" font-size="'+size+'">'+s+'</text>';
   const line=(x,y,X,Y,c='#e4ebf1',dash='')=>'<path d="M'+x+','+y+' L'+X+','+Y+'" stroke="'+c+'" stroke-dasharray="'+dash+'" fill="none"/>';
   const dot=(x,y,r,fill,opacity=1)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+fill+'" opacity="'+opacity+'"/>';
+  const theme=globalThis.theme115;
   let settings,hours=24,timeSeries,wide=false,drawKey='';
   const head='<b>买卖盘变化</b><small>金额单位 · 万美元</small>';
   root.innerHTML=`
@@ -125,7 +126,8 @@ export function createLens(root,tools){
       const svg=ids(id),label=ids(id==='obDivergence'?'obDivRead':id+'Read');
       svg.setAttribute('viewBox','0 0 '+width+' '+height);
       svg.setAttribute('height',height);
-      svg.innerHTML=markup+'<path stroke="'+ink+'" stroke-dasharray="3 3" opacity=".55" pointer-events="none"/>';
+      const picture=markup+'<path stroke="'+ink+'" stroke-dasharray="3 3" opacity=".55" pointer-events="none"/>';
+      svg.innerHTML=theme?.now(picture)??picture;
       const cursor=svg.lastElementChild;
       let i=n-1,py=initialY;
       function inspect(pos,y,active=true){
@@ -263,6 +265,7 @@ export function createLens(root,tools){
     plots();
   };
   for(const b of root.querySelectorAll('[data-hours]'))b.onclick=()=>{hours=+b.dataset.hours;render()};
+  theme?.on(()=>{if(timeSeries)plots()});
   let lastWidth=0;
   if(typeof ResizeObserver==='function')new ResizeObserver(entries=>{
     const w=Math.round(entries[0].contentRect.width);

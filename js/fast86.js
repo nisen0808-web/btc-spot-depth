@@ -21,6 +21,8 @@ function initFast86(root,step,read,near=()=>true){
  status.setAttribute('role','status');
  const coverage=add(root,'p','','coverage91');
  const wrap=add(root,'div',null,'fscroll'),c=add(wrap,'canvas');
+ const theme=globalThis.theme115,word=(day,night)=>theme?.word(day,night)??day;
+ theme?.pen(c);theme?.on(()=>{if(data)draw()});
  const point=add(root,'p','点击图表锁定分钟，点击下方热图或右侧金额条选择价格区间。','fpoint');
  c.width=1920;c.height=1510;c.tabIndex=0;c.hidden=true;
  c.setAttribute('aria-label','左右键逐分钟回看，上下键切换强平价档，End 回到最新');
@@ -37,10 +39,11 @@ function initFast86(root,step,read,near=()=>true){
  for(const t of ['所选分钟','标记价 / 美元','持仓 / BTC','较上一分钟 / BTC','有效采样'])add(head,'th',t);
  const help=add(root,'details');add(help,'summary','如何看图与核对覆盖范围');
  add(help,'p','标记价与持仓按交易所直采的分钟均值显示。双所为 Binance 和 Hyperliquid，组合的标记价取各所均值，持仓按 BTC 相加。每所至少 6 次有效采样，缺所留空。星号表示部分采样。Binance 和 OKX 持仓可能沿用不到 20 秒，Deribit 持仓延迟约 8 小时。');
+ add(help,'p','▲ 表示这一分钟采集断线，数值事后从交易所历史补回。补回的是该分钟开始时的一个读数，不是分钟均值，所以不连进曲线，点选该分钟后列在下方表格。Kraken 可以逐分钟补，Binance、OKX、Bybit 每 5 分钟才有一个历史读数，中间的分钟仍是缺测。Hyperliquid 和 Deribit 不提供历史持仓，补不回来。');
  add(help,'p','强平来源独立于上方合约选择。三所合计只统计 Binance、Deribit 和 Kraken 已收到的强平成交样本。Kraken 方向按主动方判断。OKX 按强平委托的接管价、Bybit 按破产价估算，均不计入成交。');
  add(help,'p','Hyperliquid 每个五秒格只抽查前 3 秒内金额最大的一笔主动成交。仅在交易所回执含强平标记且被清算方、方向和金额一致时计入。每分钟最多 12 笔，未核实留空。抽样单列，不参与三所合计和完整覆盖统计。');
  add(help,'p','分钟结束后等 12 秒封存。每所推送覆盖 12 / 12 才算完整，三所合计要求同一分钟三所均完整。覆盖完整也不能保证收到每笔强平。0 表示覆盖期间未收到对应方向的样本，覆盖不完整且无样本时留空。缺口期间收到的样本仍计入金额。');
- add(help,'p','按成交价、接管价或破产价归入每 100 美元档，再合并到所选宽度，含下限、不含上限。每所的笔数和多空金额与该分钟核对一致才显示价档。灰底缺少可核对的分价数据，橙色表示推送覆盖不足。深蓝线为所选强平来源的标记价，三所合计时取 Binance。颜色越深表示已收金额越大。');
+ add(help,'p','按成交价、接管价或破产价归入每 100 美元档，再合并到所选宽度，含下限、不含上限。每所的笔数和多空金额与该分钟核对一致才显示价档。灰底缺少可核对的分价数据，橙色表示推送覆盖不足。粗线为所选强平来源的标记价，三所合计时取 Binance。颜色和底色差得越多，已收金额越大。');
  add(help,'p','整段金额包括无法分档的强平。分价表与右侧横条只统计已核对的样本。1 USDT 按 1 美元折算。无法据此推算未平仓账户的清算价。');
  const ink='#142d49',muted='#526987',green='#007966',red='#bb164b',blue='#225ec6',line='#d9e3ee',grey='#dfe6f0',amber='#a85508',purple='#6045af';
  const fmt=(x,n=2)=>Number.isFinite(x)?x.toLocaleString('en-US',{maximumFractionDigits:n}):'—';
@@ -48,6 +51,7 @@ function initFast86(root,step,read,near=()=>true){
  const when=t=>new Date(t+28800000).toISOString().slice(5,16).replace('T',' ').replace('-','/');
  const name=()=>market.options[market.selectedIndex].textContent;
  const venue=id=>names[perpVenues90.indexOf(id)];
+ const mended='这一分钟断线，事后从交易所历史补回';
  const classify={fill:'强平成交',order:'强平委托估算',bankruptcy:'破产价估算',sample:'强平成交抽样',unsupported:'暂无数据'};
  let data,rows=[],lock=null,focus=null,failed=false,busy=false,timer,rev=0,axis,lastFile='';
  const back=document.getElementById?.('spotJump');
@@ -76,7 +80,7 @@ function initFast86(root,step,read,near=()=>true){
   if(lock!=null&&lock>rows.at(-1).t){waiting=lock;lock=null}
   const i=lock==null?n-1:(lock-rows[0].t)/60000,r=rows[i];
   if(back)back.href='./?at='+((waiting??r.t)/1000)+'&step='+originStep+'#history';
-  const missing=names.filter((s,k)=>!r.markets.some(m=>m.id===perpVenues90[k]));
+  const back115=r.filled.map(m=>venue(m.id)),missing=names.filter((s,k)=>!r.markets.some(m=>m.id===perpVenues90[k])&&!back115.includes(s));
   const late=Date.now()-data.end>95000, fills=summarize90(rows);
   const stats=Object.fromEntries(perpVenues90.map(id=>[id,venueStats91(data.rows,id)]));
   const kind=combined?'fill':stats[src].kind,type=classify[kind],sample=kind==='sample',absent=kind==='unsupported';
@@ -120,14 +124,16 @@ function initFast86(root,step,read,near=()=>true){
   status.textContent=(failed?'更新失败，保留上次数据。':late?'数据更新延迟。':'')+
    (waiting!=null?'所选 '+when(waiting)+' 尚未封存，暂时显示最新分钟。':expired?'原时刻超出窗口，已定位最早一分钟。':'')+
    (lock==null?'跟随最新':'已锁定')+'　'+when(r.t)+' GMT+8　'+name()+' 有效 '+good.length+' / '+n+' 分钟　'+
-   (missing.length?'该分钟持仓缺 '+missing.join('、'):'该分钟六所持仓均有数据')+
+   (missing.length?'该分钟持仓缺 '+missing.join('、'):back115.length?'':'该分钟六所持仓均有数据')+
+   (back115.length?(missing.length?'　':'')+back115.join('、')+' '+mended:'')+
    (good.length&&good[0].t>rows[0].t?'　最早有效 '+when(good[0].t):'')+
    '　·　'+label+' '+type+'　·　'+match;
   body.replaceChildren();
   perpVenues90.forEach((id,j)=>{
    const a=r.markets.find(m=>m.id===id),prev=rows[i-1]?.markets.find(m=>m.id===id),tr=add(body,'tr');
-   const diff=a&&prev?a.btc-prev.btc:null;
-   [names[j]+(id==='deribit'?'（持仓延迟）':''),fmt(a?.price),fmt(a?.btc),diff>0?'+'+fmt(diff,4):fmt(diff,4),(a?.n||0)+' / 12'].forEach(s=>add(tr,'td',s));
+   const diff=a&&prev?a.btc-prev.btc:null,old=r.filled.find(m=>m.id===id),v=a??old;
+   [names[j]+(id==='deribit'?'（持仓延迟）':''),fmt(v?.price),fmt(v?.btc),diff>0?'+'+fmt(diff,4):fmt(diff,4),old?'▲ 事后补回':(a?.n||0)+' / 12'].forEach(s=>add(tr,'td',s));
+   if(old)tr.title=mended;
   });
   c.hidden=false;
   const g=c.getContext('2d');
@@ -170,6 +176,9 @@ function initFast86(root,step,read,near=()=>true){
     if(q.price==null)rect(X+k*dx,top,dx+.1,h,grey);
     else if(q.partial)rect(X+k*dx,top,dx+.1,3,'#db8a30');
    });
+   // Under the minute, so that the gap in the curve stays a gap.
+   g.fillStyle=purple;
+   rows.forEach((q,k)=>{if(!q.mended)return;g.beginPath();g.moveTo(x(k),top+h+3);g.lineTo(x(k)-6,top+h+14);g.lineTo(x(k)+6,top+h+14);g.fill()});
    if(!values.length){text(X+W/2,top+h/2,'所选交易所缺少共同采样',20,muted,'center');return}
    const hi=Math.max(...values),lo=Math.min(...values),mid=(hi+lo)/2,span=Math.max(.05,(hi-lo)*.58);
    const y=v=>top+h/2+(mid-v)/span*h/2;
@@ -189,7 +198,7 @@ function initFast86(root,step,read,near=()=>true){
   const unknown=absent?'当前时段无此来源':sample?'本分钟未核实到强平样本':'覆盖不足，无法判断是否有强平';
   text(R,361,f.n?(r.bins?'本分钟'+priced+'档已核对 '+r.matched+' / '+f.n+' 笔':'本分钟缺少可核对的'+priced+'档'):full?'本分钟未收到强平样本':unknown,19,muted,'left',500,RW);
   text(X,416,'永续持仓  /  BTC',21,blue,'left',700);
-  text(X+W,416,'灰色缺测　·　橙线或 * 为部分采样',18,muted,'right');
+  text(X+W,416,(rows.some(q=>q.mended)?'▲ 断线后补回　·　':'')+'灰色缺测　·　橙线或 * 为部分采样',18,muted,'right');
   trend('btc',443,108,blue);
   text(R,434,'较上一分钟持仓变化',20,muted);
   const change=r.btc==null||rows[i-1]?.btc==null?null:r.btc-rows[i-1].btc;
@@ -215,7 +224,7 @@ function initFast86(root,step,read,near=()=>true){
   text(36,830,label+'  ·  '+(kind==='fill'?'强平成交价档':absent?type:type+'价档'),28,ink,'left',700,394);
   text(455,831,'每档 '+b+' 美元',21,blue,'left',700);
   text(665,831,'多单',20,green,'left',700);text(741,831,'空单',20,red,'left',700);
-  text(X+W,831,'深色金额高　·　深蓝线为 '+venue(ref)+' 标记价'+(combined?'基准':''),18,muted,'right');
+  text(X+W,831,word('深色金额高　·　深蓝线为 ','亮色金额高　·　亮线为 ')+venue(ref)+' 标记价'+(combined?'基准':''),18,muted,'right');
   text(R,831,'整段分价合计',22,ink,'left',700);
   text(R+RW,831,match,18,fills.matched<fills.n?amber:muted,'right');
   const marks=rows.map(row=>row.markets.find(m=>m.id===ref)?.price);
@@ -295,6 +304,11 @@ function initFast86(root,step,read,near=()=>true){
   if(cy>=Y&&cy<Y+H)move(k,Math.floor((axis.hi-(cy-Y)/H*(axis.hi-axis.low))/axis.b)*axis.b);
   else if(cx<X+W&&cy>=160&&cy<=735)move(k);
  };
+ c.onmousemove=e=>{
+  const a=c.getBoundingClientRect(),k=axis?Math.floor(((e.clientX-a.left)*c.width/a.width-X)/axis.dx):-1,cy=(e.clientY-a.top)*c.height/a.height;
+  const tip=cy>=160&&cy<=735&&rows[k]?.mended?when(rows[k].t)+'　'+mended:'';
+  if(c.title!==tip)c.title=tip;
+ };
  c.onkeydown=e=>{
   if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','End'].includes(e.key)||!rows.length)return;
   e.preventDefault();
@@ -303,12 +317,15 @@ function initFast86(root,step,read,near=()=>true){
   move(k+(e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0),focus==null?null:focus+(e.key==='ArrowUp'?1:e.key==='ArrowDown'?-1:0)*axis.b);
  };
  save.onclick=()=>{
-  const file=lastFile;
+  const file=lastFile,dark=theme?.dark;
+  // The picture is taken by day. At night the page has it back before it is shown.
+  if(dark)theme.day(draw);
   c.toBlob(blob=>{
    if(!blob){status.textContent='PNG 生成失败，请重试。';return}
    const a=document.createElement('a');a.href=URL.createObjectURL(blob);
    a.download=file;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
   },'image/png');
+  if(dark)draw();
  };
  follow.onclick=()=>{waiting=lock=focus=null;draw()};
  market.onchange=()=>draw();

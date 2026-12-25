@@ -1,0 +1,16 @@
+/* The button for day and night, and what is not simply turned over at night. The
+   night colours of everything else are made from the other sheets (night115.mjs). */
+.theme115{flex:none;padding:6px 14px;border:1px solid #d3dce8;border-radius:6px;background:#fff;color:#24405f;font-size:14px;font-weight:600;line-height:1.4;white-space:nowrap;cursor:pointer}
+.theme115:hover{border-color:#8b7fc9;background:#f7f6fd;color:#24405f}
+.switch5 .theme115{position:sticky;right:0;margin-left:auto;padding:6px 14px;font-size:14px;font-weight:600}
+.switch5 .theme115+small{margin-left:4px}
+:root:not([data-theme=dark]) .byNight,:root[data-theme=dark] .byDay{display:none!important}
+:root[data-theme=dark]{color-scheme:dark}
+:root[data-theme=dark] .theme115{border-color:#3a4557;background:#1a1f28;color:#cfdcf2}
+:root[data-theme=dark] .theme115:hover{border-color:#7d73c4;background:#22242f;color:#e3e9ff}
+/* Fields without a ground of their own get the browser's grey, lighter than the page. */
+:root[data-theme=dark] :where(input[type=number],input[type=text],input:not([type]),textarea){background-color:#14181f}
+/* Notes next to the pointer are dark by day as well, only a little lighter than the page. */
+:root[data-theme=dark] :is(#tip,#pHint,#htHover){background:#273143f5!important;border:1px solid #475469!important;color:#e6ecff!important;box-shadow:0 4px 16px #00000080}
+/* The bar of the middle price runs across the whole ladder and must not glare. */
+:root[data-theme=dark] .b112-mid{background:#28435f;color:#f2f6ff}
