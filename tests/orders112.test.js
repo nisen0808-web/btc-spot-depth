@@ -50,6 +50,22 @@ test('every element the scripts look up is on the page, once',()=>{
  assert.doesNotMatch(page,/ style="| on\w+="|<style/); // the policy would drop them
 });
 
+test('an address opens its tab before the page is drawn',()=>{
+ const tag=page.match(/<script src="\.\/(js\/tab113\.js)\?v=\d+"><\/script>/);
+ assert.ok(tag.index<page.indexOf('<body'));
+ const tab=(search,hash)=>{const root={dataset:{}};vm.runInNewContext(read(tag[1]),{location:{search,hash},URLSearchParams,document:{documentElement:root}});return root.dataset.tab};
+ assert.equal(tab('',''),'live');assert.equal(tab('','#live'),'live');
+ assert.equal(tab('','#history'),'history');assert.equal(tab('','#futures'),'futures');
+ // A link to one minute came from the old home page, which is the second tab now.
+ assert.equal(tab('?at=1754304420&step=60',''),'history');
+ assert.equal(tab('?at=1754304420&step=60','#futures'),'futures');
+ assert.equal(tab('?at=1754304420&step=60','#live'),'live');
+ const parts=page.match(/<div id="parts113">([^]*)<\/div>\n<details class="release87"/)[1];
+ assert.deepEqual([...page.match(/<nav id="tabs113"[^]*?<\/nav>/)[0].matchAll(/href="#(\w+)"/g)].map(m=>m[1]),['live','history','futures']);
+ for(const id of ['live','history','futures'])assert.ok(parts.includes('<section id="'+id+'"'),id);
+ assert.ok(!parts.includes('id="comments"'));
+});
+
 test('the two old addresses lead to their part and keep the chosen minute',()=>{
  for(const [name,to] of [['orders.html','live'],['perpetual.html','futures']]){
   const html=read(name),tag=html.match(/<script src="\.\/(js\/\w+\.js)\?v=\d+" data-to="(\w+)"/);

@@ -156,18 +156,20 @@ export function renderDay(cfg){
  if(!root)return;
  const m=dayModel(cfg),[lead,...rest]=daySentences(m),button=get('saveTweet');
  root.hidden=false;
- get('dayLead').textContent=lead;get('dayRest').textContent=rest.join('');
+ get('dayLead').textContent=get('dayBrief').textContent=lead;get('dayRest').textContent=rest.join('');
  get('dayTime').textContent='截至 '+until(m)+' GMT+8 · '+(m.mixed?'六所现货，当时价格取 10 分钟均值':sampling())+' · 含 Deribit 延迟持仓';
  button.disabled=!m.price||m.loading;
  button.onclick=()=>saveTweet(m,button,get('dayMsg'));
 }
 
 // Runs by itself, so that the page's first lines need none of the big charts.
-export function startDay(perps){
+// The first sentence only takes prices. The futures minutes for the rest are handed
+// over once somebody opens that tab.
+export function startDay(){
  const note=document.getElementById('dayTime');
- let recent=null,past=null,timer,busy=false;
+ let recent=null,past=null,perps=null,timer,busy=false;
  function draw(){
-  if(recent&&past)renderDay({rows:recent.rows,lows:recent.lows,past:past.rows,minutes:perps.minutes,failed:perps.failed});
+  if(recent&&past)renderDay({rows:recent.rows,lows:recent.lows,past:past.rows,minutes:perps?.minutes,failed:perps?.failed});
  }
  async function read(){
   if(document.hidden||busy)return;
@@ -185,6 +187,7 @@ export function startDay(perps){
   }catch{if(!recent||!past)note.textContent='近 24 小时概况暂时读不到，稍后自动重试。'}
   busy=false;timer=setTimeout(read,wait);
  }
- perps.subscribe(draw);read();
+ read();
  document.addEventListener('visibilitychange',read);
+ return {perps(store){perps=store;store.subscribe(draw)}};
 }
