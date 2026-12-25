@@ -2,7 +2,7 @@
 // first minutes reads it from what was recorded, so that it says as much as a later one.
 // Only what was counted in the same way stands in. The rest stays out and is named.
 const past116=(()=>{
-const TEN=10,BAND=500,SECOND=1000,MINUTE=60000,FIVE=300000,LATE=2*MINUTE;
+const TEN=10,BAND=500,SECOND=1000,MINUTE=60000,FIVE=300000,LATE=7*MINUTE,SPARE=15*SECOND;
 const check=ok=>{if(!ok)throw Error('Invalid record')};
 // One market of a stored five-second frame, in the ten dollar steps of the live books.
 function fine({mid,lo,hi,bins}){
@@ -49,14 +49,26 @@ async function flow(at){
  const sum=a=>a.reduce((s,x)=>s+x,0);
  return {net1:sum(net.slice(-MINUTE/SECOND)),net5:sum(net),turn:rows.at(-1)[4]/rows[0][1]-1};
 }
-// Liquidations of the last five minutes that are complete, on the exchanges asked for.
-// The rows stand for five seconds or for a minute, and say how much of it was watched.
+// Liquidations of five minutes in a row, on the exchanges asked for. The rows stand for
+// five seconds or for a minute, and one that was not watched throughout has no sum. The
+// newest five minutes serve, unless somewhat older ones lack fewer exchanges. Up to 15
+// seconds may be missing, which is told. After one lost minute it takes six to have five
+// whole ones again, so that is how far it goes back.
 function forced(rows,step,at,ids){
- const n=FIVE/step,whole=step/5000,on=(r,id)=>r.liquidations?.[id]?.covered===whole;
- const last=rows.findLastIndex(r=>r.t+step<=at&&ids.some(id=>on(r,id))),part=rows.slice(Math.max(0,last-n+1),last+1);
- if(part.length<n||at-part.at(-1).t-step>LATE)return null;
- const seen=ids.filter(id=>part.every(r=>on(r,id))),sum=side=>part.reduce((s,r)=>s+seen.reduce((s,id)=>s+r.liquidations[id][side],0),0);
- return seen.length?{long:sum('long'),short:sum('short'),from:part[0].t,to:part.at(-1).t+step,lost:ids.filter(id=>!seen.includes(id))}:null;
+ const n=FIVE/step,on=(r,id)=>{const x=r.liquidations?.[id];return x?.covered===step/5000&&Number.isFinite(x.long)&&Number.isFinite(x.short)};
+ let best=null;
+ for(let end=rows.length;end>=n;end--){
+  const span=rows.slice(end-n,end),from=span[0].t,to=span.at(-1).t+step;
+  if(to>at||to-from!==FIVE)continue;
+  if(at-to>LATE)break;
+  const gaps=ids.map(id=>span.filter(r=>!on(r,id)).length*step),seen=ids.filter((_,i)=>gaps[i]<=SPARE);
+  if(!seen.length)continue;
+  const gap=Math.max(...gaps.filter(g=>g<=SPARE)),cost=at-to+(ids.length-seen.length)*1.5*MINUTE+2*gap;
+  if(!best||cost<best.cost)best={span,from,to,seen,gap,cost};
+ }
+ if(!best)return null;
+ const {span,from,to,seen,gap}=best,sum=side=>seen.reduce((s,id)=>span.reduce((s,r)=>on(r,id)?s+r.liquidations[id][side]:s,s),0);
+ return {long:sum('long'),short:sum('short'),from,to,lost:ids.filter(id=>!seen.includes(id)),gap:gap/SECOND};
 }
 return {fine,coarse,between,around,recent,flow,forced};
 })();

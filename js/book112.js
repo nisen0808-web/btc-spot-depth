@@ -666,7 +666,7 @@ function initBook112(el,hooks){
   const names=ids=>ids.map(id=>feeds112.venues['perp:'+id].name).join('、'),more=x=>(Math.abs(x)<500?'':x>0?'+':'−')+wan(Math.abs(x));
   const net1=!lacks.net1?said.net1:flow?['近 1 分钟净主动买入'+only,sign(flow.net1)]:until('近 1 分钟净主动买入',1);
   const net5=!lacks.net5?said.net5:flow?['近 5 分钟净主动买入'+only,sign(flow.net5)]:until('近 5 分钟净主动买入',5);
-  const force=!said.forced||!lacks.forced?said.forced:forced?['近 5 分钟强平（'+clock(forced.from)+' 到 '+clock(forced.to)+(forced.lost.length?'，不含 '+names(forced.lost):'')+'）','多 '+wan(forced.long)+'　空 '+wan(forced.short)]:until('近 5 分钟强平',5);
+  const force=!said.forced||!lacks.forced?said.forced:forced?['近 5 分钟强平（'+clock(forced.from)+' 到 '+clock(forced.to)+(forced.lost.length?'，不含 '+names(forced.lost):'')+(forced.gap?'，缺 '+forced.gap+' 秒':'')+'）','多 '+wan(forced.long)+'　空 '+wan(forced.short)]:until('近 5 分钟强平',5);
   // Which exchanges act together can only be seen live. Until then its two places tell
   // something about the same minutes that is known.
   const turn=lacks.twins?shot116.turned(shot116.board(s)):null;
