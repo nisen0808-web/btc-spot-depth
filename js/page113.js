@@ -3,10 +3,10 @@
 // front, because trades missed in between can't be had again. The minute history
 // and the futures are read the first time their tab is opened, and only update
 // while it is.
-import './comments.js?v=118';
-import {perps113} from './perps113.js?v=118';
-import {startDay} from './day110.js?v=118';
-import {requestedMinute106} from './link106.js?v=118';
+import './comments.js?v=119';
+import {perps113} from './perps113.js?v=119';
+import {startDay} from './day110.js?v=119';
+import {requestedMinute106} from './link106.js?v=119';
 
 const el=id=>document.getElementById(id),root=document.documentElement;
 const names=['live','history','futures'],bar=el('tabs113'),links=[...bar.querySelectorAll('a')],part={};
@@ -17,7 +17,7 @@ const load={
  history:()=>{
   // Holdings and liquidations of the day are a megabyte that the first tab can do without.
   today().perps(perps113());
-  return import('./main.js?v=118').then(module=>{
+  return import('./main.js?v=119').then(module=>{
    past=module;module.watch(()=>root.dataset.tab==='history');
    return module.mounted;
   }).catch(()=>{
