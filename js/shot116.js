@@ -116,8 +116,8 @@ function draw(s,report=null,canvas=document.createElement('canvas'),scale=2){
   if(here)box(LEFT-14,y,4,ROW-1,middle.edge);
   write(mid,at,num(r.p)+'–'+num(r.p+STEP)+(r.partial?' *':''),20,here?middle.text:ink,here?700:600,'center');
   for(const k of sides){
-   const buy=k==='buy',usd=r[k],turn=r.change?.[k],mine=here||(buy?r.p<b.mid:r.p>b.mid);
-   if(usd){const w=Math.max(2,210*usd/most);box(buy?mid-112-w:mid+112,y+ROW*.2,w,ROW*.6,tone[k])}
+   const buy=k==='buy',usd=r[k],turn=r.change&&(Math.abs(r.change[k])<500?0:r.change[k]),mine=here||(buy?r.p<b.mid:r.p>b.mid);
+   if(usd){const w=Math.max(2,196*usd/most);box(buy?mid-112-w:mid+112,y+ROW*.2,w,ROW*.6,tone[k])}
    if(usd||mine)write(buy?LEFT:880,at,usd===null?'—':num(usd/1e4,usd<1e6?1:0),20,usd===null?muted:tone[k],700,buy?'left':'right');
    if(!mine&&!turn)continue;
    const left=buy?930:1122,axis=left+126;
