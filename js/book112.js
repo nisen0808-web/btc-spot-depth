@@ -255,6 +255,7 @@ function initBook112(el,hooks){
   // Trades and orders of one moment are compared here, also while the picture is paused.
   const up=since(on);for(const x of up)if(!first.has(x.key))first.set(x.key,x.t);
   tape.flush(now);twins=finder.read(now,up.length>1);
+  if(active&&!paused)remember(now,on);
   if(!active&&!wanted.size&&!open.size){clearInterval(ticker);ticker=null}
  }
  // One picture reads every book once.
@@ -498,13 +499,14 @@ function initBook112(el,hooks){
  function pick(off){saved.off=off;keep();shape='';slow=foundAt=0;tick();draw();hooks.drawn()}
  const sets={all:()=>[],spot:()=>keys.filter(k=>group(k)==='perp'),perp:()=>keys.filter(k=>group(k)==='spot'),flip:()=>enabled()};
  for(const b of el('b112Sets').children)b.onclick=()=>pick(sets[b.dataset.set]());
+ const state=(key,on)=>{const v=seen(key);return !on.includes(key)?'off':v?v.quiet>2500?'slow':'live':open.get(key)?.failed()?'down':'wait'};
  function status(on){
   for(const b of el('b112Sets').children)if(b.dataset.set!=='flip')b.setAttribute('aria-pressed',String(String(sets[b.dataset.set]())===String(keys.filter(k=>!on.includes(k)))));
   for(const b of chips.querySelectorAll('button')){
-   const key=b.dataset.key,v=seen(key),state=!on.includes(key)?'off':v?v.quiet>2500?'slow':'live':open.get(key)?.failed()?'down':'wait';
-   if(b.dataset.state!==state)b.dataset.state=state;
-   b.setAttribute('aria-pressed',String(state!=='off'));
-   put(b.children[2],state==='slow'?num(v.quiet/1000)+' 秒没更新':state==='down'?'连不上':state==='wait'?'连接中':'');
+   const key=b.dataset.key,now=state(key,on);
+   if(b.dataset.state!==now)b.dataset.state=now;
+   b.setAttribute('aria-pressed',String(now!=='off'));
+   put(b.children[2],now==='slow'?num(seen(key).quiet/1000)+' 秒没更新':now==='down'?'连不上':now==='wait'?'连接中':'');
   }
  }
  // What makes a group look like one program: who, where, how far apart.
@@ -616,10 +618,41 @@ function initBook112(el,hooks){
  // On a phone the settings would fill the first screen, so they fold away.
  const more=el('b112More');
  more.onclick=()=>{const on=box.classList.toggle('b112-open');put(more,on?'收起':'设置');more.setAttribute('aria-expanded',String(on))};
- el('b112Pause').onclick=()=>{paused=!paused;put(el('b112Pause'),paused?'继续':'暂停');el('b112Pause').setAttribute('aria-pressed',String(paused));slow=0;draw()};
+ // What one market's book holds in every ten dollars. Upbit's market in dollars takes
+ // part, as in the snapshots, because its market in won ends close to the price.
+ const tens=key=>{const f=open.get(key);return live115.steps(key==='spot:upbit'?f?.beside():f?.view())};
+ const counted=on=>on.map(key=>({key,name:feeds112.venues[key].name,x:tens(key)})).filter(b=>b.x);
+ // The spot markets make the table of the picture, futures only if no spot is chosen.
+ const table=on=>{const spot=on.filter(k=>group(k)==='spot');return spot.length?spot:on};
+ // A look at them every five seconds, so that there is something to compare with.
+ const EVERY=5000,BACK=60000,LEAST=10000;let past=[];
+ function remember(now,on){
+  if(past.length&&now-past.at(-1).at<EVERY)return;
+  past=past.filter(x=>now-x.at<=BACK+3*EVERY);past.push({at:now,books:counted(table(on))});
+ }
+ // One moment for a picture or a report, read in one go. Nothing in it changes later,
+ // so whatever is made from it belongs together. While the page is paused it is the
+ // moment that is on the screen.
+ let still=null;
+ function shot(){
+  if(paused)return still;
+  if(!active)return null;
+  slow=foundAt=0;draw();
+  if(!views.some(Boolean))return null;
+  const on=markets,read=facts(),books=counted(table(on)),used=new Set(books.map(b=>b.key));
+  if(!books.length)return null;
+  // A minute back is what to compare with. A market that was missing then counts as much
+  // as a quarter of a minute off.
+  const lost=x=>books.filter(b=>!x.books.some(o=>o.key===b.key)).length,off=x=>Math.abs(read.now-BACK-x.at)+BACK/4*lost(x);
+  const before=past.filter(x=>read.now-x.at>=LEAST&&lost(x)<books.length).sort((a,b)=>off(a)-off(b))[0]??null;
+  const tag=w=>{const [name,,brief]=hooks.labels[w.label];return w.hedge?'疑似对冲':w.label==='known'?'已知地址':brief??name};
+  return {at:read.now,books,before,venues:on.map((key,j)=>({group:group(key),name:feeds112.venues[key].name,used:table(on).includes(key)?used.has(key):!!views[j]})),
+   orders:read.rows.filter(w=>w.label!=='machine').map(w=>({key:w.key,venue:w.venue,side:w.side,price:w.price,usd:w.usd,tag:tag(w)})),facts:read};
+ }
+ el('b112Pause').onclick=()=>{if(!paused)still=shot();paused=!paused;put(el('b112Pause'),paused?'继续':'暂停');el('b112Pause').setAttribute('aria-pressed',String(paused));slow=0;draw()};
  theme?.on(()=>{if(active){slow=0;draw()}});
  return {
-  walls,pairs,facts,
+  walls,pairs,facts,shot,
   lend(keys,changed){
    const guest={keys,changed,on:false};guests.push(guest);
    return {read:key=>open.get(key)??null,want(on){

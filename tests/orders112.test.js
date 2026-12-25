@@ -10,12 +10,12 @@ const load=(files,extra={})=>{
  vm.runInContext(files.map(read).join('\n')+'\nglobalThis.out={walls112,feeds112,hedge112,book112,whales112,records113}',c);
  return c.out;
 };
-const parts=names.slice(0,8),{feeds112,hedge112,book112}=load(parts);
+const parts=names.slice(0,9),{feeds112,hedge112,book112}=load(parts);
 const hidden=eval(read('js/orders112.js').match(/const hidden=(\[[^\]]*\])/)[1]);
 const service='https://btc-spot-minute-sg-0qlf.onrender.com';
 
 test('the page loads its scripts in the order they need each other',()=>{
- assert.deepEqual(names,['walls112','feeds112','hedge112','book112','live115','whales112','owners112','records113','orders112','minute90','fast86'].map(n=>'js/'+n+'.js'));
+ assert.deepEqual(names,['walls112','feeds112','hedge112','book112','shot116','live115','whales112','owners112','records113','orders112','minute90','fast86'].map(n=>'js/'+n+'.js'));
 });
 
 test('the page may reach the exchanges it shows, three public routes and the comments',()=>{
@@ -222,4 +222,17 @@ test('without the service the page keeps asking, politely, and only while somebo
  reply=()=>{throw Error('offline')};clock+=31000;await r.tick();
  assert.equal(r.failed(),true);assert.equal(r.read().whales.known,900);
  clock+=600000;assert.equal(r.read(),null);
+});
+
+test('the picture names the markets that are missing and says nothing of an AI',()=>{
+ const c=vm.createContext({URL});vm.runInContext(read('js/live115.js')+'\n'+read('js/shot116.js')+'\nglobalThis.shot116=shot116',c);
+ const said=[],pen=new Proxy({},{get:(o,k)=>k==='measureText'?t=>({width:20*t.length}):k==='fillText'?t=>said.push(String(t)):()=>{},set:()=>true}),canvas={getContext:()=>pen};
+ // 1,000 dollars in every ten dollars from 48,000 to 52,000, a tenth less a minute before.
+ const book=q=>({key:'spot:kraken',name:'Kraken',x:{mid:50010,from:48000,to:52000,buy:Array.from({length:400},(_,i)=>i<201?q:0),sell:Array.from({length:400},(_,i)=>i<201?0:q)}}),at=Date.UTC(2026,11,25,21,30,7);
+ c.shot116.draw({at,books:[book(1e4)],before:{at:at-60000,books:[book(9e3)]},venues:[{group:'spot',name:'Kraken',used:true},{group:'spot',name:'Upbit',used:false},{group:'perp',name:'Bybit',used:false}],
+  orders:[{key:'spot:kraken',venue:'Kraken 现货',side:'sell',price:50400,usd:1.3e7,tag:'未考验'}]},null,canvas);
+ assert.deepEqual([canvas.width,canvas.height],[3200,1800]);
+ for(const t of ['2026-12-26 05:30:07 GMT+8','Kraken','没算入：Upbit','合约没连上：Bybit','一所现货挂单，每档 500 美元','和 1 分钟前比','50,500–51,000','50.0','买卖均衡','+5.0','卖单合计','150.00 万','$50,500–52,000','卖 50,400','1,300 万','下方没有机器单以外的大单','@PhyrexNi'])assert.ok(said.includes(t),t+' in '+said.join('|'));
+ assert.ok(!said.some(t=>/AI|当前总结|NaN|undefined/.test(t)));
+ assert.match(read('index.html'),/id="s116Png"/);
 });

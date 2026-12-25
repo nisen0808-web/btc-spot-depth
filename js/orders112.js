@@ -90,6 +90,17 @@ function initOrders112(){
   said:(x.name||x.address.slice(0,6))+' '+(o.intent==='close'?(o.side==='sell'?'多头减仓':'空头平仓'):o.side==='sell'?'挂空单':'等低价买入'),
   ground:short(x.address)+(x.position.btc?' 持'+(x.position.btc>0?'多 ':'空 ')+number(Math.abs(x.position.btc),1)+' BTC':' 无持仓')+(x.record?.n?'，平仓胜率 '+share(x.record.wins,x.record.n)+'（'+x.record.n+' 单）':'')+'，查于 '+clock(x.checked)})));
  const book=initBook112(el,{away:()=>!ladder(),server:()=>null,known,labels,results,span,why,event,drawn:()=>soon()});
+ // The picture is taken when the button is pressed. The book goes on underneath.
+ // What became of it is said for a few seconds where the number of markets stands.
+ const png=el('s116Png'),note=el('s116Note');let gone;
+ const say=text=>{note.textContent=text;clearTimeout(gone);gone=setTimeout(()=>{note.textContent=''},8000)};
+ png.onclick=async()=>{
+  const s=book.shot();
+  if(!s)return say('现货盘口还没到，稍后再点');
+  png.disabled=true;
+  let ok=false;try{ok=await shot116.save(shot116.draw(s),shot116.file(s))}catch(error){console.error(error)}
+  png.disabled=false;say(ok?'已保存 '+clock(s.at)+' 的画面':'图没有生成，请再点一次');
+ };
  const market=key=>feeds112.venues[key].name+(key.startsWith('spot')?' 现货':' 合约');
  function lead(p,m){
   const all=m.rows.reduce((a,w)=>a+w.usd,0),bots=m.rows.reduce((a,w)=>a+(w.label==='machine'?w.usd:0),0);
