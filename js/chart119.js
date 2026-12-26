@@ -130,9 +130,10 @@ function initChart119(el,hooks){
   const bottom=v.h-H0;
   // Before anybody watched there is no saying whether there were walls.
   const first=since??hooks.since();
+  let said=null;
   if(first==null||first>v.t0){
    const x=first==null?v.right:Math.min(v.right,v.x(first));
-   if(x>2){g.fillStyle=c.blank;g.fillRect(0,0,x,bottom);g.fillStyle=c.soft;g.textAlign='right';if(x>330)g.fillText(first==null?'还没有墙的记录':clock(first,5,16)+' 起才有'+(partly?'完整记录，之前只有 Binance 的一部分':'墙的记录'),x-10,bottom-14)}
+   if(x>2){g.fillStyle=c.blank;g.fillRect(0,0,x,bottom);if(x>330)said=[first==null?'还没有墙的记录':clock(first,5,16)+' 起才有'+(partly?'完整记录，之前只有 Binance 的一部分':'墙的记录'),x-4]}
   }
   // The scales.
   const unit=[10,20,25,50,100,200,250,500,1000,2000].find(u=>(v.hi-v.lo)/u<=Math.max(4,v.h/62))??5000;
@@ -175,11 +176,13 @@ function initChart119(el,hooks){
   for(const p of places)band(g,c,v,p,lit(p));
   labels(g,c,v,places.filter(p=>!p.w.t&&!shift),lit);
   // What stands outside the picture, so that nobody takes the part shown for all there is.
+  const note=(text,right,y)=>{const wide=g.measureText(text).width+12;
+   g.fillStyle=c.ground;g.fillRect(right-wide-4,y-8,wide+4,16);g.fillStyle=c.soft;g.textAlign='right';g.fillText(text,right-8,y)};
   beyond.forEach((a,i)=>{
    if(!a.length)return;
-   const w=a.at(-1),text=(i?'↓ 下方':'↑ 上方')+'还有 '+a.length+' 堵，最大 '+wan(usd(w))+'在 '+num(at(w)),wide=g.measureText(text).width+12,y=i?bottom-9:11;
-   g.fillStyle=c.ground;g.fillRect(v.edge-wide-4,y-8,wide+4,16);g.fillStyle=c.soft;g.textAlign='right';g.fillText(text,v.edge-8,y);
+   const w=a.at(-1);note((i?'↓ 下方':'↑ 上方')+'还有 '+a.length+' 堵，最大 '+wan(usd(w))+'在 '+num(at(w)),v.edge,i?bottom-9:11);
   });
+  if(said)note(...said,bottom-29);
   g.restore();
   last(g,c,v,bottom);
   if(mouse)cross(g,c,v,bottom);
