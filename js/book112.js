@@ -726,7 +726,7 @@ function initBook112(el,hooks){
  return {
   walls,pairs,facts,shot,take,mid,
   bands:()=>[...open].flatMap(([key,f])=>f.bands().map(w=>[key,w])),
-  amount:(key,k,p)=>open.get(key)?.amount(k,p)??null,
+  amount:(key,k,p)=>open.get(key)?.amount(k,p)??null,quiet:key=>open.get(key)?.quiet()??null,
   // keys: a list of markets, or a function that tells which ones are wanted by now.
   lend(keys,changed){
    const guest={get keys(){return typeof keys==='function'?keys():keys},changed,on:false};guests.push(guest);

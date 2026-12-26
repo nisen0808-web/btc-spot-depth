@@ -246,7 +246,7 @@ function feed(key,hooks,options={}){
  // Both copies follow the same updates, each at its own place in the sequence.
  const late={cursor:null,seed:walls.seed,depth:walls.depth,book:()=>walls.levels().book},front=hooks.change&&!v.layers?screen(v.limit,span):null;
  const copies=front?[late,front]:[late],changed=()=>{seen=null;try{hooks.change?.()}catch{}};
- let sockets=[],queue=[],layers={},close=null,deep=0,due=0,opened=0,last=0,errors=0,barred=0,proof=0,abort,stopped=false,asked=false,ticked=0,calm=0,pinged=0,rate=v.krw?0:1,wide=null,seen=null,wideDue=0,wideAt=0,pruned=0,summed=0,far=null,farDue=0,farTries=0,since=null,again=0,centre=0,greeted=false,beside=null;
+ let sockets=[],queue=[],layers={},close=null,deep=0,due=0,opened=0,last=0,spoken=0,errors=0,barred=0,proof=0,abort,stopped=false,asked=false,ticked=0,calm=0,pinged=0,rate=v.krw?0:1,wide=null,seen=null,wideDue=0,wideAt=0,pruned=0,summed=0,far=null,farDue=0,farTries=0,since=null,again=0,centre=0,greeted=false,beside=null;
  // The earliest moment an exchange allows another try.
  const allowed=()=>Math.max(barred,opened+(v.pause??0));
  function drop(wait=0){
@@ -388,7 +388,7 @@ function feed(key,hooks,options={}){
   update(d){
    d.t??=now;d.bids=parse(d.bids);d.asks=parse(d.asks);
    queue.push({at:now,d});check(queue.length<3000);
-   last=now;
+   last=spoken=now;
    if(front&&(front.cursor||!v.book)){apply(d,front);since?.push(d);deep=d.seq??0;changed()}
    if(v.book&&!asked&&now-opened>=1000)void snapshot();
    if(late.cursor&&now-opened>60000)errors=0;
@@ -409,7 +409,7 @@ function feed(key,hooks,options={}){
   },
   rate(x){check(x>100&&x<1e5);rate=x},
   beside(...a){
-   last=now;
+   last=spoken=now;
    const book=a.map(x=>new Map(rows(x,v.size)));
    if(!book[0].size||!book[1].size)return;
    const [b,k]=[[...book[0].keys()],[...book[1].keys()]];
@@ -418,7 +418,7 @@ function feed(key,hooks,options={}){
   },
   first(){const x=!greeted;greeted=true;return x},
   layer(d){
-   last=now;
+   last=spoken=now;
    if(!rate)return;
    d.step/=rate;
    const side=[d.bids,d.asks].map(a=>rows(a.map(([p,q])=>[p/rate,q]),v.size??20)),edge=k=>side[k].at(-1)[0],name=d.name??d.step,old=layers[name];
@@ -516,6 +516,8 @@ function feed(key,hooks,options={}){
    if(!seen||!front&&!v.layers||clock()-seen.at>=1000){seen=fresh();if(seen)seen.at=clock()}
    return seen&&{...seen,quiet:clock()-last};
   },
+  // How long the exchange has said nothing at all, null before its first word.
+  quiet:()=>spoken?clock()-spoken:null,
   // The market's second, smaller book, for whoever compares with the snapshots.
   beside:()=>clock()-last<=15000?beside:null,
   // Since when nothing was missed. No exchange sends again what a lost line cost.
