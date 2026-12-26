@@ -19,38 +19,40 @@
 <meta name="twitter:title" content="BTC 订单簿与大单 · 实时盘口、历史挂单、合约清算">
 <meta name="twitter:description" content="十个市场的 BTC 现货和合约挂单，行情一到就更新。另有历史挂单和合约清算两个标签，可以按分钟回看。">
 <meta name="twitter:image" content="https://nisen0808-web.github.io/btc-spot-depth/share-card.png">
-<link rel="stylesheet" href="./styles/site.css?v=123">
-<link rel="stylesheet" href="./styles/orders112.css?v=123">
-<link rel="stylesheet" href="./styles/book112.css?v=123">
-<link rel="stylesheet" href="./styles/chart119.css?v=123">
-<link rel="stylesheet" href="./styles/book-lens.css?v=123">
-<link rel="stylesheet" href="./styles/wall-history.css?v=123">
-<link rel="stylesheet" href="./styles/comments.css?v=123">
-<link rel="stylesheet" href="./styles/brief106.css?v=123">
-<link rel="stylesheet" href="./styles/link106.css?v=123">
-<link rel="stylesheet" href="./styles/day110.css?v=123">
-<link rel="stylesheet" href="./styles/fast86.css?v=123">
-<link rel="stylesheet" href="./styles/page113.css?v=123">
-<link rel="stylesheet" href="./styles/night115.css?v=123">
-<link rel="stylesheet" href="./styles/theme115.css?v=123">
-<script src="./js/theme115.js?v=123"></script>
-<script src="./js/tab113.js?v=123"></script>
-<script defer src="./js/walls112.js?v=123"></script>
-<script defer src="./js/bands119.js?v=123"></script>
-<script defer src="./js/feeds112.js?v=123"></script>
-<script defer src="./js/hedge112.js?v=123"></script>
-<script defer src="./js/book112.js?v=123"></script>
-<script defer src="./js/past116.js?v=123"></script>
-<script defer src="./js/shot116.js?v=123"></script>
-<script defer src="./js/live115.js?v=123"></script>
-<script defer src="./js/whales112.js?v=123"></script>
-<script defer src="./js/owners112.js?v=123"></script>
-<script defer src="./js/records113.js?v=123"></script>
-<script defer src="./js/chart119.js?v=123"></script>
-<script defer src="./js/orders112.js?v=123"></script>
-<script defer src="./js/minute90.js?v=123"></script>
-<script defer src="./js/fast86.js?v=123"></script>
-<script type="module" src="./js/page113.js?v=123"></script>
+<link rel="stylesheet" href="./styles/site.css?v=124">
+<link rel="stylesheet" href="./styles/orders112.css?v=124">
+<link rel="stylesheet" href="./styles/book112.css?v=124">
+<link rel="stylesheet" href="./styles/chart119.css?v=124">
+<link rel="stylesheet" href="./styles/ai121.css?v=124">
+<link rel="stylesheet" href="./styles/book-lens.css?v=124">
+<link rel="stylesheet" href="./styles/wall-history.css?v=124">
+<link rel="stylesheet" href="./styles/comments.css?v=124">
+<link rel="stylesheet" href="./styles/brief106.css?v=124">
+<link rel="stylesheet" href="./styles/link106.css?v=124">
+<link rel="stylesheet" href="./styles/day110.css?v=124">
+<link rel="stylesheet" href="./styles/fast86.css?v=124">
+<link rel="stylesheet" href="./styles/page113.css?v=124">
+<link rel="stylesheet" href="./styles/night115.css?v=124">
+<link rel="stylesheet" href="./styles/theme115.css?v=124">
+<script src="./js/theme115.js?v=124"></script>
+<script src="./js/tab113.js?v=124"></script>
+<script defer src="./js/walls112.js?v=124"></script>
+<script defer src="./js/bands119.js?v=124"></script>
+<script defer src="./js/feeds112.js?v=124"></script>
+<script defer src="./js/hedge112.js?v=124"></script>
+<script defer src="./js/book112.js?v=124"></script>
+<script defer src="./js/past116.js?v=124"></script>
+<script defer src="./js/shot116.js?v=124"></script>
+<script defer src="./js/live115.js?v=124"></script>
+<script defer src="./js/whales112.js?v=124"></script>
+<script defer src="./js/owners112.js?v=124"></script>
+<script defer src="./js/records113.js?v=124"></script>
+<script defer src="./js/chart119.js?v=124"></script>
+<script defer src="./js/ai121.js?v=124"></script>
+<script defer src="./js/orders112.js?v=124"></script>
+<script defer src="./js/minute90.js?v=124"></script>
+<script defer src="./js/fast86.js?v=124"></script>
+<script type="module" src="./js/page113.js?v=124"></script>
 </head>
 <body id="page113">
 <header>
@@ -133,6 +135,15 @@
   <div id="c119Back" hidden><div class="o112-head"><h2>价格靠近就往后挪的墙</h2></div>
   <ul id="c119List"></ul></div>
  </div>
+ <section id="a121" aria-labelledby="a121Title" hidden><h2 id="a121Title">AI 看大单</h2>
+ <p class="o112-note" id="a121Stamp" role="status"></p>
+ <div id="a121Out"></div>
+ <details class="o112-more"><summary>AI 是怎么看的</summary>
+  <p>有人打开这一页时，本站服务最快每 5 分钟把当时的大单和规则标签交给 AI，让它用大白话说哪边更强、是什么性质的单。所有人看到的是同一份。大单变化不大时，不重新分析。</p>
+  <p>AI 只读五家现货（Binance、Coinbase、OKX、Bybit、Kraken）、Binance 合约和查得到地址的 Hyperliquid 挂单，不看成交、强平和几所同单，所以金额和上面实时订单簿的合计不同。</p>
+  <p>价格和金额都由程序填入，AI 不写数字。它写「多是」「主要是」而笔数或金额没过半时，会改成「有些是」。说法和引用的单对不上的，不会发布。引用的单撤掉或变小时，页面按实时订单簿马上标出来，关掉的市场和看不到的价位不标。</p>
+  <p>AI 可能看错。挂单随时能撤，哪边更强不等于价格会往哪边走，这里不是买卖建议。</p>
+ </details></section>
  <div id="o112Body"></div>
  <section id="whales" aria-labelledby="whalesTitle"><h2 id="whalesTitle">Hyperliquid 地址和持仓</h2>
  <p class="o112-note">Hyperliquid 是唯一公开挂单地址的交易所，这里按地址看谁挂着 BTC 大单、手里有多少仓位。地址和持仓在链上公开可查。「做市、减仓、等低价买入」是按挂单和持仓推断的，不等于知道是谁，也不代表他们会这么做。地址的名字只用媒体公开报道过的，本站没有核实。</p>

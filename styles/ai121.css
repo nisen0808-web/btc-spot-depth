@@ -1,0 +1,12 @@
+#a121[hidden]{display:none}
+#a121{margin:26px 0 8px}
+#ordersPane #a121Title{margin:0 0 4px}
+.a121-points{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:12px}
+.a121-points li{border:1px solid #dbe4ed;border-radius:8px;padding:12px 16px}
+#a121 :is(.o112-lead,.a121-points) p{margin:6px 0 0;line-height:1.75}
+#a121 p b{font-weight:650}
+#a121 p small{display:inline-block;margin:0 4px;padding:0 7px;border-radius:5px;background:#fdf0e2;color:#944a00;font-size:13px}
+#a121 li>small{display:block;margin-top:4px}
+#a121 .a121-gone{text-decoration:line-through;opacity:.65}
+#a121 .o112-more{margin-top:14px}
+@media(max-width:860px){.a121-points li{padding:10px 12px}}

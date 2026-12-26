@@ -7,7 +7,7 @@ const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8');
 const page=read('index.html'),names=[...page.matchAll(/<script defer src="\.\/(js\/\w+\.js)\?v=\d+"/g)].map(m=>m[1]);
 const load=(files,extra={})=>{
  const c=vm.createContext({URL,TextDecoder,AbortController,AbortSignal,setTimeout,clearTimeout,...extra});
- vm.runInContext(files.map(read).join('\n')+'\nglobalThis.out={walls112,feeds112,hedge112,book112,whales112,records113,bands119,chart119}',c);
+ vm.runInContext(files.map(read).join('\n')+'\nglobalThis.out={walls112,feeds112,hedge112,book112,whales112,records113,bands119,chart119,ai121}',c);
  return c.out;
 };
 const parts=names.slice(0,names.indexOf('js/orders112.js')),{feeds112,hedge112,book112}=load(parts);
@@ -15,7 +15,7 @@ const hidden=eval(read('js/orders112.js').match(/const hidden=(\[[^\]]*\])/)[1])
 const service='https://btc-spot-minute-sg-0qlf.onrender.com';
 
 test('the page loads its scripts in the order they need each other',()=>{
- assert.deepEqual(names,['walls112','bands119','feeds112','hedge112','book112','past116','shot116','live115','whales112','owners112','records113','chart119','orders112','minute90','fast86'].map(n=>'js/'+n+'.js'));
+ assert.deepEqual(names,['walls112','bands119','feeds112','hedge112','book112','past116','shot116','live115','whales112','owners112','records113','chart119','ai121','orders112','minute90','fast86'].map(n=>'js/'+n+'.js'));
 });
 
 test('the page may reach the exchanges it shows, three public routes and the comments',()=>{
@@ -29,7 +29,7 @@ test('the page may reach the exchanges it shows, three public routes and the com
  assert.match(page,/default-src 'none'; script-src 'self'; style-src 'self'; img-src 'none'/);
 });
 
-test('no private address, key, owner route or AI call is published',()=>{
+test('no private address, key, owner route or call to an AI is published',()=>{
  const files=['index.html','orders.html','perpetual.html',...['js/','styles/'].flatMap(d=>readdirSync(new URL('../'+d,import.meta.url)).map(n=>d+n))];
  for(const name of files){
   const text=read(name);
@@ -37,14 +37,14 @@ test('no private address, key, owner route or AI call is published',()=>{
   for(const bad of [/chatgpt\.site/i,/\/analysis\//,/anthropic|openai/i,/AI_KEY|SPOT_READ|OWNER_EMAIL|authorization|bearer/i,/0x[0-9a-f]{6,}/i])
    assert.doesNotMatch(text,bad,name);
   for(const [url] of text.matchAll(/https:\/\/[\w-]+\.onrender\.com[^\s;'"?`]*/g))
-   assert.match(url,/^https:\/\/btc-spot-minute-sg-0qlf\.onrender\.com\/public-(minute|ten|orders)\/(latest|perps|walls)?$/,name);
+   assert.match(url,/^https:\/\/btc-spot-minute-sg-0qlf\.onrender\.com\/public-(minute|ten|orders)\/(latest|perps|walls|ai)?$/,name);
  }
 });
 
 test('every element the scripts look up is on the page, once',()=>{
  const ids=[...page.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
  assert.equal(new Set(ids).size,ids.length);
- for(const name of ['js/book112.js','js/orders112.js','js/chart119.js','js/page113.js','js/main.js'])
+ for(const name of ['js/book112.js','js/orders112.js','js/chart119.js','js/ai121.js','js/page113.js','js/main.js'])
   for(const [,id] of read(name).matchAll(/\bel\('(\w+)'\)/g))assert.ok(ids.includes(id),name+' '+id);
  for(const [,id] of page.matchAll(/href="#([^"]+)"/g))assert.ok(ids.includes(id),'#'+id);
  assert.doesNotMatch(page,/ style="| on\w+="|<style/); // the policy would drop them
@@ -222,6 +222,44 @@ test('without the service the page keeps asking, politely, and only while somebo
  reply=()=>{throw Error('offline')};clock+=31000;await r.tick();
  assert.equal(r.failed(),true);assert.equal(r.read().whales.known,900);
  clock+=600000;assert.equal(r.read(),null);
+});
+
+const reading=()=>structuredClone({version:121,state:'ok',answer:{at:now-9000,done:now,lean:'买单更强',side:'buy',summary:[{t:'买单更强，'},{t:'Binance 现货买单 49,800（300 万美元）',o:0},{t:'没撤。'}],sums:'不算机器单，买单合计 600 万美元。',
+ orders:[{key:'spot:binance',side:'buy',price:49800,usd:3e6,past:false,known:false},{key:'perp:hyperliquid',side:'sell',price:55000,usd:5e6,past:false,known:true},{key:'spot:okx',side:'sell',price:50400,usd:9e5,past:true,known:false},{key:'spot:kraken',side:'sell',price:50300,usd:1e6,past:false,known:false}],
+ points:[{kind:'像真实买卖',tone:'good',text:[{t:'<b>像真想买。</b>'}],more:false,rest:[{t:'Binance 现货买单 49,800（300 万美元）',o:0},{t:'Hyperliquid 合约卖单 55,000（500 万美元）',o:1},{t:'OKX 现货卖单 50,400（90 万美元）价格靠近就撤走',o:2},{t:'Kraken 现货卖单 50,300（100 万美元）',o:3}]}]}});
+test('the reading of the service is taken field by field or not at all',()=>{
+ const {ai121}=load(parts),plain=x=>JSON.parse(JSON.stringify(x)),good=plain(ai121.clean(reading()));
+ assert.equal(good.answer.summary[1].o.price,49800);
+ const extra=reading();extra.answer.html='x';extra.answer.orders[0].address='x';extra.cost=1;assert.deepEqual(plain(ai121.clean(extra)),good);
+ for(const state of ['off','wait','rest'])assert.deepEqual(plain(ai121.clean({version:121,state,answer:null})),{state,answer:null});
+ for(const spoil of [v=>v.version=122,v=>v.state='wait',v=>v.answer=null,v=>v.answer.side='up',v=>v.answer.summary[1].o=4,v=>v.answer.summary[1].o='0',v=>v.answer.orders[0].key='spot:other',v=>v.answer.orders[0].usd=null,
+  v=>v.answer.points[0].tone='bad x',v=>v.answer.points=Array(6).fill(v.answer.points[0]),v=>v.answer.lean='x'.repeat(21),v=>v.answer.at='now']){
+  const v=reading();spoil(v);assert.throws(()=>ai121.clean(v),undefined,spoil.toString());
+ }
+});
+
+test('the reading is the same for all, is marked against the live book, and never asks for another',async()=>{
+ class Node{constructor(tag){this.tag=tag;this.children=[];this.own='';this.className='';this.hidden=true}appendChild(n){this.children.push(n);return n}replaceChildren(){this.children=[]}
+  set textContent(v){this.children=[];this.own=String(v)}get textContent(){return this.own+this.children.map(c=>c.textContent).join('')}}
+ const nodes={},el=id=>nodes[id]??=new Node('div'),asked=[],books={};let clock=now,look=false,reply=()=>Response.json({version:121,state:'off',answer:null});
+ const Clock=class extends Date{static now(){return clock}};
+ const {ai121}=load(parts,{Date:Clock,document:{createElement:t=>new Node(t)},fetch:async(url,o)=>{asked.push([url,o]);return reply()}});
+ const p=ai121.panel(el,{amount:(key,k,price)=>books[key+k+price]??null,seen:()=>look}),text=()=>el('a121Out').textContent;
+ await p.tick();assert.equal(asked.length,0);
+ look=true;await p.tick();assert.equal(asked[0][0],service+'/public-orders/ai');assert.equal(asked[0][1].method,undefined);assert.equal(asked[0][1].credentials,'omit');assert.equal(el('a121').hidden,true,'nothing to show, nothing shown');
+ reply=()=>Response.json({version:121,state:'wait',answer:null});clock+=61000;await p.tick();assert.equal(el('a121').hidden,false);assert.match(el('a121Stamp').textContent,/正在等第一次分析/);
+ reply=()=>Response.json(reading());clock+=11000;await p.tick();assert.equal(asked.length,3);
+ assert.match(text(),/^买单更强买单更强，Binance 现货买单 49,800（300 万美元）没撤。不算机器单/);assert.match(text(),/<b>像真想买。<\/b>依据：/,'text stays text');
+ assert.doesNotMatch(text(),/已不在|一半/,'a book nobody can see says nothing');
+ for(let i=0;i<50;i++){clock+=1000;await p.tick()}assert.equal(asked.length,3);
+ // The live book has the last word on what still stands.
+ books['spot:binance049800']=20;books['perp:hyperliquid155000']=0;books['spot:okx150400']=0;books['spot:kraken150300']=0;await p.tick();
+ assert.equal(text().match(/只剩一半以下/g).length,2);assert.equal(text().match(/已不在/g).length,1);assert.match(text(),/50,300（100 万美元）已不在$/);
+ books['spot:binance049800']=60;await p.tick();assert.doesNotMatch(text(),/一半/);
+ // A failure keeps what was there, asks less often, and says how old it is.
+ reply=()=>new Response('{}',{status:503});clock+=61000;const n=asked.length;for(let i=0;i<30;i++){clock+=60000;await p.tick()}assert.ok(asked.length-n<=5);
+ assert.match(text(),/像真想买/);assert.match(el('a121Stamp').textContent,/已经过了 \d+ 分钟/);
+ reply=()=>Response.json({version:121,state:'rest',answer:null});clock+=16*60000;await p.tick();assert.equal(text(),'');assert.match(el('a121Stamp').textContent,/明天零点/);
 });
 
 test('the picture names the markets that are missing and says nothing of an AI',()=>{

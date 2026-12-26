@@ -95,7 +95,7 @@ function initOrders112(){
  const recorded=async(at,lacks,forces)=>{
   const none=()=>null,minute=Math.floor(at/60000)*60000;
   const books=async()=>{
-   const {fetchBatch}=await import('./data.js?v=123'),{rows}=await fetchBatch(60,'?after='+(minute-180000),8000);
+   const {fetchBatch}=await import('./data.js?v=124'),{rows}=await fetchBatch(60,'?after='+(minute-180000),8000);
    // The collector looks nine seconds into each minute.
    return past116.recent(rows.map(r=>({at:r.t*1000+9000,markets:r.markets})),at).map(f=>({at:f.at,books:f.markets.map(m=>({key:'spot:'+m.id,name:feeds112.venues['spot:'+m.id].name,at:f.at,x:past116.coarse(m)}))}));
   };
@@ -118,6 +118,8 @@ function initOrders112(){
   return bands119.copy(await r.json(),Date.now());
  };
  const chart=initChart119(el,{away:()=>!above(),span,walls:book.bands,amount:book.amount,since:()=>opened,gap:key=>{const a=book.mid(key),b=book.mid('spot:binance');return a&&b?a/b-1:null},history});
+ // Finished text from the service, held against the live book.
+ const beside=inSight(el('a121')),reading=ai121.panel(el,{amount:book.amount,seen:()=>beside()||listed()});
  const lent=book.lend(()=>chart.markets(),()=>chart.changed());
  // The picture is taken when the button is pressed. The book goes on underneath.
  // What became of it is said for a few seconds where the number of markets stands.
@@ -238,7 +240,7 @@ function initOrders112(){
  }
  book.show(true);chart.show(true);lent.want(true);draw();
  setInterval(()=>{
-  void records.tick();follow();owners.tick();
+  void records.tick();void reading.tick();follow();owners.tick();
   if((listed()||named())&&Date.now()-drawn>=500)draw();
  },500);
  return book.lend;

@@ -186,6 +186,9 @@
 :root[data-theme=dark] #c119Tip span{color:#9ebbdc}
 :root[data-theme=dark] #c119List li{border-bottom:1px solid #1c232c}
 :root[data-theme=dark] #c119List :is(time,small){color:#87a0be}
+:root[data-theme=dark] .a121-points li{border:1px solid #232b33}
+:root[data-theme=dark] #a121 p small{background:#231c18;color:#e8873d}
+:root[data-theme=dark] #a121 .a121-gone{text-decoration:line-through}
 :root[data-theme=dark] #obJump,:root[data-theme=dark] #obLogJump{color:#84b3ff;text-decoration:none;background:#161d2a}
 :root[data-theme=dark] #obLens{color:#d7e9ff;border-top:1px solid #212932;--positive:#30b296;--negative:#ff6280}
 :root[data-theme=dark] #obLens .ob-sub{color:#87a1bd}
