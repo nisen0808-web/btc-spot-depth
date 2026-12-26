@@ -1,4 +1,4 @@
-import {VENUES,sampling} from './format.js?v=124';
+import {VENUES,sampling} from './format.js?v=125';
 export const ENDPOINT='https://btc-spot-minute-sg-0qlf.onrender.com/public-ten/latest';
 export const MINUTE_ENDPOINT='https://btc-spot-minute-sg-0qlf.onrender.com/public-minute/latest';
 // Include one extra snapshot so the latest minute has an exact 24h reference.
