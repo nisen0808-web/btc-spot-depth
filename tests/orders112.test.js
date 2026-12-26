@@ -37,7 +37,7 @@ test('no private address, key, owner route or AI call is published',()=>{
   for(const bad of [/chatgpt\.site/i,/\/analysis\//,/anthropic|openai/i,/AI_KEY|SPOT_READ|OWNER_EMAIL|authorization|bearer/i,/0x[0-9a-f]{6,}/i])
    assert.doesNotMatch(text,bad,name);
   for(const [url] of text.matchAll(/https:\/\/[\w-]+\.onrender\.com[^\s;'"?`]*/g))
-   assert.match(url,/^https:\/\/btc-spot-minute-sg-0qlf\.onrender\.com\/public-(minute|ten|orders)\/(latest|perps|walls|here)?$/,name);
+   assert.match(url,/^https:\/\/btc-spot-minute-sg-0qlf\.onrender\.com\/public-(minute|ten|orders)\/(latest|perps|walls|here|day)?$/,name);
  }
 });
 
