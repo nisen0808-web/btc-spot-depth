@@ -1,7 +1,7 @@
 // The minute in progress for the minute chart. The books come from the live ladder,
 // which has them open anyway, and the snapshots of closed minutes stay as published.
-import {VENUES,NAMES,local,rangeLabel} from './format.js?v=123';
-import {bands} from './data.js?v=123';
+import {VENUES,NAMES,local,rangeLabel} from './format.js?v=124';
+import {bands} from './data.js?v=124';
 
 const second=t=>new Date(t+28800000).toISOString().slice(11,19);
 export const clock=r=>r.live?'即时 '+second(r.live.at):rangeLabel(r.t);

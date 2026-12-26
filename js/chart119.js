@@ -4,6 +4,7 @@
 // opened comes from the collector. Nothing is filled in where nobody was watching.
 // How much stands at a price is asked of the live book every time it is drawn.
 const chart119=(()=>{
+const QUIET=2500;                // ms without a word from an exchange before the chart says so
 const FRESH=15000;               // ms that a wall which is gone is shown in any case
 const MIN=60000,STEPS={m1:MIN,m5:5*MIN,m15:15*MIN,h1:60*MIN,h4:240*MIN};
 const NAMES={m1:'1m',m5:'5m',m15:'15m',h1:'1h',h4:'4h'};
@@ -80,12 +81,17 @@ function settings(text,markets){
  if(!Object.hasOwn(STEPS,saved.step))saved.step='m5';
  return saved;
 }
-return {STEPS,NAMES,FRESH,candles,touch,join,stand,pick,settings,usd};
+// What is left of a candle, so that something moves also while the price stands still.
+function remains(ms){
+ const s=Math.max(0,Math.ceil(ms/1000)),two=n=>String(n).padStart(2,'0'),h=Math.floor(s/3600);
+ return (h?h+':':'')+two(Math.floor(s/60)%60)+':'+two(s%60);
+}
+return {STEPS,NAMES,FRESH,QUIET,remains,candles,touch,join,stand,pick,settings,usd};
 })();
 
 function initChart119(el,hooks){
  const box=el('c119'),area=el('c119Area'),canvas=el('c119Canvas'),tip=el('c119Tip'),note=el('c119Note'),chips=el('c119Venues'),list=el('c119List'),stepped=el('c119Back'),more=el('c119Gone');
- const {STEPS,NAMES,FRESH,usd}=chart119,W0=66,H0=24,EDGE=24,GUTTER=96,FADED=.32;
+ const {STEPS,NAMES,FRESH,QUIET,remains,usd}=chart119,W0=78,H0=24,EDGE=24,GUTTER=96,FADED=.32;
  const markets=Object.keys(feeds112.venues).filter(k=>!feeds112.venues[k].layers);
  const saved=chart119.settings((()=>{try{return localStorage.getItem('chart119')}catch{return null}})(),markets);
  const keep=()=>{try{localStorage.setItem('chart119',JSON.stringify(saved))}catch{}};
@@ -188,9 +194,9 @@ function initChart119(el,hooks){
   // The scales.
   const unit=[10,20,25,50,100,200,250,500,1000,2000].find(u=>(v.hi-v.lo)/u<=Math.max(4,v.h/62))??5000;
   // No number of the scale under the plates of the last price and the pointer.
-  const taken=[v.y(data.at(-1).c),mouse&&mouse.x<=v.edge?mouse.y:-99];
+  const mark=v.y(data.at(-1).c),aim=mouse&&mouse.x<=v.edge?mouse.y:-99,taken=y=>y>mark-16&&y<mark+32||Math.abs(y-aim)<16;
   g.lineWidth=1;g.textAlign='left';
-  for(let p=Math.ceil(v.lo/unit)*unit;p<v.hi;p+=unit){const y=Math.round(v.y(p))+.5;g.strokeStyle=c.grid;g.beginPath();g.moveTo(0,y);g.lineTo(v.edge,y);g.stroke();if(taken.some(q=>Math.abs(q-y)<16))continue;g.fillStyle=c.soft;g.fillText(num(p),v.edge+8,y)}
+  for(let p=Math.ceil(v.lo/unit)*unit;p<v.hi;p+=unit){const y=Math.round(v.y(p))+.5;g.strokeStyle=c.grid;g.beginPath();g.moveTo(0,y);g.lineTo(v.edge,y);g.stroke();if(taken(y))continue;g.fillStyle=c.soft;g.fillText(num(p),v.edge+8,y)}
   const gap=[5,15,30,60,120,240,480,1440,2880,5760,11520].map(m=>m*MINUTE).find(m=>m/(v.t1-v.t0)*v.right>=84)??23040*MINUTE;
   g.textAlign='center';
   for(let t=Math.ceil((v.t0+28800000)/gap)*gap-28800000;t<=v.t1;t+=gap){
@@ -290,9 +296,14 @@ function initChart119(el,hooks){
   const k=data.at(-1);if(!k)return;
   const y=v.y(k.c);if(y<0||y>bottom)return;
   g.strokeStyle=c.soft;g.lineWidth=1;g.setLineDash([3,3]);g.beginPath();g.moveTo(0,Math.round(y)+.5);g.lineTo(v.edge,Math.round(y)+.5);g.stroke();g.setLineDash([]);
-  plate(g,c,v.edge+2,y,num(k.c,1),k.c>=k.o?(dark()?'#2b8f73':'#00745f'):(dark()?'#b04468':'#b61f50'));
+  // Below it how long the candle still runs, or since when Binance has said nothing.
+  const still=quiet('spot:binance',true);
+  plate(g,c,v.edge+2,y,num(k.c,2),still?dark()?'#475469':'#5b6b7f':k.c>=k.o?(dark()?'#2b8f73':'#00745f'):(dark()?'#b04468':'#b61f50'),still?(still>99?'99+':still)+' 秒没更新':remains(k.t+v.step-v.now));
  }
- function plate(g,c,x,y,text,ground){g.fillStyle=ground;g.beginPath();g.roundRect(x,y-9,W0-4,18,3);g.fill();g.fillStyle='#fff';g.textAlign='left';g.fillText(text,x+6,y+.5)}
+ function plate(g,c,x,y,text,ground,under){g.fillStyle=ground;g.beginPath();g.roundRect(x,y-9,W0-4,under?33:18,3);g.fill();g.fillStyle='#fff';g.textAlign='left';g.fillText(text,x+6,y+.5);if(under)g.fillText(under,x+6,y+15.5)}
+ // Whole seconds without news of a book, or of either the book or the trades. 0 as long
+ // as there is some.
+ const quiet=(key,either)=>{const ms=hooks.quiet?.(key,either)??0;return ms>QUIET?Math.floor(ms/1000):0};
  function cross(g,c,v,bottom){
   if(mouse.x>v.edge||mouse.y>bottom)return;
   g.strokeStyle=c.soft;g.lineWidth=1;g.beginPath();g.moveTo(Math.round(mouse.x)+.5,0);g.lineTo(Math.round(mouse.x)+.5,bottom);g.moveTo(0,Math.round(mouse.y)+.5);g.lineTo(v.edge,Math.round(mouse.y)+.5);g.stroke();
@@ -352,6 +363,7 @@ function initChart119(el,hooks){
   let text='';
   if(!data.length)text=failed?'K 线暂时读不到，正在重试。':'正在读 K 线…';
   else if(failed)text='K 线更新中断，正在重试。';
+  else text=markets.filter(k=>!saved.off.includes(k)).map(k=>[k,quiet(k)]).filter(x=>x[1]).map(([k,s])=>name(k)+' '+s+' 秒没更新').join('，');
   if(note.was!==text)note.textContent=note.was=text;
   const look=saved.off+'|'+dark();if(chips.was===look)return;chips.was=look;
   for(const b of chips.children){const off=saved.off.includes(b.dataset.key);b.setAttribute('aria-pressed',String(!off));b.firstChild.style.color=hue(b.dataset.key)}
