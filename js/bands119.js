@@ -29,12 +29,24 @@ function follow({min,emit=()=>{},ref=null,same=.01,before=1000,after=3000}){
    eaten:0,fills:[],sure:t,lost:0,back:0,toward:0,chain:null,path:[],prior:null,next:null,to:null,why:null,seen:t};
   walls.set(id(k,p),w);return w;
  }
- function step(w,t,q,kind){
-  const last=w.steps.at(-1);
-  if(kind||Math.abs(q-last[1])>=.3*Math.max(q,last[1])){
-   if(w.steps.length<STEPS)w.steps.push([t,q,kind]);
-   else w.steps[STEPS-1]=[t,q,kind];
-  }
+ const differ=(a,b)=>Math.abs(a-b)>=.3*Math.max(a,b);
+ // How large it was and since when. A loss is written down at once, what became of it
+ // is added when the trades are in.
+ function step(w,t,q,loss=false){
+  if(!loss&&!differ(q,w.steps.at(-1)[1]))return null;
+  const s=[t,q,0];
+  if(w.steps.length<STEPS)w.steps.push(s);else w.steps[STEPS-1]=s;
+  return s;
+ }
+ function settle(w,c,kind){
+  const a=w.steps,i=a.indexOf(c.step);
+  if(i<1)return;
+  // Filled up again before anybody could tell: nothing was lost.
+  const full=a.findIndex((s,j)=>j>i&&s[1]>=KEEP*c.was);
+  if(full>0)a.splice(i,full-i+(differ(a[full][1],a[i-1][1])?0:1));
+  // While it is still being put up its size changes, that is not a wall losing a part.
+  else if(!w.old&&c.t-w.from<STAND){if(!differ(c.step[1],a[i-1][1]))a.splice(i,1)}
+  else c.step[2]=kind;
  }
  function end(w,t,why){
   walls.delete(id(w.k,w.p));w.to=t;w.end=mid;w.why=why;w.bps=Math.max(0,bps(w.k,w.p));out.push(w);
@@ -52,19 +64,20 @@ function follow({min,emit=()=>{},ref=null,same=.01,before=1000,after=3000}){
    return;
   }
   w.seen=t;
-  const cut=was-q;
+  const cut=was-q;let loss=null;
   if(q>=was){if(known&&big)puts.push({t,k,p,a:-cut,w})}
   else{
    w.lost+=cut;
    // One order taken away, or a large part of the wall. What trades explain is
    // subtracted once they have all arrived.
-   if(big||cut>=.3*was&&cut*p>=min/2)gone.push({t,k,p,a:cut,big,since:w.last??w.from,w,bps:Math.max(0,bps(k,p)),far:w.far,life:t-(w.moved??w.from),left:q});
+   if(big||cut>=.3*was&&cut*p>=min/2)gone.push(loss={t,k,p,a:cut,was,big,since:w.last??w.from,w,bps:Math.max(0,bps(k,p)),far:w.far,life:t-(w.moved??w.from),step:null});
   }
   w.last=t;w.q=q;
   if(q>w.peak)w.peak=q;
   if(q>=KEEP*w.peak){w.sure=t;w.lost=0}
   if(q<GONE*w.peak)end(w,t,null);
-  else if(q>=was)step(w,t,q,0);
+  else if(loss)loss.step=step(w,t,q,true);
+  else step(w,t,q);
  }
  function trade(k,p,q,t){
   const w=walls.get(id(k,p))??out.findLast(w=>w.k===k&&w.p===p&&t<=w.to+100);
@@ -85,8 +98,7 @@ function follow({min,emit=()=>{},ref=null,same=.01,before=1000,after=3000}){
  function judge(t){
   while(gone.length&&gone[0].t+Math.max(WAIT,after)<=t){
    const c=gone.shift(),w=c.w,sold=Math.min(c.a,sum(w,c.since-100,c.t+100)),pulled=c.a-sold;
-   // While it is still being put up its size changes, that is not a wall losing a part.
-   if(w.why===null&&!w.to||w.to>c.t)step(w,c.t,c.left,!w.old&&c.t-w.from<STAND?0:pulled>=.5*c.a?1:2);
+   if(c.step)settle(w,c,pulled>=.5*c.a?1:2);
    if(!c.big||pulled<.8*c.a)continue;
    const x=match(c);
    if(!x)continue;
