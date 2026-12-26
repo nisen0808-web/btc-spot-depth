@@ -134,8 +134,10 @@ function initChart119(el,hooks){
   }
   // The scales.
   const unit=[10,20,25,50,100,200,250,500,1000,2000].find(u=>(v.hi-v.lo)/u<=Math.max(4,v.h/62))??5000;
+  // No number of the scale under the plates of the last price and the pointer.
+  const taken=[v.y(data.at(-1).c),mouse&&mouse.x<=v.edge?mouse.y:-99];
   g.lineWidth=1;g.textAlign='left';
-  for(let p=Math.ceil(v.lo/unit)*unit;p<v.hi;p+=unit){const y=Math.round(v.y(p))+.5;g.strokeStyle=c.grid;g.beginPath();g.moveTo(0,y);g.lineTo(v.edge,y);g.stroke();g.fillStyle=c.soft;g.fillText(num(p),v.edge+8,y)}
+  for(let p=Math.ceil(v.lo/unit)*unit;p<v.hi;p+=unit){const y=Math.round(v.y(p))+.5;g.strokeStyle=c.grid;g.beginPath();g.moveTo(0,y);g.lineTo(v.edge,y);g.stroke();if(taken.some(q=>Math.abs(q-y)<16))continue;g.fillStyle=c.soft;g.fillText(num(p),v.edge+8,y)}
   const gap=[5,15,30,60,120,240,480,1440,2880,5760,11520].map(m=>m*MINUTE).find(m=>m/(v.t1-v.t0)*v.right>=84)??23040*MINUTE;
   g.textAlign='center';
   for(let t=Math.ceil((v.t0+28800000)/gap)*gap-28800000;t<=v.t1;t+=gap){
@@ -230,7 +232,7 @@ function initChart119(el,hooks){
   g.strokeStyle=c.soft;g.lineWidth=1;g.setLineDash([3,3]);g.beginPath();g.moveTo(0,Math.round(y)+.5);g.lineTo(v.edge,Math.round(y)+.5);g.stroke();g.setLineDash([]);
   plate(g,c,v.edge+2,y,num(k.c,1),k.c>=k.o?(dark()?'#2b8f73':'#00745f'):(dark()?'#b04468':'#b61f50'));
  }
- function plate(g,c,x,y,text,ground){g.fillStyle=c.ground;g.fillRect(x,y-15,W0-2,30);g.fillStyle=ground;g.beginPath();g.roundRect(x,y-9,W0-4,18,3);g.fill();g.fillStyle='#fff';g.textAlign='left';g.fillText(text,x+6,y+.5)}
+ function plate(g,c,x,y,text,ground){g.fillStyle=ground;g.beginPath();g.roundRect(x,y-9,W0-4,18,3);g.fill();g.fillStyle='#fff';g.textAlign='left';g.fillText(text,x+6,y+.5)}
  function cross(g,c,v,bottom){
   if(mouse.x>v.edge||mouse.y>bottom)return;
   g.strokeStyle=c.soft;g.lineWidth=1;g.beginPath();g.moveTo(Math.round(mouse.x)+.5,0);g.lineTo(Math.round(mouse.x)+.5,bottom);g.moveTo(0,Math.round(mouse.y)+.5);g.lineTo(v.edge,Math.round(mouse.y)+.5);g.stroke();
