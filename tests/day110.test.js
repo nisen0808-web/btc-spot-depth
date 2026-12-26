@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {setSlot,VENUES} from '../js/format.js?v=124';
+import {setSlot,VENUES} from '../js/format.js?v=125';
 import {dayModel,daySentences} from '../js/day110.js';
 
 const DAY=86400,end=1797980400;
