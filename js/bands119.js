@@ -11,6 +11,7 @@ const KEEP=.7,GONE=.3;         // share of the peak that still counts as standin
 const WAIT=2500;               // ms: trades may be reported after the level has changed
 const STAND=10000;             // ms an order has to stand before moving it means anything
 const STEP=1;                  // basis points: anything less is no step back
+const REACH=50;                // basis points: put up further away than this it is another order
 const AGAIN=60000,HIDDEN=3600000;
 const STEPS=24,VISITS=30;
 const round=(x,n)=>Number(x.toFixed(n));
@@ -18,8 +19,8 @@ const round=(x,n)=>Number(x.toFixed(n));
 // min: dollars at one price. ref: the price of the market the chart is drawn in.
 // same, before, after: how far an order that moved may differ in size and in time.
 function follow({min,emit=()=>{},ref=null,same=.01,before=1000,after=3000}){
- let walls,hidden,out,puts,gone,mid,at;
- function reset(){walls=new Map();hidden=new Map();out=[];puts=[];gone=[];mid=at=0}
+ let walls,hidden,out,puts,gone,mid,at,edge;
+ function reset(){walls=new Map();hidden=new Map();out=[];puts=[];gone=[];mid=at=0;edge=[0,Infinity]}
  reset();
  const id=(k,p)=>p+(k?'a':'b'),bps=(k,p)=>(k?p/mid-1:1-p/mid)*1e4;
  const sum=(w,from,to)=>w.fills.reduce((s,f)=>s+(f.t>from&&f.t<=to?f.q:0),0);
@@ -29,6 +30,10 @@ function follow({min,emit=()=>{},ref=null,same=.01,before=1000,after=3000}){
    eaten:0,fills:[],sure:t,lost:0,back:0,toward:0,chain:null,path:[],prior:null,next:null,to:null,why:null,seen:t};
   walls.set(id(k,p),w);return w;
  }
+ // Out of sight for a while and back with about the same amount: the same wall.
+ const alike=(w,q)=>q>=KEEP*w.q&&q*KEEP<=w.q&&q>=GONE*w.peak;
+ const lose=(w,t)=>{w.to=t;w.end=mid;w.why='lost';w.bps=null;out.push(w)};
+ const show=(key,w,q,t)=>{hidden.delete(key);walls.set(key,w);w.q=q;w.hid=0;w.sure=t;w.lost=0;w.peak=Math.max(w.peak,q);step(w,t,q)};
  const differ=(a,b)=>Math.abs(a-b)>=.3*Math.max(a,b);
  // How large it was and since when. A loss is written down at once, what became of it
  // is added when the trades are in.
@@ -56,9 +61,13 @@ function follow({min,emit=()=>{},ref=null,same=.01,before=1000,after=3000}){
   const key=id(k,p),big=Math.abs(q-was)*p>=min;
   let w=walls.get(key);
   if(!w){
-   if(q*p<min)return;
    const h=hidden.get(key);
-   if(h&&!known&&q>=KEEP*h.peak&&q*KEEP<=h.peak){hidden.delete(key);walls.set(key,w=h);w.q=q;w.sure=t;w.lost=0;return}
+   // The first word of a price since it went out of sight.
+   if(h&&!known){
+    if(alike(h,q)){show(key,h,q,t);return}
+    hidden.delete(key);lose(h,h.hid);
+   }
+   if(q*p<min)return;
    w=open(k,p,q,t,!known);
    if(known&&big)puts.push({t,k,p,a:q-was,w});
    return;
@@ -109,7 +118,7 @@ function follow({min,emit=()=>{},ref=null,same=.01,before=1000,after=3000}){
    n.moved=x.t;n.prior=[c.p,c.t];n.chain=w.chain??=w.from+(c.k?'a':'b')+c.p;n.path=[...w.path,[c.t,c.p]].slice(-VISITS);n.back=w.back;n.toward=w.toward;
    // It stood there, the price came close, and it stepped back. A program that keeps
    // its distance also moves the other way, sooner or later, and gives itself away.
-   const apart=Math.abs(x.p/c.p-1)*1e4>=STEP,back=away&&apart&&c.life>=STAND&&c.bps<=FAR&&c.bps<=.7*c.far;
+   const apart=Math.abs(x.p/c.p-1)*1e4>=STEP,back=away&&apart&&Math.abs(x.p/c.p-1)*1e4<=REACH&&c.life>=STAND&&c.bps<=FAR&&c.bps<=.7*c.far;
    if(back)n.back++;else if(!away&&apart)n.toward++;
    w.next=[x.p,x.t];
    emit('move',{t:x.t,k:c.k,from:c.p,to:x.p,a:c.a,b:x.a,bps:c.bps,life:c.life,far:c.far,away,apart,back,old:w,wall:n});
@@ -123,7 +132,7 @@ function follow({min,emit=()=>{},ref=null,same=.01,before=1000,after=3000}){
    emit('end',w);
   }
   puts=puts.filter(x=>x.t+after+before+WAIT>t);
-  for(const [key,w] of hidden)if(t-w.hid>HIDDEN){hidden.delete(key);w.to=w.hid;w.why='lost';w.bps=null;emit('end',w)}
+  for(const [key,w] of hidden)if(t-w.hid>HIDDEN){hidden.delete(key);lose(w,w.hid)}
   for(const w of walls.values())if(w.fills.length&&w.fills[0].t<Math.min(w.sure,t-60000)-100)w.fills=w.fills.filter(f=>f.t>=Math.min(w.sure,t-60000)-100);
  }
  // After every update, with the price in the middle of the best bid and ask.
@@ -139,29 +148,66 @@ function follow({min,emit=()=>{},ref=null,same=.01,before=1000,after=3000}){
  }
  // rows: [bids, asks] as [price, amount]. After a short gap the same amount at the
  // same price is the same wall. What went missing meanwhile ends without a reason.
+ // A snapshot may list the nearest prices only, Binance futures a thousand per side.
+ // A wall further out has not gone, it is out of sight until its price is heard of.
+ const beyond=(k,p)=>k?p>edge[1]:p<edge[0];
  function seed(rows,m,t){
   const prior=walls,late=t-at;
-  mid=m;walls=new Map();
+  mid=m;walls=new Map();edge=[Infinity,0];
+  for(const p of rows[0].keys())if(p<edge[0])edge[0]=p;
+  for(const p of rows[1].keys())if(p>edge[1])edge[1]=p;
   for(const k of [0,1])for(const [p,q] of rows[k])if(q*p>=min){
    const key=id(k,p),w=prior.get(key)??hidden.get(key);
-   if(w&&late<=AGAIN&&q>=KEEP*w.peak&&q*KEEP<=w.peak){prior.delete(key);hidden.delete(key);w.q=q;w.sure=t;w.lost=0;walls.set(key,w)}
+   if(w&&t-(w.hid||at)<=(w.hid?HIDDEN:AGAIN)&&alike(w,q)){prior.delete(key);show(key,w,q,t)}
    else open(k,p,q,t,true);
   }
-  for(const w of prior.values()){w.to=at;w.end=mid;w.why='lost';w.bps=null;out.push(w)}
+  for(const [key,w] of hidden)if(!beyond(w.k,w.p)){hidden.delete(key);lose(w,w.hid)}
+  for(const [key,w] of prior)if(late<=AGAIN&&beyond(w.k,w.p)){w.hid=at;hidden.set(key,w)}else lose(w,at);
   puts=[];gone=[];at=t;
  }
  // Standing walls written down by an earlier run, once the book is there again. The
  // same amount at the same price is the same wall, the rest went unseen.
  function restore(rows,seen){
   for(const r of rows){
-   const w=walls.get(id(r.k,r.p));
-   if(!w?.old||w.q<KEEP*r.q||w.q*KEEP>r.q||r.f>=w.from){emit('end',{k:r.k,p:r.p,peak:r.q,from:r.f,to:seen,why:'lost',gap:r.g,old:r.o,count:r.n,eaten:r.e,back:r.b,toward:r.a,chain:r.c,steps:r.s,visits:r.v,path:r.path,next:null});continue}
-   w.from=r.f;w.old=r.o;w.gap=r.g??w.gap;w.steps=[...r.s,...w.steps.filter(s=>Math.abs(s[1]-r.s.at(-1)[1])>=.3*s[1])].slice(-STEPS);w.visits=[...r.v,...w.visits].slice(-VISITS);
+   const key=id(r.k,r.p),w=walls.get(key),q=r.s.at(-1)[1];
+   if(!w&&beyond(r.k,r.p)&&!hidden.has(key)){
+    hidden.set(key,{k:r.k,p:r.p,q,from:r.f,old:r.o,peak:r.q,gap:r.g,steps:r.s,visits:r.v,count:r.n,inside:false,min:Infinity,far:bps(r.k,r.p),
+     eaten:r.e,fills:[],sure:seen,lost:0,back:r.b,toward:r.a,chain:r.c,path:r.path,prior:null,next:null,to:null,why:null,seen,hid:r.u||seen});
+    continue;
+   }
+   if(!w?.old||r.f>=w.from||!alike({q,peak:r.q},w.steps[0][1])){emit('end',{k:r.k,p:r.p,peak:r.q,from:r.f,to:seen,why:'lost',gap:r.g,old:r.o,count:r.n,eaten:r.e,back:r.b,toward:r.a,chain:r.c,steps:r.s,visits:r.v,path:r.path,next:null});continue}
+   w.from=r.f;w.old=r.o;w.gap=r.g??w.gap;w.steps=run(r.s,w.steps);w.visits=[...r.v,...w.visits].slice(-VISITS);
    w.count+=r.n;w.eaten+=r.e;w.peak=Math.max(w.peak,r.q);w.back=r.b;w.toward=r.a;w.chain=r.c;w.path=r.path;
   }
  }
- return {seed,level,trade,hide,price,reset,restore,walls:()=>[...walls.values()],hidden:()=>[...hidden.values()]};
+ // walls: standing. hidden: out of sight, last seen at w.hid. ending: just gone, what
+ // became of them follows within seconds.
+ return {seed,level,trade,hide,price,reset,restore,walls:()=>[...walls.values()],hidden:()=>[...hidden.values()],ending:()=>out.filter(w=>!w.why)};
 }
+// The steps of one wall from two records. The first one says since when, so it stays.
+function run(a,b){
+ const last=a.at(-1)[1],more=b.filter((s,i)=>i||Math.abs(s[1]-last)>=.3*Math.max(s[1],last)),all=[...a,...more];
+ return all.length>STEPS?[all[0],...all.slice(1-STEPS)]:all;
+}
+// Where the record broke off and a wall of the same market, side and price was there
+// again with the same amount, it is one wall. The longer nobody knows, the closer the
+// amount has to be. Anything less sure stays apart.
+const SAME=.05;
+function mend(rows){
+ const by=new Map(),out=[];
+ for(const w of [...rows].sort((a,b)=>a.f-b.f)){
+  const key=w.m+w.k+w.p,x=by.get(key),q=x?.s.at(-1)[1],n=w.s[0][1];
+  if(x?.y==='lost'&&w.o&&w.f>=x.t&&w.f-x.t<=HIDDEN&&Math.abs(n-q)<=(w.f-x.t<=AGAIN?1-KEEP:SAME)*Math.max(n,q)){
+   Object.assign(x,{...w,q:Math.max(x.q,w.q),f:x.f,g:x.g??w.g,o:x.o,n:x.n+w.n,e:round(x.e+w.e,3),b:x.b+w.b,a:x.a+w.a,c:x.c??w.c,
+    path:w.path.length?w.path:x.path,s:run(x.s,w.s),v:[...x.v,...w.v].slice(-VISITS)});
+   continue;
+  }
+  const y={...w};by.set(key,y);out.push(y);
+ }
+ return out;
+}
+// How often it was put up again too far away to be called a step.
+const leaps=w=>[...w.path.map(x=>x[1]),w.p].filter((p,i,a)=>i&&Math.abs(p/a[i-1]-1)*1e4>REACH).length;
 // How many times it stepped back from the price, or null for a program that follows it.
 const retreats=w=>w.toward?null:w.back;
 // The one shape in which a wall is stored, sent and drawn, whoever watched it.
@@ -169,7 +215,7 @@ const retreats=w=>w.toward?null:w.back;
 const WHY=['eaten','pulled','moved','lost'];
 function pack(market,w){
  return {m:market,k:w.k,p:w.p,q:round(w.peak,3),f:w.from,t:w.to??0,y:w.why,g:w.gap==null?null:round(w.gap,6),o:w.old,n:w.count,e:round(w.eaten,3),
-  b:w.back,a:w.toward,c:w.chain,s:w.steps.map(([t,q,kind])=>[t,round(q,3),kind]),v:w.visits,path:w.path,to:w.next};
+  b:w.back,a:w.toward,c:w.chain,...(w.hid?{u:w.hid}:{}),s:w.steps.map(([t,q,kind])=>[t,round(q,3),kind]),v:w.visits,path:w.path,to:w.next};
 }
 // The collector's record, copied field by field: whatever it may add later goes no
 // further without being listed here, and one odd row does not cost the others.
@@ -186,5 +232,5 @@ function copy(v,now){
  const rows=a=>{check(Array.isArray(a)&&a.length<=8000);return a.flatMap(w=>{try{const x=row(w);return x.s.length&&(!x.t||x.t>=x.f)?[x]:[]}catch{return []}})};
  return {version:119,now:time(v.now),since:maybe(v.since,time),markets,rows:rows(v.rows),alive:rows(v.alive)};
 }
-return {follow,retreats,pack,copy,WHY};
+return {follow,retreats,pack,copy,mend,leaps,WHY};
 })();

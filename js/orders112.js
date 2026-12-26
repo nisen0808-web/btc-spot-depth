@@ -95,7 +95,7 @@ function initOrders112(){
  const recorded=async(at,lacks,forces)=>{
   const none=()=>null,minute=Math.floor(at/60000)*60000;
   const books=async()=>{
-   const {fetchBatch}=await import('./data.js?v=121'),{rows}=await fetchBatch(60,'?after='+(minute-180000),8000);
+   const {fetchBatch}=await import('./data.js?v=122'),{rows}=await fetchBatch(60,'?after='+(minute-180000),8000);
    // The collector looks nine seconds into each minute.
    return past116.recent(rows.map(r=>({at:r.t*1000+9000,markets:r.markets})),at).map(f=>({at:f.at,books:f.markets.map(m=>({key:'spot:'+m.id,name:feeds112.venues['spot:'+m.id].name,at:f.at,x:past116.coarse(m)}))}));
   };
@@ -108,7 +108,7 @@ function initOrders112(){
   return {frames,forced};
  };
  const book=initBook112(el,{away:()=>!ladder(),server:()=>null,known,labels,results,span,why,event,past:recorded,drawn:()=>soon(),
-  band:(key,type,x)=>{if(type==='end')chart.ended(key,x)},trade:(key,p,t)=>{if(key==='spot:binance')chart.trade(p,t)}});
+  band:(key,type,x)=>{if(type==='end')chart.ended(key,x)},placed:(...x)=>chart.placed(...x),trade:(key,p,t)=>{if(key==='spot:binance')chart.trade(p,t)}});
  // Every wall the page follows, drawn over the candles. It uses the books that are open.
  const above=inSight(el('c119'));
  // What the service has watched around the clock. Until it answers the chart starts here.
@@ -117,8 +117,8 @@ function initOrders112(){
   if(!r.ok)throw Error();
   return bands119.copy(await r.json(),Date.now());
  };
- const chart=initChart119(el,{away:()=>!above(),span,walls:book.bands,since:()=>opened,gap:key=>{const a=book.mid(key),b=book.mid('spot:binance');return a&&b?a/b-1:null},follows:key=>book.mid(key)!=null,history});
- const lent=book.lend(Object.keys(feeds112.venues).filter(k=>!feeds112.venues[k].layers),()=>chart.changed());
+ const chart=initChart119(el,{away:()=>!above(),span,walls:book.bands,amount:book.amount,since:()=>opened,gap:key=>{const a=book.mid(key),b=book.mid('spot:binance');return a&&b?a/b-1:null},history});
+ const lent=book.lend(()=>chart.markets(),()=>chart.changed());
  // The picture is taken when the button is pressed. The book goes on underneath.
  // What became of it is said for a few seconds where the number of markets stands.
  const png=el('s116Png'),note=el('s116Note');let gone;

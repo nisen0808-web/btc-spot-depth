@@ -234,7 +234,7 @@ function initBook112(el,hooks){
  function begin(key){
   open.set(key,{left:0,...feeds112.feed(key,{change:()=>{soon();for(const g of guests)if(g.on&&g.keys.includes(key))g.changed()},event:e=>{tape.wall(key,e);hooks.event(key,e);soon()},
    trade:(k,p,q,t)=>{tape.trade(key,k,p,q,t);hooks.trade?.(key,p,t);soon()},band:(type,x)=>band(key,type,x),ref:()=>mid('spot:binance'),force:(side,p,q,t)=>{tape.force(key,side,p,q,t);soon()},
-   placed:(k,p,q,t)=>finder.add('order',key,k?'sell':'buy',p,q,t)},{span:SPAN+.01,large:hedge112.RULES.order.min,idle:()=>resting()&&!lent().includes(key)})});
+   placed:(k,p,q,t)=>{finder.add('order',key,k?'sell':'buy',p,q,t);hooks.placed?.(key,k,p,q,t)}},{span:SPAN+.01,large:hedge112.RULES.order.min,idle:()=>resting()&&!lent().includes(key)})});
   open.get(key).tick();
  }
  // What bands119 says about the walls of this market.
@@ -726,8 +726,10 @@ function initBook112(el,hooks){
  return {
   walls,pairs,facts,shot,take,mid,
   bands:()=>[...open].flatMap(([key,f])=>f.bands().map(w=>[key,w])),
+  amount:(key,k,p)=>open.get(key)?.amount(k,p)??null,
+  // keys: a list of markets, or a function that tells which ones are wanted by now.
   lend(keys,changed){
-   const guest={keys,changed,on:false};guests.push(guest);
+   const guest={get keys(){return typeof keys==='function'?keys():keys},changed,on:false};guests.push(guest);
    return {read:key=>open.get(key)??null,want(on){
     if(guest.on===on)return;
     guest.on=on;if(on){ticker??=setInterval(tick,200);tick()}

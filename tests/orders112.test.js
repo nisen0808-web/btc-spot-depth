@@ -250,4 +250,12 @@ test('the walls of the service are taken field by field, and the chart moves the
  assert.equal(chart119.pick(good.rows,{min:1e6,life:6e5,off:[]},now).length,1);
  assert.equal(chart119.pick(good.rows,{min:1e6,life:6e5,off:['spot:coinbase']},now).length,0);
  assert.match(page,/id="c119Canvas"/);
+ // Binance alone and two million up to begin with, afterwards as it was chosen.
+ const keys=['spot:binance','spot:coinbase','perp:binance','perp:okx'],first=plain(chart119.settings(null,keys));
+ assert.deepEqual([first.min,first.off],[2e6,['spot:coinbase','perp:okx']]);
+ assert.deepEqual(plain(chart119.settings(JSON.stringify({...first,min:1e6,off:[]}),keys)),{...first,min:1e6,off:[]});
+ // A price the page's own book does not reach says nothing about the wall there.
+ const up={...good.rows[0],t:0,y:null,at:now};
+ assert.equal(chart119.stand([up],()=>null,new Map(),now)[0].t,0);assert.equal(chart119.stand([up],()=>30,new Map(),now)[0].l,30);
+ assert.equal(chart119.stand([up],()=>0,new Map(),now+5)[0].y,null);assert.ok(chart119.stand([up],()=>0,new Map(),now+5)[0].t);
 });
