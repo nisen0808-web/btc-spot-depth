@@ -227,10 +227,14 @@ test('without the service the page keeps asking, politely, and only while somebo
 const reading=()=>structuredClone({version:121,state:'ok',answer:{at:now-9000,done:now,lean:'买单更强',side:'buy',summary:[{t:'买单更强，'},{t:'Binance 现货买单 49,800（300 万美元）',o:0},{t:'没撤。'}],sums:'不算机器单，买单合计 600 万美元。',
  orders:[{key:'spot:binance',side:'buy',price:49800,usd:3e6,past:false,known:false},{key:'perp:hyperliquid',side:'sell',price:55000,usd:5e6,past:false,known:true},{key:'spot:okx',side:'sell',price:50400,usd:9e5,past:true,known:false},{key:'spot:kraken',side:'sell',price:50300,usd:1e6,past:false,known:false}],
  points:[{kind:'像真实买卖',tone:'good',text:[{t:'<b>像真想买。</b>'}],more:false,rest:[{t:'Binance 现货买单 49,800（300 万美元）',o:0},{t:'Hyperliquid 合约卖单 55,000（500 万美元）',o:1},{t:'OKX 现货卖单 50,400（90 万美元）价格靠近就撤走',o:2},{t:'Kraken 现货卖单 50,300（100 万美元）',o:3}]}]}});
+test('the page says nothing of what a reading costs',()=>{
+ for(const f of ['index.html','README.md','js/ai121.js'])assert.doesNotMatch(read(f),/费用|花费|分析次数|每天最多|额度/,f);
+});
+
 test('the reading of the service is taken field by field or not at all',()=>{
  const {ai121}=load(parts),plain=x=>JSON.parse(JSON.stringify(x)),good=plain(ai121.clean(reading()));
  assert.equal(good.answer.summary[1].o.price,49800);
- const extra=reading();extra.answer.html='x';extra.answer.orders[0].address='x';extra.cost=1;assert.deepEqual(plain(ai121.clean(extra)),good);
+ const extra=reading();extra.answer.html='x';extra.answer.orders[0].address='x';extra.other=1;assert.deepEqual(plain(ai121.clean(extra)),good);
  for(const state of ['off','wait','rest'])assert.deepEqual(plain(ai121.clean({version:121,state,answer:null})),{state,answer:null});
  for(const spoil of [v=>v.version=122,v=>v.state='wait',v=>v.answer=null,v=>v.answer.side='up',v=>v.answer.summary[1].o=4,v=>v.answer.summary[1].o='0',v=>v.answer.orders[0].key='spot:other',v=>v.answer.orders[0].usd=null,
   v=>v.answer.points[0].tone='bad x',v=>v.answer.points=Array(6).fill(v.answer.points[0]),v=>v.answer.lean='x'.repeat(21),v=>v.answer.at='now']){
@@ -259,7 +263,7 @@ test('the reading is the same for all, is marked against the live book, and neve
  // A failure keeps what was there, asks less often, and says how old it is.
  reply=()=>new Response('{}',{status:503});clock+=61000;const n=asked.length;for(let i=0;i<30;i++){clock+=60000;await p.tick()}assert.ok(asked.length-n<=5);
  assert.match(text(),/像真想买/);assert.match(el('a121Stamp').textContent,/已经过了 \d+ 分钟/);
- reply=()=>Response.json({version:121,state:'rest',answer:null});clock+=16*60000;await p.tick();assert.equal(text(),'');assert.match(el('a121Stamp').textContent,/明天零点/);
+ reply=()=>Response.json({version:121,state:'rest',answer:null});clock+=16*60000;await p.tick();assert.equal(text(),'');assert.equal(el('a121Stamp').textContent,'暂停分析，明天零点（GMT+8）恢复。');
 });
 
 test('the picture names the markets that are missing and says nothing of an AI',()=>{

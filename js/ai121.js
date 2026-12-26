@@ -38,7 +38,7 @@ function panel(el,{amount,seen}){
  function draw(){
   const a=data?.answer,now=Date.now();box.hidden=!data||data.state==='off';
   if(box.hidden)return;
-  const late=a&&now-a.at>LATE,said=a?'AI 分析于 '+clock(a.done)+'，用的是 '+clock(a.at)+' 的盘口（GMT+8）'+(late?'，已经过了 '+Math.round((now-a.at)/60000)+' 分钟，先看上面的实时订单簿':''):data.state==='rest'?'今天的分析次数用完了，明天零点（GMT+8）恢复。':'正在等第一次分析，通常一分钟内。';
+  const late=a&&now-a.at>LATE,said=a?'AI 分析于 '+clock(a.done)+'，用的是 '+clock(a.at)+' 的盘口（GMT+8）'+(late?'，已经过了 '+Math.round((now-a.at)/60000)+' 分钟，先看上面的实时订单簿':''):data.state==='rest'?'暂停分析，明天零点（GMT+8）恢复。':'正在等第一次分析，通常一分钟内。';
   if(stamp.textContent!==said)stamp.textContent=said;
   stamp.className='o112-note'+(late?' o112-warn':'');
   const key=a?a.done+a.orders.map(fate).join():'';
