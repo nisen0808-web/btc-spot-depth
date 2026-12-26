@@ -192,16 +192,29 @@ function agrees(book,sum){
 // one price, as (offer, price, BTC, time).
 // options.span is how far from the price that copy goes, 0.06 being six percent.
 function screen(limit,span){
- let book,range=null;
+ // empty: prices outside the snapshot that have been reported empty since.
+ let book,range=null,empty=null;
  const trim=()=>{if(limit)for(const k of [0,1])walls112.shorten(book[k],k,limit)};
  return {cursor:null,book:()=>book,range:()=>range,
   seed(bids,asks){
    book=[bids,asks].map(rows=>new Map(rows.filter(r=>r[1])));trim();
-   range=[Math.min(...book[0].keys()),Math.max(...book[1].keys())];
+   range=[Math.min(...book[0].keys()),Math.max(...book[1].keys())];empty=[new Set(),new Set()];
   },
   depth(bids,asks){
-   for(const [k,rows] of [bids,asks].entries())for(const [p,q] of rows)if(q)book[k].set(p,q);else book[k].delete(p);
+   for(const [k,rows] of [bids,asks].entries())for(const [p,q] of rows)if(q)book[k].set(p,q);else{
+    book[k].delete(p);
+    if(!limit&&(p<range[0]||p>range[1])){empty[k].add(p);if(empty[k].size>20000)empty[k].delete(empty[k].values().next().value)}
+   }
    trim();
+  },
+  // What is offered at one price right now, or null where that is not known.
+  amount(k,p){
+   const q=book[k].get(p);
+   if(q)return q;
+   if(!limit)return p>=range[0]&&p<=range[1]||empty[k].has(p)?0:null;
+   // A book of so many levels says nothing about prices beyond its last one.
+   for(const x of book[k].keys())if(k?x>=p:x<=p)return 0;
+   return null;
   },
   // Another snapshot, already brought up to this moment. Every change arrives, so
   // what an earlier one has shown stays exact and the two add up.
@@ -233,7 +246,7 @@ function feed(key,hooks,options={}){
  // Both copies follow the same updates, each at its own place in the sequence.
  const late={cursor:null,seed:walls.seed,depth:walls.depth,book:()=>walls.levels().book},front=hooks.change&&!v.layers?screen(v.limit,span):null;
  const copies=front?[late,front]:[late],changed=()=>{seen=null;try{hooks.change?.()}catch{}};
- let sockets=[],queue=[],layers={},close=null,deep=0,due=0,opened=0,last=0,errors=0,barred=0,proof=0,abort,stopped=false,asked=false,ticked=0,pinged=0,rate=v.krw?0:1,wide=null,seen=null,wideDue=0,wideAt=0,pruned=0,summed=0,far=null,farDue=0,farTries=0,since=null,again=0,centre=0,greeted=false,beside=null;
+ let sockets=[],queue=[],layers={},close=null,deep=0,due=0,opened=0,last=0,errors=0,barred=0,proof=0,abort,stopped=false,asked=false,ticked=0,calm=0,pinged=0,rate=v.krw?0:1,wide=null,seen=null,wideDue=0,wideAt=0,pruned=0,summed=0,far=null,farDue=0,farTries=0,since=null,again=0,centre=0,greeted=false,beside=null;
  // The earliest moment an exchange allows another try.
  const allowed=()=>Math.max(barred,opened+(v.pause??0));
  function drop(wait=0){
@@ -266,10 +279,10 @@ function feed(key,hooks,options={}){
    if(v.book&&(cursor.live?d.last<=cursor.id:d.prior!=null?d.last<cursor.id:d.last<=cursor.id))return;
    check(cursor&&follows(d,cursor));
    if(to===front&&hooks.placed){
-    const book=front.book();
+    // The first word about a price out of sight does not say that it was put up just now.
     for(const [k,side] of [bids,asks].entries())for(const [p,q] of side)if(q*p>=options.large){
-     const more=q-(book[k].get(p)??0);
-     if(more*p>=options.large)hooks.placed(k,p,more,d.t);
+     const had=front.amount(k,p);
+     if(had!=null&&(q-had)*p>=options.large)hooks.placed(k,p,q-had,d.t);
     }
    }
    to.depth(bids,asks,d.t);
@@ -450,15 +463,16 @@ function feed(key,hooks,options={}){
  }
  function tick(){
   if(stopped)return;
-  const now=clock(),stalled=now-ticked>STALE/2;ticked=now;
+  const now=clock();if(now-ticked>STALE/2)calm=now+STALE/2;ticked=now;
   try{
    // After a stall in this thread the sockets need a moment to catch up.
    if(proof&&now>=proof){
     const dead=last<proof-2000;proof=0;
     if(dead&&sockets.length){drop();due=allowed()}
    }
-   // A silent line has not been refused, so the first new try comes at once.
-   if(sockets.length&&!stalled&&now-last>STALE){const first=!errors;drop();if(first)due=allowed()}
+   // A silent line has not been refused, so the first new try comes at once. After a
+   // stall what has piled up needs a moment to come in.
+   if(sockets.length&&now>=calm&&now-last>STALE){const first=!errors;drop();if(first)due=allowed()}
    if(!sockets.length&&now>=due)connect(now);
    if(v.ping&&sockets.length&&now-pinged>=15000){pinged=now;for(const s of sockets)if(s.readyState===1)s.send(v.ping)}
    // Nobody sees the far prices of a book that is out of sight. Often enough to
@@ -487,7 +501,9 @@ function feed(key,hooks,options={}){
  }
  return {key,name:v.name,tick,
   // Every wall it follows now, see bands119.
-  bands:()=>band&&late.cursor?band.walls():[],restore:(rows,at)=>band?.restore(rows,at),mid:walls.mid,
+  bands:()=>band&&late.cursor?[...band.walls(),...band.hidden(),...band.ending()]:[],
+  // What stands at a price at this moment, null if the book does not reach that far.
+  amount:(k,p)=>front?.cursor&&clock()-last<=15000?front.amount(k,p):null,restore:(rows,at)=>band?.restore(rows,at),mid:walls.mid,
   read(limit){
    const x=walls.read(limit);
    return x&&late.cursor&&clock()-last<=15000?x:null;

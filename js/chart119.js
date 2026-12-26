@@ -2,6 +2,7 @@
 // put up to the moment it was gone. The walls and what became of them come from
 // bands119. What the page sees itself is drawn at once, what happened before it was
 // opened comes from the collector. Nothing is filled in where nobody was watching.
+// How much stands at a price is asked of the live book every time it is drawn.
 const chart119=(()=>{
 const MIN=60000,STEPS={m1:MIN,m5:5*MIN,m15:15*MIN,h1:60*MIN,h4:240*MIN};
 const NAMES={m1:'1m',m5:'5m',m15:'15m',h1:'1h',h4:'4h'};
@@ -23,9 +24,7 @@ function touch(list,step,p,t){
 }
 // The same wall seen by the collector and by the page is one wall: it has watched for
 // longer, the page knows better how things stand right now.
-// follows says whether the page itself watches a market right now, so that a wall it
-// does not find there is gone.
-function join(old,own,follows=()=>false,now=Date.now()){
+function join(old,own){
  const by=new Map();
  for(const w of old){const k=w.m+w.k+w.p;if(by.has(k))by.get(k).push(w);else by.set(k,[w])}
  const out=new Set(old);
@@ -34,37 +33,62 @@ function join(old,own,follows=()=>false,now=Date.now()){
   if(!x){out.add(w);continue}
   if(x.t&&!(w.t===0||w.t>x.t))continue;
   out.delete(x);
-  out.add({...x,at:0,t:w.t,y:w.y,q:Math.max(x.q,w.q),n:Math.max(x.n,w.n),e:Math.max(x.e,w.e),b:Math.max(x.b,w.b),a:Math.max(x.a,w.a),to:w.to,
+  out.add({...x,at:w.at??0,t:w.t,y:w.y,q:Math.max(x.q,w.q),n:Math.max(x.n,w.n),e:Math.max(x.e,w.e),b:Math.max(x.b,w.b),a:Math.max(x.a,w.a),to:w.to,
    c:x.c??w.c,path:x.path.length>=w.path.length?x.path:w.path,
    s:[...x.s.filter(s=>s[0]<w.f),...w.s.map((s,i)=>i||!x.s.some(o=>o[0]<w.f)?s:[w.f,s[1],0])],v:[...x.v.filter(v=>v<w.f),...w.v]});
  }
- return [...out].map(w=>w.at&&!w.t&&(now-w.at>600000||follows(w.m)&&now-w.at>5000)?{...w,t:w.at,y:'lost'}:w);
+ return [...out];
+}
+// Those that stand, as things are at this moment. amount(wall) is what the live book
+// has at that price, or null for one it does not reach. Then the last word is the
+// collector's, for ten minutes. seen remembers what was found the last time.
+function stand(rows,amount,seen,now){
+ return rows.map(w=>{
+  const id=w.m+w.k+w.p+w.f,q=amount(w),was=seen.get(id);
+  if(q==null)return w.at&&now-w.at>600000?{...w,t:w.at,y:'lost'}:w;
+  if(q>=.3*w.q){if(was!==0)seen.set(id,0);return {...w,l:q}}
+  // It is gone. The cause follows once the trades are in.
+  const t=was||(was===0||!w.at?now:Math.max(w.at,w.f));
+  if(!was)seen.set(id,t);
+  return {...w,t,y:null};
+ });
 }
 // Walls that moved belong together. A short stop on the way counts as long as all of
 // them together, so one that keeps stepping back is not lost for being restless.
+// Those that have not stood for long enough yet carry new.
 function pick(rows,{min,life,off=[]},now){
  const span=new Map();
  for(const w of rows)if(w.c&&!w.a){const s=span.get(w.c)??[Infinity,0,0];span.set(w.c,[Math.min(s[0],w.f),Math.max(s[1],w.t||now),Math.max(s[2],w.b)])}
- return rows.filter(w=>{
-  if(usd(w)<min||off.includes(w.m))return false;
+ return rows.flatMap(w=>{
+  if(usd(w)<min||off.includes(w.m))return [];
   const s=w.b||w.c&&!w.a&&span.get(w.c)?.[2]?span.get(w.c):null;
-  return (s?s[1]-s[0]:(w.t||now)-w.f)>=life;
+  if((s?s[1]-s[0]:(w.t||now)-w.f)>=life)return [w];
+  return !w.t||w.y===null||w.till>now?[{...w,new:true}]:[];
  });
 }
-return {STEPS,NAMES,candles,touch,join,pick,usd};
+// Binance alone to begin with, and two million up. The rest is a click away. Settings
+// from before that had every market on without anybody having asked for it.
+function settings(text,markets){
+ const saved={v:2,step:'m5',min:2e6,life:600000,bars:180,tall:0,off:markets.filter(k=>!k.endsWith(':binance'))};
+ let x=null;try{x=JSON.parse(text)}catch{}
+ for(const k in saved)if(x&&k!=='v'&&typeof x[k]===typeof saved[k]&&(k!=='off'||x.v===2&&Array.isArray(x.off)))saved[k]=x[k];
+ if(x&&x.v!==2&&x.min===1e6)saved.min=2e6;
+ if(!Object.hasOwn(STEPS,saved.step))saved.step='m5';
+ return saved;
+}
+return {STEPS,NAMES,candles,touch,join,stand,pick,settings,usd};
 })();
 
 function initChart119(el,hooks){
  const box=el('c119'),area=el('c119Area'),canvas=el('c119Canvas'),tip=el('c119Tip'),note=el('c119Note'),chips=el('c119Venues'),list=el('c119List');
- const {STEPS,NAMES,usd}=chart119,W0=66,H0=24,EDGE=24,GUTTER=96;
- const saved={step:'m5',min:1e6,life:600000,bars:180,tall:0,off:[]};
- try{const x=JSON.parse(localStorage.getItem('chart119'));for(const k in saved)if(x&&typeof x[k]===typeof saved[k]&&(k!=='off'||Array.isArray(x.off)))saved[k]=x[k]}catch{}
- if(!STEPS[saved.step])saved.step='m5';
+ const {STEPS,NAMES,usd}=chart119,W0=66,H0=24,EDGE=24,GUTTER=96,FADED=.32;
+ const markets=Object.keys(feeds112.venues).filter(k=>!feeds112.venues[k].layers);
+ const saved=chart119.settings((()=>{try{return localStorage.getItem('chart119')}catch{return null}})(),markets);
  const keep=()=>{try{localStorage.setItem('chart119',JSON.stringify(saved))}catch{}};
  const make=(p,tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;p?.appendChild(n);return n};
  const formats=[],num=(x,d=0)=>(formats[d]??=new Intl.NumberFormat('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})).format(x);
  const wan=x=>num(x/1e4,x<1e6?1:0)+' 万',price=x=>num(x,Number.isInteger(x)?0:1),clock=(t,from,to)=>new Date(t+28800000).toISOString().slice(from,to).replace('T',' ');
- const name=key=>feeds112.venues[key].name+' '+(key.startsWith('spot')?'现货':'合约'),markets=Object.keys(feeds112.venues).filter(k=>!feeds112.venues[k].layers);
+ const name=key=>feeds112.venues[key].name+' '+(key.startsWith('spot')?'现货':'合约');
  // One hue for each exchange, tested against each other for colour-blind readers.
  // Futures have the hue of their exchange with gaps in the line.
  const HUES={binance:['#da950b','#cc8f22'],coinbase:['#184da3','#2566d6'],okx:['#00a0a1','#0fa6ae'],bybit:['#8f4625','#b04a26'],kraken:['#ac77fa','#a981ff']};
@@ -72,18 +96,37 @@ function initChart119(el,hooks){
  const dark=()=>!!globalThis.theme115?.dark,hue=key=>HUES[key.slice(5)][+dark()];
  // Nobody sees it in a tab in the background, or scrolled far away.
  const unseen=()=>!active||document.hidden||!!hooks.away?.();
- let active=false,data=[],loading=0,asked=0,fresh=0,failed=false,history=[],since=null,own=[],rows=[],partly=false,due=null,drawn=0,mouse=null,shift=0,hit=null,places=[],serial=0,timer=null,gone=[];
+ let active=false,data=[],loading=0,asked=0,fresh=0,failed=false,history=[],since=null,own=[],rows=[],partly=false,due=null,drawn=0,cost=0,joined=0,effort=0,over=[],standing=[],early=[],mouse=null,shift=0,hit=null,places=[],serial=0,timer=null;
+ const seen=new Map(),small=globalThis.matchMedia?.('(max-width:860px)');
  const tick=()=>STEPS[saved.step];
- // Every wall in one shape, whoever saw it.
- const mine=(key,w)=>bands119.pack(key,w);
+ // Every wall in one shape, whoever saw it. One out of sight was seen at u.
+ function mine(key,w){const {u,...x}=bands119.pack(key,w);return u?{...x,at:u}:x}
+ // Both records are put together ten times a second at most, or less often if that takes
+ // long. How much is there now is looked up for every picture.
  function live(){
   const now=Date.now();
-  own=own.filter(w=>now-w.t<86400000).slice(-6000);
-  rows=chart119.join(history,[...own,...hooks.walls().map(([key,w])=>mine(key,w))],hooks.follows,now);
+  if(now-joined>=Math.max(100,40*effort)){
+   const from=performance.now();
+   own=own.filter(w=>w.till?now<w.till:now-w.t<86400000).slice(-6000);
+   const walls=hooks.walls().map(([key,w])=>mine(key,w)),known=new Set(walls.map(w=>w.m+w.k+w.p));
+   early=early.filter(w=>now-w.f<3000&&!known.has(w.m+w.k+w.p));
+   const all=chart119.join(history,[...own,...walls,...early]);
+   over=all.filter(w=>w.t);standing=all.filter(w=>!w.t);joined=now;effort=performance.now()-from;
+   if(seen.size>4*standing.length+500){const ids=new Set(standing.map(w=>w.m+w.k+w.p+w.f));for(const id of seen.keys())if(!ids.has(id))seen.delete(id)}
+  }
+  rows=[...over,...chart119.stand(standing,w=>hooks.amount(w.m,w.k,w.p),seen,now)];
  }
+ // The verdicts wait for the trades, so a wall is known to them half a second after it was
+ // put up. It is drawn at once all the same.
+ function placed(key,k,p,q,t){
+  if(q*p<saved.min||saved.off.includes(key))return;
+  early.push({m:key,k,p,q,f:t,t:0,y:null,g:hooks.gap(key),o:false,n:0,e:0,b:0,a:0,c:null,s:[[t,q,0]],v:[],path:[],to:null});joined=0;
+ }
+ // A short one is still shown for a moment, so that one sees what became of it.
  function ended(key,w){
-  const x=mine(key,w);
-  if(x.t-x.f>=60000||x.b)own.push(x);
+  const x=mine(key,w),short=x.t-x.f<60000&&!x.b;
+  if(!short||x.q*x.p>=saved.min)own.push(short?{...x,till:Date.now()+15000}:x);
+  joined=0;
  }
  async function load(){
   const id=++serial;loading=Date.now();
@@ -100,7 +143,7 @@ function initChart119(el,hooks){
  // follow every market. Those both have seen are joined.
  async function past(){
   asked=Date.now();
-  try{const x=await hooks.history?.();if(x){history=[...x.rows,...x.alive];since=x.since;partly=since!=null&&x.rows.some(w=>w.f<since-60000)}}catch{asked-=240000}
+  try{const x=await hooks.history?.();if(x){history=[...x.rows,...x.alive];joined=0;since=x.since;partly=since!=null&&x.rows.some(w=>w.f<since-60000)}}catch{asked-=240000}
   soon();
  }
  // The price on the axis is the one of Binance spot. The others stand a little above or
@@ -120,7 +163,10 @@ function initChart119(el,hooks){
  const thick=v=>Math.max(2,Math.min(11,1.3*Math.sqrt(v/1e6)+.8));
  function draw(){
   if(unseen())return;
-  drawn=Date.now();live();status();
+  const begun=performance.now();
+  drawn=Date.now();live();status();paint();cost=.8*cost+.2*(performance.now()-begun);
+ }
+ function paint(){
   const v=view(),ratio=Math.min(3,globalThis.devicePixelRatio||1);
   if(!v||!v.w)return;
   if(canvas.width!==Math.round(v.w*ratio)||canvas.height!==Math.round(v.h*ratio)){canvas.width=Math.round(v.w*ratio);canvas.height=Math.round(v.h*ratio)}
@@ -166,12 +212,14 @@ function initChart119(el,hooks){
   hit=find();
   const family=hit&&(hit.w.c??hit.w),lit=p=>!hit||p===hit||family===p.w.c;
   g.save();g.beginPath();g.rect(0,0,v.edge,bottom);g.clip();
-  // Where a wall that moved went on.
+  // Where a wall that stepped back went on, at the moment it did. Part of the old one may
+  // have stayed for longer.
   for(const p of places){
-   if(!p.w.to)continue;
+   const x=p.w.to?v.x(p.w.to[1]):-1;
+   if(x<0)continue;
    const q=places.find(q=>q.w.m===p.w.m&&q.w.k===p.w.k&&q.w.p===p.w.to[0]&&Math.abs(q.w.f-p.w.to[1])<2000);
-   if(!q)continue;
-   g.globalAlpha=lit(p)?1:.18;g.strokeStyle=hue(p.w.m);g.lineWidth=1.5;g.setLineDash([2,2]);g.beginPath();g.moveTo(p.x1,p.y);g.lineTo(q.x0,q.y);g.stroke();g.setLineDash([]);
+   if(!q||!(q.w.b&&!q.w.a)&&!(hit&&lit(p)))continue;
+   g.globalAlpha=lit(p)?1:.18;g.strokeStyle=hue(p.w.m);g.lineWidth=1.5;g.setLineDash([2,2]);g.beginPath();g.moveTo(x,p.y);g.lineTo(x,q.y);g.stroke();g.setLineDash([]);
   }
   for(const p of places)band(g,c,v,p,lit(p));
   labels(g,c,v,places.filter(p=>!p.w.t&&!shift),lit);
@@ -192,27 +240,30 @@ function initChart119(el,hooks){
  const MINUTE=60000;
  function band(g,c,v,p,on){
   const {w,y}=p,colour=hue(w.m);
-  g.globalAlpha=!on?.18:w.t?.5:1;g.fillStyle=colour;
-  // As thick as the wall was at the time.
-  w.s.forEach((s,i)=>{
-   const a=Math.max(p.x0,v.x(s[0])),b=i+1<w.s.length?v.x(w.s[i+1][0]):p.x1,h=thick(s[1]*w.p);
+  g.globalAlpha=!on?.12:w.t&&!w.new?hit===p?.7:w.y==='lost'?.2:FADED:1;g.fillStyle=colour;
+  // Just put up: thin and dotted until it has stood for as long as was asked for.
+  if(w.new)for(let x=p.x0;x<p.x1;x+=5)g.fillRect(x,y-1,Math.min(2.5,p.x1-x),2);
+  // As thick as the wall was at the time, and as it is now.
+  else w.s.forEach((s,i)=>{
+   const end=i+1===w.s.length,a=Math.max(p.x0,v.x(s[0])),b=end?p.x1:v.x(w.s[i+1][0]),h=thick((end&&w.l||s[1])*w.p);
    if(b<=a)return;
    if(w.m.startsWith('perp'))for(let x=a;x<b;x+=7)g.fillRect(x,y-h/2,Math.min(5,b-x),h);
    else g.fillRect(a,y-h/2,b-a,h);
   });
-  if(on)g.globalAlpha=w.t?.75:1;
+  if(on)g.globalAlpha=w.t&&!w.new?hit===p?1:w.y==='eaten'?.8:.55:1;
   // The price came close.
   g.fillStyle=c.ink;
   for(const t of w.v){const x=v.x(t);if(x>=0)g.fillRect(x-.75,y-6,1.5,12)}
-  // A large part went at once: it was taken away, or trades took it.
-  for(const [t,,kind] of w.s)if(kind&&t!==w.t){
+  // A large part went at once: it was taken away, or trades took it. Of a wall that is
+  // gone only what became of it in the end is shown, until it is pointed at.
+  if(!w.t||hit?.w===w)for(const [t,,kind] of w.s)if(kind&&t!==w.t){
    const x=v.x(t);if(x<0)continue;
    g.beginPath();g.moveTo(x-4.5,y-11);g.lineTo(x+4.5,y-11);g.lineTo(x,y-4);g.closePath();
    if(kind===2){g.fillStyle=colour;g.fill()}else{g.fillStyle=c.ground;g.fill();g.strokeStyle=colour;g.lineWidth=1.4;g.stroke()}
   }
   if(w.t&&w.y!=='lost'&&p.x1<=v.edge){
-   g.beginPath();g.arc(p.x1,y,4.5,0,7);
-   g.fillStyle=w.y==='eaten'?colour:c.ground;g.fill();g.strokeStyle=w.y==='eaten'?c.ground:colour;g.lineWidth=w.y==='eaten'?1:1.8;g.stroke();
+   g.beginPath();g.arc(p.x1,y,w.y==='eaten'||w.new||hit===p?4.5:3.2,0,7);
+   g.fillStyle=w.y==='eaten'?colour:c.ground;g.fill();g.strokeStyle=w.y==='eaten'?c.ground:w.y?colour:c.soft;g.lineWidth=w.y==='eaten'?1:1.8;g.stroke();
   }
   // How often it has stepped back, next to where it stands now.
   if(w.b&&!w.a&&!w.to){
@@ -225,9 +276,9 @@ function initChart119(el,hooks){
  // What still stands is named at the end of its line, the largest first.
  function labels(g,c,v,live,lit){
   const used=[];g.textAlign='left';
-  for(const p of [...live].reverse()){
+  for(const p of [...live.filter(p=>p.w.new),...live.filter(p=>!p.w.new)].reverse()){
    if(used.some(y=>Math.abs(y-p.y)<15)||used.length>=24)continue;
-   used.push(p.y);g.globalAlpha=lit(p)?1:.3;g.fillStyle=c.ink;g.fillText(wan(p.w.s.at(-1)[1]*p.w.p),Math.min(p.x1+5,v.edge-62),p.y+.5);
+   used.push(p.y);g.globalAlpha=lit(p)?1:.3;g.fillStyle=p.w.new?c.soft:c.ink;g.fillText(wan(left(p.w)*p.w.p),Math.min(p.x1+5,v.edge-62),p.y+.5);
   }
   g.globalAlpha=1;
  }
@@ -249,18 +300,20 @@ function initChart119(el,hooks){
   let best=null;for(const p of places)if(away(p)<=9&&(!best||away(p)<away(best)))best=p;
   return best;
  }
- const span=hooks.span,ends={eaten:'被成交吃掉',pulled:'撤走，没有成交对应',moved:'换价重挂',lost:'后来看不到了'};
+ const span=hooks.span,left=w=>w.l??w.s.at(-1)[1],ends={eaten:'被成交吃掉',pulled:'撤走，没有成交对应',moved:'换价重挂',lost:'后来看不到了'};
  function words(w,now){
-  const out=[name(w.m)+'　'+(w.k?'卖单 ':'买单 ')+price(w.p)],size=w.s.at(-1)[1];
+  const out=[name(w.m)+'　'+(w.k?'卖单 ':'买单 ')+price(w.p)],size=left(w);
   const off=at(w)-w.p;if(Math.abs(off)>=5)out.push('对齐到 Binance 现货价，画在 '+num(at(w)));
-  out.push('最多 '+wan(usd(w))+'美元（'+num(w.q,1)+' BTC）'+(!w.t&&size<.95*w.q?'，还剩 '+wan(size*w.p):''));
+  if(!w.t)out.push('现在 '+wan(size*w.p)+'美元（'+num(size,1)+' BTC）'+(size<.95*w.q?'，最多时 '+wan(usd(w)):''));
+  else out.push('最多 '+wan(usd(w))+'美元（'+num(w.q,1)+' BTC）');
+  if(!w.t&&w.l==null&&w.at)out.push('离现价远，本页还没读到，'+clock(w.at,11,16)+' 的记录里还在');
   out.push(clock(w.f,5,16)+(w.o?' 之前':'')+' 挂出，'+(w.t?clock(w.t,11,16)+' 结束，':'还在，')+'挂了'+(w.o?'至少 ':' ')+span(Math.max(1000,(w.t||now)-w.f)));
   if(w.n)out.push('价格靠近过 '+w.n+' 次');
   if(w.e*w.p>=1e4)out.push('成交吃掉约 '+wan(w.e*w.p)+'美元');
   for(const s of w.s.filter(s=>s[2]&&s[0]!==w.t).slice(-2))out.push(clock(s[0],11,16)+' 突然少了一块，剩 '+wan(s[1]*w.p)+(s[2]===1?'（撤的）':'（成交的）'));
-  if(w.b&&!w.a)out.push('后撤 '+w.b+' 次：'+[...w.path.slice(-5).map(x=>price(x[1])),price(w.p)].join(' → '));
+  if(w.b&&!w.a)out.push('后撤 '+w.b+' 次：'+route(w));
   if(w.a&&w.path.length>1)out.push('来回换过至少 '+w.path.length+' 次价，像跟着价格走的程序');
-  if(w.t)out.push('结果：'+ends[w.y]+(w.y==='moved'&&w.to?'到 '+price(w.to[0]):''));
+  if(w.t)out.push(w.y===null?'刚没了，正在核对是撤走还是成交':'结果：'+ends[w.y]+(w.y==='moved'&&w.to?'到 '+price(w.to[0]):''));
   return out;
  }
  function tell(v){
@@ -271,6 +324,9 @@ function initChart119(el,hooks){
   const w=tip.offsetWidth,h=tip.offsetHeight;
   tip.style.left=(mouse.x+w+22>v.edge?mouse.x-w-14:mouse.x+14)+'px';tip.style.top=Math.max(4,Math.min(v.h-h-4,mouse.y-h/2))+'px';
  }
+ // Every price it stepped back to. One that ran on within seconds has more prices than
+ // steps, then the first and the last say it.
+ const route=w=>(w.path.length>w.b?[w.path[0][1],w.p]:[...w.path.slice(-5).map(x=>x[1]),w.p]).map(price).join(' → ');
  // The walls that stepped back, newest first.
  let listed='';
  function recent(){
@@ -283,8 +339,8 @@ function initChart119(el,hooks){
   for(const w of a){
    const li=make(list,'li');
    make(li,'time',clock(w.f,5,16));make(li,'b',(w.k?'卖墙往上挪 ':'买墙往下挪 ')+w.b+' 次',w.k?'o112-down':'o112-up');
-   make(li,'span',name(w.m));make(li,'span',wan(usd(w))+'美元');make(li,'span',[...w.path.slice(-5).map(x=>price(x[1])),price(w.p)].join(' → '));
-   make(li,'small',w.t?ends[w.y]:'现在还在');
+   make(li,'span',name(w.m));make(li,'span',wan(usd(w))+'美元');make(li,'span',route(w));
+   make(li,'small',w.t?ends[w.y]??'刚没了':'现在还在');
   }
  }
  function status(){
@@ -292,11 +348,12 @@ function initChart119(el,hooks){
   if(!data.length)text=failed?'K 线暂时读不到，正在重试。':'正在读 K 线…';
   else if(failed)text='K 线更新中断，正在重试。';
   if(note.was!==text)note.textContent=note.was=text;
+  const look=saved.off+'|'+dark();if(chips.was===look)return;chips.was=look;
   for(const b of chips.children){const off=saved.off.includes(b.dataset.key);b.setAttribute('aria-pressed',String(!off));b.firstChild.style.color=hue(b.dataset.key)}
  }
  function soon(){
   if(due||unseen())return;
-  due=setTimeout(()=>requestAnimationFrame(()=>{due=null;draw()}),Math.max(0,drawn+250-Date.now()));
+  due=setTimeout(()=>requestAnimationFrame(()=>{due=null;draw()}),Math.max(0,drawn+Math.max(small?.matches?100:50,4*cost)-Date.now()));
  }
  const now=()=>{if(!unseen())requestAnimationFrame(draw)};
  for(const b of el('c119Steps').children){
@@ -318,16 +375,21 @@ function initChart119(el,hooks){
  canvas.onpointerup=canvas.onpointercancel=()=>{drag=null};
  canvas.onpointerleave=()=>{if(!drag){mouse=null;now()}};
  canvas.ondblclick=()=>{shift=0;saved.bars=180;keep();now()};
- canvas.addEventListener('wheel',e=>{if(!e.deltaY)return;e.preventDefault();saved.bars=Math.round(Math.max(40,Math.min(700,saved.bars*(e.deltaY>0?1.12:1/1.12))));shift=Math.min(shift,Math.max(0,data.length-saved.bars));keep();now()},{passive:false});
+ // Whoever scrolls down the page and comes past here goes on scrolling.
+ let passing=0;document.addEventListener('scroll',()=>{passing=Date.now()},{passive:true});
+ canvas.addEventListener('wheel',e=>{if(!e.deltaY||Date.now()-passing<400)return;e.preventDefault();saved.bars=Math.round(Math.max(40,Math.min(700,saved.bars*(e.deltaY>0?1.12:1/1.12))));shift=Math.min(shift,Math.max(0,data.length-saved.bars));keep();now()},{passive:false});
  new ResizeObserver(now).observe(area);
  globalThis.theme115?.on(now);
- return {ended,changed:soon,
+ return {ended,placed,changed:soon,
+  // Those it draws, and the one the price is taken from.
+  markets:()=>['spot:binance',...markets.filter(k=>!saved.off.includes(k)&&k!=='spot:binance')],
   trade(p,t){if(data.length&&active){chart119.touch(data,tick(),p,t);soon()}},
   show(on){
    active=on;box.hidden=!on;clearInterval(timer);
    if(!on)return;
    if(!data.length||Date.now()-fresh>60000)void load();
-   void past();draw();
+   if(Date.now()-asked>60000)void past();
+   draw();
    timer=setInterval(()=>{
     if(unseen())return;
     // The exchange's own candles correct what the trades have drawn.
