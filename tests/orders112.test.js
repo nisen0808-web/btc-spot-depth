@@ -7,15 +7,15 @@ const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8');
 const page=read('index.html'),names=[...page.matchAll(/<script defer src="\.\/(js\/\w+\.js)\?v=\d+"/g)].map(m=>m[1]);
 const load=(files,extra={})=>{
  const c=vm.createContext({URL,TextDecoder,AbortController,AbortSignal,setTimeout,clearTimeout,...extra});
- vm.runInContext(files.map(read).join('\n')+'\nglobalThis.out={walls112,feeds112,hedge112,book112,whales112,records113}',c);
+ vm.runInContext(files.map(read).join('\n')+'\nglobalThis.out={walls112,feeds112,hedge112,book112,whales112,records113,bands119,chart119}',c);
  return c.out;
 };
-const parts=names.slice(0,10),{feeds112,hedge112,book112}=load(parts);
+const parts=names.slice(0,names.indexOf('js/orders112.js')),{feeds112,hedge112,book112}=load(parts);
 const hidden=eval(read('js/orders112.js').match(/const hidden=(\[[^\]]*\])/)[1]);
 const service='https://btc-spot-minute-sg-0qlf.onrender.com';
 
 test('the page loads its scripts in the order they need each other',()=>{
- assert.deepEqual(names,['walls112','feeds112','hedge112','book112','past116','shot116','live115','whales112','owners112','records113','orders112','minute90','fast86'].map(n=>'js/'+n+'.js'));
+ assert.deepEqual(names,['walls112','bands119','feeds112','hedge112','book112','past116','shot116','live115','whales112','owners112','records113','chart119','orders112','minute90','fast86'].map(n=>'js/'+n+'.js'));
 });
 
 test('the page may reach the exchanges it shows, three public routes and the comments',()=>{
@@ -37,14 +37,14 @@ test('no private address, key, owner route or AI call is published',()=>{
   for(const bad of [/chatgpt\.site/i,/\/analysis\//,/anthropic|openai/i,/AI_KEY|SPOT_READ|OWNER_EMAIL|authorization|bearer/i,/0x[0-9a-f]{6,}/i])
    assert.doesNotMatch(text,bad,name);
   for(const [url] of text.matchAll(/https:\/\/[\w-]+\.onrender\.com[^\s;'"?`]*/g))
-   assert.match(url,/^https:\/\/btc-spot-minute-sg-0qlf\.onrender\.com\/public-(minute|ten|orders)\/(latest|perps)?$/,name);
+   assert.match(url,/^https:\/\/btc-spot-minute-sg-0qlf\.onrender\.com\/public-(minute|ten|orders)\/(latest|perps|walls)?$/,name);
  }
 });
 
 test('every element the scripts look up is on the page, once',()=>{
  const ids=[...page.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
  assert.equal(new Set(ids).size,ids.length);
- for(const name of ['js/book112.js','js/orders112.js','js/page113.js','js/main.js'])
+ for(const name of ['js/book112.js','js/orders112.js','js/chart119.js','js/page113.js','js/main.js'])
   for(const [,id] of read(name).matchAll(/\bel\('(\w+)'\)/g))assert.ok(ids.includes(id),name+' '+id);
  for(const [,id] of page.matchAll(/href="#([^"]+)"/g))assert.ok(ids.includes(id),'#'+id);
  assert.doesNotMatch(page,/ style="| on\w+="|<style/); // the policy would drop them
@@ -235,4 +235,19 @@ test('the picture names the markets that are missing and says nothing of an AI',
  for(const t of ['2026-12-26 05:30:07 GMT+8','Kraken','没算入：Upbit','合约没连上：Bybit','一所现货挂单，每档 500 美元','和 1 分钟前比','50,500–51,000','50.0','买卖均衡','+5.0','卖单合计','150.00 万','$50,500–52,000','卖 50,400','1,300 万美元','+0.78%','未考验 · ≥ 6 分钟','买盘占比','51%','−843 万','下方没有机器单以外的大单','@PhyrexNi'])assert.ok(said.includes(t),t+' in '+said.join('|'));
  assert.ok(!said.some(t=>/AI|当前总结|NaN|undefined/.test(t)));
  assert.match(read('index.html'),/id="s116Png"/);
+});
+
+test('the walls of the service are taken field by field, and the chart moves them to the price of Binance spot',()=>{
+ const {bands119,chart119}=load(parts),plain=x=>JSON.parse(JSON.stringify(x));
+ const wall={m:'spot:coinbase',k:0,p:48900,q:40,f:now-9e5,t:now-3e5,y:'moved',g:.0002,o:0,n:2,e:0,b:1,a:0,c:'1799999100000b48950',s:[[now-9e5,40,0]],v:[now-4e5],path:[[now-9e5,48950]],to:[48880,now-3e5]};
+ const answer={version:119,now,since:now-864e5,markets:['spot:coinbase'],rows:[wall],alive:[]};
+ const good=plain(bands119.copy(answer,now));
+ assert.equal(good.rows[0].y,'moved');assert.deepEqual(good.rows[0].to,[48880,now-3e5]);
+ assert.deepEqual(plain(bands119.copy({...answer,rows:[{...wall,html:'<b>'}]},now)),good);
+ // A row that is not what it should be is left out, another version is refused.
+ for(const bad of [{p:'48900'},{m:'spot:other'},{y:'sure'},{s:[]}])assert.equal(bands119.copy({...answer,rows:[{...wall,...bad},wall]},now).rows.length,1);
+ assert.throws(()=>bands119.copy({...answer,version:118},now));
+ assert.equal(chart119.pick(good.rows,{min:1e6,life:6e5,off:[]},now).length,1);
+ assert.equal(chart119.pick(good.rows,{min:1e6,life:6e5,off:['spot:coinbase']},now).length,0);
+ assert.match(page,/id="c119Canvas"/);
 });
