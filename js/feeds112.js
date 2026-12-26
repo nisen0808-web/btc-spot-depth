@@ -201,7 +201,7 @@ function screen(limit,span){
    range=[Math.min(...book[0].keys()),Math.max(...book[1].keys())];empty=[new Set(),new Set()];
   },
   depth(bids,asks){
-   for(const [k,rows] of [bids,asks].entries())for(const [p,q] of rows)if(q)book[k].set(p,q);else{
+   for(const [k,rows] of [bids,asks].entries())for(const [p,q] of rows)if(q){book[k].set(p,q);empty[k].delete(p)}else{
     book[k].delete(p);
     if(!limit&&(p<range[0]||p>range[1])){empty[k].add(p);if(empty[k].size>20000)empty[k].delete(empty[k].values().next().value)}
    }
