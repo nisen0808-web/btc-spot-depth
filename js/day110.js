@@ -1,14 +1,16 @@
-import {SLOT,HOUR,num,usd,date,hour,local,sampling} from './format.js?v=124';
-import {strength,pressureZone} from './metrics.js?v=124';
-import {fetchBatch,mergeBatch} from './data.js?v=124';
+import {SLOT,HOUR,num,usd,date,hour,local,sampling} from './format.js?v=125';
+import {strength,pressureZone} from './metrics.js?v=125';
+import {fetchBatch,fetchDay,mergeBatch} from './data.js?v=125';
 
 // A fixed look at the latest 24 hours for first-time readers. It ignores the
 // replayed period and the chosen comparison, and leaves out what it can't show.
 // The latest figures are minute snapshots. Ten-minute means are enough for the
-// day behind them, an eighth of the download.
+// day behind them, and both come in short: only the latest minute has its book.
 const FONT='Arial,"Microsoft YaHei","PingFang SC",sans-serif';
 const DAY=24*HOUR,SLACK=600,EXPECTED=36,RADIUS=.01;
 const median=a=>{const s=[...a].sort((x,y)=>x-y),k=s.length>>1;return s.length%2?s[k]:(s[k-1]+s[k])/2};
+
+const near=r=>r.near??strength(r),short=r=>({t:r.t,mid:r.mid,near:near(r)});
 
 function change(from,to){return {from,to,delta:to-from,pct:100*(to-from)/from}}
 
@@ -39,7 +41,7 @@ function liquidations(minutes,end){
 // One minute swings too much, so compare the last hour with the whole day.
 // Shares over a narrower band aren't comparable, so only full 1% minutes count.
 function balance(rows,end,step,past=rows,wide=step){
- const scores=(list,from)=>list.filter(r=>r.t>=from&&r.t<end).map(r=>strength(r)).filter(s=>s.score!=null&&Math.abs(s.span-RADIUS)<=1e-8).map(s=>s.score);
+ const scores=(list,from)=>list.filter(r=>r.t>=from&&r.t<end).map(near).filter(s=>s.score!=null&&Math.abs(s.span-RADIUS)<=1e-8).map(s=>s.score);
  const day=scores(past,end-DAY),recent=scores(rows,end-HOUR);
  if(day.length<DAY/wide/2||recent.length<HOUR/step/2)return null;
  return {now:median(recent),day:median(day)};
@@ -167,9 +169,15 @@ export function renderDay(cfg){
 // over once somebody opens that tab.
 export function startDay(){
  const note=document.getElementById('dayTime');
- let recent=null,past=null,perps=null,timer,busy=false;
+ let day=null,perps=null,timer,busy=false;
  function draw(){
-  if(recent&&past)renderDay({rows:recent.rows,lows:recent.lows,past:past.rows,minutes:perps?.minutes,failed:perps?.failed});
+  if(day)renderDay({rows:day.rows,lows:day.lows,past:day.past,minutes:perps?.minutes,failed:perps?.failed});
+ }
+ // Minutes that follow. The last of them is the one that is shown in full.
+ function add(rows,batch){
+  if(!batch.rows.length)return {};
+  const {rows:next,lows}=mergeBatch(null,batch),from=next[0].t;
+  return {rows:[...rows.filter(r=>r.t<from).map(short),...next.slice(0,-1).map(short),next.at(-1)],lows};
  }
  async function read(){
   if(document.hidden||busy)return;
@@ -177,14 +185,16 @@ export function startDay(){
   let wait=30000;
   try{
    const now=Date.now()/1000;
-   const [near,far]=await Promise.all([
-    !recent||now-recent.end>=3600?fetchBatch(60,'?count=60'):now-recent.end>=60?fetchBatch(60,'?after='+recent.end*1000):null,
-    !past||now-past.end>=600+45?fetchBatch(600,'?count=144'):null]);
-   if(near&&!(near.end<=recent?.end))recent=mergeBatch(near.start>recent?.end?null:recent,near);
-   if(far)past=far;
+   if(!day||now-day.end>=3600||now-day.pastEnd>=600+45){
+    const {last,...next}=await fetchDay();
+    if(!(next.end<day?.end))day={...next,...add(next.rows,last)};
+   }else if(now-day.end>=60){
+    const batch=await fetchBatch(60,'?after='+day.end*1000);
+    if(batch.end>day.end)day={...day,end:batch.end,...add(day.rows,batch)};
+   }
    draw();
-   wait=Math.max(15000,(recent.end+64)*1000-Date.now());
-  }catch{if(!recent||!past)note.textContent='近 24 小时概况暂时读不到，稍后自动重试。'}
+   wait=Math.max(15000,(day.end+64)*1000-Date.now());
+  }catch{if(!day)note.textContent='近 24 小时概况暂时读不到，稍后自动重试。'}
   busy=false;timer=setTimeout(read,wait);
  }
  read();

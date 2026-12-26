@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {quiet} from './pack125.js';
 import vm from 'node:vm';
 import {aggregate106,locate106,requestedMinute106,merge106,createLink106} from '../js/link106.js';
 
@@ -237,6 +238,7 @@ test('real dashboard keeps custom ranges, original minute and comparison on reso
  t.after(()=>{for(const k of Object.keys(env))delete globalThis[k]});
  t.mock.method(Date,'now',()=>end+15000);
  t.mock.method(globalThis,'fetch',async url=>{
+  if(url.includes('?hour='))return Response.json(quiet(url));
   const interval=url.includes('public-ten')?600000:60000;
   const start=end-1800000;
   const rows=Array.from({length:1800000/interval},(_,i)=>[
@@ -246,7 +248,7 @@ test('real dashboard keeps custom ranges, original minute and comparison on reso
   ]);
   return Response.json({version:1,interval,step:500,start,end,rows,venues:['binance','coinbase','okx','bybit','kraken','upbit']});
  });
- await import('../js/main.js?v=124');
+ await import('../js/main.js?v=125');
  await settle();
  assert.match(get('status').textContent,/1 分钟快照/);
  get('time').value='17';get('time').oninput();

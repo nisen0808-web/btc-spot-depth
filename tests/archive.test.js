@@ -4,8 +4,9 @@ import { loadSnapshot, parseBatch, mergeBatch, nextBatch } from '../js/data.js';
 import { SLOT, VENUES, rangeLabel, spanLabel } from '../js/format.js';
 import { stats, rankValue, samePriceChange, depthRanks, strength, pressureZone } from '../js/metrics.js';
 import { readFileSync } from 'node:fs';
-import { setSlot, rangeLabel as slotLabel } from '../js/format.js?v=124';
+import { setSlot, rangeLabel as slotLabel } from '../js/format.js?v=125';
 import { bookModel } from '../js/book-model.js';
+import { pack, quiet } from './pack125.js';
 
 const MS = 600000;
 const start = Date.UTC(2024, 0, 1, 15, 50);
@@ -216,11 +217,39 @@ test('minute timeline preserves gaps and wall duration, uses the exact 24h basel
   assert.equal(later.target-later.rows[0].t,86400);
 });
 
+test('a day of minutes is the last hour and closed hours by column, and nothing is lost',async t=>{
+  const q=minutes(Array(1441).fill(1)),end=q.end;
+  q.rows.forEach((r,i)=>{
+    if(i%97===5){r[1]=0;r[2]=r[3]=null;return}
+    r[3]=r[3].map(([mid,lo,hi,levels,near],k)=>[mid+i/4,lo+10*(i%3),hi,
+      [...levels.map(([p,b,a])=>[p,b&&Math.round((b+i*.07)*100)/100,a]),...(i%9?[]:[[41000,0,12345678.9]])].filter(l=>k||i%4||l[0]!==39500),near.map((e,c)=>c===3&&i%7===0?null:e)]);
+    r[2]=[.01,r[3].map(m=>m[4][1].slice(1))];
+  });
+  t.mock.method(Date,'now',()=>end+5000);
+  const calls=[];
+  let broken=null;
+  t.mock.method(globalThis,'fetch',async(url,opts)=>{
+    const hour=Number(new URL(url).searchParams.get('hour'));
+    calls.push([url,opts.cache]);
+    if(!hour)return Response.json({...q,start:end-60*minute,rows:q.rows.slice(-60)});
+    if(hour===broken)return new Response('{}',{status:503});
+    const rows=Array.from({length:60},(_,i)=>q.rows[(hour-q.start)/minute+i]??[hour+i*minute,0,null,null]);
+    return Response.json(pack({...q,start:hour,end:hour+60*minute,rows}));
+  });
+  assert.deepEqual(await loadSnapshot(60),mergeBatch(null,parseBatch(q,60)));
+  assert.deepEqual(calls[0],[minuteEndpoint+'?count=60','no-store']);
+  // 15:50 to 15:51 the next day. Whole hours, kept by the browser because they don't change.
+  assert.equal(calls.length,25);assert.ok(calls.slice(1).every(c=>c[1]==='default'));
+  assert.equal(calls[1][0],minuteEndpoint+'?hour='+(start-50*minute));
+  broken=start+10*minute;await assert.rejects(loadSnapshot(60),'never a day with a silent hole');
+});
+
 test('minute refresh, temporary ten-minute fallback, switch back, and offline retention',async t=>{
   t.mock.method(Date,'now',()=>start+10*minute+5000);
   const replies=[null,batch(),minutes(Array(10).fill(1)),null,minutes([1],start+10*minute),batch()];
   const calls=[];
   t.mock.method(globalThis,'fetch',async (url,opts)=>{
+    if(url.includes('?hour='))return Response.json(quiet(url));
     calls.push(url);
     assert.equal(opts.credentials,'omit');
     const data=replies.shift();
@@ -365,6 +394,6 @@ test('minute refresh, temporary ten-minute fallback, switch back, and offline re
   assert.equal(exports.length,2);
   assert.ok(labels.some(text=>text.includes('10 分钟均值')));
   assert.ok(labels.every(text=>!text.includes('1 分钟快照')));
-  assert.deepEqual(calls,[minuteEndpoint+'?count=1441',endpoint,minuteEndpoint+'?count=1441',
+  assert.deepEqual(calls,[minuteEndpoint+'?count=60',endpoint,minuteEndpoint+'?count=60',
     ...Array(2).fill(minuteEndpoint+'?after='+(start+10*minute)),endpoint]);
 });
