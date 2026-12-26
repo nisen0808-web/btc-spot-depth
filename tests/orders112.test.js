@@ -249,7 +249,7 @@ test('the walls of the service are taken field by field, and the chart moves the
  assert.throws(()=>bands119.copy({...answer,version:118},now));
  assert.equal(chart119.pick(good.rows,{min:1e6,life:6e5,off:[]},now).length,1);
  assert.equal(chart119.pick(good.rows,{min:1e6,life:6e5,off:['spot:coinbase']},now).length,0);
- assert.match(page,/id="c119Canvas"/);
+ assert.match(page,/id="c119Canvas"/);assert.match(page,/<div id="c119Back" hidden>/);assert.match(page,/id="c119Gone"/);
  // Binance alone and two million up to begin with, afterwards as it was chosen.
  const keys=['spot:binance','spot:coinbase','perp:binance','perp:okx'],first=plain(chart119.settings(null,keys));
  assert.deepEqual([first.min,first.off],[2e6,['spot:coinbase','perp:okx']]);

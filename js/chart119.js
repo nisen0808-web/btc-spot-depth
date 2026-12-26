@@ -4,6 +4,7 @@
 // opened comes from the collector. Nothing is filled in where nobody was watching.
 // How much stands at a price is asked of the live book every time it is drawn.
 const chart119=(()=>{
+const FRESH=15000;               // ms that a wall which is gone is shown in any case
 const MIN=60000,STEPS={m1:MIN,m5:5*MIN,m15:15*MIN,h1:60*MIN,h4:240*MIN};
 const NAMES={m1:'1m',m5:'5m',m15:'15m',h1:'1h',h4:'4h'};
 const usd=w=>w.q*w.p;
@@ -55,13 +56,16 @@ function stand(rows,amount,seen,now){
 }
 // Walls that moved belong together. A short stop on the way counts as long as all of
 // them together, so one that keeps stepping back is not lost for being restless.
-// Those that have not stood for long enough yet carry new.
-function pick(rows,{min,life,off=[]},now){
+// Those that have not stood for long enough yet carry new. What was simply taken off is
+// left out after a moment unless gone is set: what stands, what was eaten and what
+// stepped back is what the picture is about.
+function pick(rows,{min,life,off=[],gone=false},now){
  const span=new Map();
  for(const w of rows)if(w.c&&!w.a){const s=span.get(w.c)??[Infinity,0,0];span.set(w.c,[Math.min(s[0],w.f),Math.max(s[1],w.t||now),Math.max(s[2],w.b)])}
  return rows.flatMap(w=>{
   if(usd(w)<min||off.includes(w.m))return [];
   const s=w.b||w.c&&!w.a&&span.get(w.c)?.[2]?span.get(w.c):null;
+  if(!gone&&w.t&&now-w.t>FRESH&&w.y!=='eaten'&&!(s&&!w.a))return [];
   if((s?s[1]-s[0]:(w.t||now)-w.f)>=life)return [w];
   return !w.t||w.y===null||w.till>now?[{...w,new:true}]:[];
  });
@@ -69,19 +73,19 @@ function pick(rows,{min,life,off=[]},now){
 // Binance alone to begin with, and two million up. The rest is a click away. Settings
 // from before that had every market on without anybody having asked for it.
 function settings(text,markets){
- const saved={v:2,step:'m5',min:2e6,life:600000,bars:180,tall:0,off:markets.filter(k=>!k.endsWith(':binance'))};
+ const saved={v:2,step:'m5',min:2e6,life:600000,bars:180,tall:0,gone:false,off:markets.filter(k=>!k.endsWith(':binance'))};
  let x=null;try{x=JSON.parse(text)}catch{}
  for(const k in saved)if(x&&k!=='v'&&typeof x[k]===typeof saved[k]&&(k!=='off'||x.v===2&&Array.isArray(x.off)))saved[k]=x[k];
  if(x&&x.v!==2&&x.min===1e6)saved.min=2e6;
  if(!Object.hasOwn(STEPS,saved.step))saved.step='m5';
  return saved;
 }
-return {STEPS,NAMES,candles,touch,join,stand,pick,settings,usd};
+return {STEPS,NAMES,FRESH,candles,touch,join,stand,pick,settings,usd};
 })();
 
 function initChart119(el,hooks){
- const box=el('c119'),area=el('c119Area'),canvas=el('c119Canvas'),tip=el('c119Tip'),note=el('c119Note'),chips=el('c119Venues'),list=el('c119List');
- const {STEPS,NAMES,usd}=chart119,W0=66,H0=24,EDGE=24,GUTTER=96,FADED=.32;
+ const box=el('c119'),area=el('c119Area'),canvas=el('c119Canvas'),tip=el('c119Tip'),note=el('c119Note'),chips=el('c119Venues'),list=el('c119List'),stepped=el('c119Back'),more=el('c119Gone');
+ const {STEPS,NAMES,FRESH,usd}=chart119,W0=66,H0=24,EDGE=24,GUTTER=96,FADED=.32;
  const markets=Object.keys(feeds112.venues).filter(k=>!feeds112.venues[k].layers);
  const saved=chart119.settings((()=>{try{return localStorage.getItem('chart119')}catch{return null}})(),markets);
  const keep=()=>{try{localStorage.setItem('chart119',JSON.stringify(saved))}catch{}};
@@ -125,7 +129,7 @@ function initChart119(el,hooks){
  // A short one is still shown for a moment, so that one sees what became of it.
  function ended(key,w){
   const x=mine(key,w),short=x.t-x.f<60000&&!x.b;
-  if(!short||x.q*x.p>=saved.min)own.push(short?{...x,till:Date.now()+15000}:x);
+  if(!short||x.q*x.p>=saved.min)own.push(short?{...x,till:Date.now()+FRESH}:x);
   joined=0;
  }
  async function load(){
@@ -333,9 +337,10 @@ function initChart119(el,hooks){
   const now=Date.now(),by=new Map();
   for(const w of rows)if(w.b&&!w.a&&!saved.off.includes(w.m)&&usd(w)>=saved.min){const x=by.get(w.c);if(!x||w.f>x.f)by.set(w.c,w)}
   const a=[...by.values()].sort((x,y)=>y.f-x.f).slice(0,12),key=a.map(w=>w.c+w.b+w.t+(w.t?'':Math.floor((now-w.f)/60000))).join();
-  if(key===listed&&list.children.length)return;
+  // Without any there is nothing to head a list with.
+  stepped.hidden=!a.length;
+  if(key===listed)return;
   listed=key;list.replaceChildren();
-  if(!a.length)return void make(list,'li','还没看到符合门槛的墙在价格靠近时往后挪。','o112-note');
   for(const w of a){
    const li=make(list,'li');
    make(li,'time',clock(w.f,5,16));make(li,'b',(w.k?'卖墙往上挪 ':'买墙往下挪 ')+w.b+' 次',w.k?'o112-down':'o112-up');
@@ -361,6 +366,8 @@ function initChart119(el,hooks){
   b.onclick=()=>{saved.step=b.dataset.step;shift=0;data=[];keep();show();void load()};show();
  }
  for(const [id,key] of [['c119Min','min'],['c119Life','life'],['c119Tall','tall']]){const s=el(id);s.value=String(saved[key]);if(!s.value){s.selectedIndex=0;saved[key]=+s.value}s.onchange=()=>{saved[key]=+s.value;keep();now()}}
+ const title=()=>{more.textContent=saved.gone?'隐藏撤走的旧墙':'显示撤走的旧墙'};
+ more.onclick=()=>{saved.gone=!saved.gone;keep();title();now()};title();
  for(const key of markets){
   const b=make(chips,'button');b.type='button';b.dataset.key=key;make(b,'i',key.startsWith('spot')?'━':'╍');make(b,'span',name(key));
   b.onclick=()=>{saved.off=saved.off.includes(key)?saved.off.filter(k=>k!==key):[...saved.off,key];keep();now()};
