@@ -19,7 +19,7 @@ function start({clock=Date.now}={}){
  function note(day){
   let v=own;
   try{v=clean(JSON.parse(localStorage.getItem(SLOT)))??own}catch{}
-  return v?.born===day?v:keep({day:null,seen:0,stayed:false,...v,id:name(),born:day});
+  return v?.born===day?own=v:keep({day:null,seen:0,stayed:false,...v,id:name(),born:day});
  }
  const post=(body,more)=>fetch(URL,{method:'POST',body:JSON.stringify(body),credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',...more});
  async function tick(){

@@ -52,6 +52,12 @@ test('leaving is told at once, coming back too',async()=>{
  p.hide(false);await p.pass(5);assert.equal(p.sent.length,3);assert.equal(p.sent[2].body.open,false);
 });
 
+test('a browser that was here before says goodbye although no report got through',async()=>{
+ const kept=new Map(),first=open({kept});await first.pass(5);
+ const p=open({kept});p.up=false;await p.pass(5);p.hide(true);
+ assert.deepEqual(p.sent.at(-1).body,{id:first.sent[0].body.id,bye:true});
+});
+
 test('a service that is down is asked once a minute, and the opening is told later',async()=>{
  const p=open();p.up=false;await p.pass(65);p.tab='history';p.hide(true);p.hide(false);await p.pass(30);
  assert.deepEqual(p.sent.filter(x=>!x.body.bye).map(x=>(x.t-p.sent[0].t)/1000),[0,60]);
