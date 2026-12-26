@@ -19,38 +19,38 @@
 <meta name="twitter:title" content="BTC 订单簿与大单 · 实时盘口、历史挂单、合约清算">
 <meta name="twitter:description" content="十个市场的 BTC 现货和合约挂单，行情一到就更新。另有历史挂单和合约清算两个标签，可以按分钟回看。">
 <meta name="twitter:image" content="https://nisen0808-web.github.io/btc-spot-depth/share-card.png">
-<link rel="stylesheet" href="./styles/site.css?v=122">
-<link rel="stylesheet" href="./styles/orders112.css?v=122">
-<link rel="stylesheet" href="./styles/book112.css?v=122">
-<link rel="stylesheet" href="./styles/chart119.css?v=122">
-<link rel="stylesheet" href="./styles/book-lens.css?v=122">
-<link rel="stylesheet" href="./styles/wall-history.css?v=122">
-<link rel="stylesheet" href="./styles/comments.css?v=122">
-<link rel="stylesheet" href="./styles/brief106.css?v=122">
-<link rel="stylesheet" href="./styles/link106.css?v=122">
-<link rel="stylesheet" href="./styles/day110.css?v=122">
-<link rel="stylesheet" href="./styles/fast86.css?v=122">
-<link rel="stylesheet" href="./styles/page113.css?v=122">
-<link rel="stylesheet" href="./styles/night115.css?v=122">
-<link rel="stylesheet" href="./styles/theme115.css?v=122">
-<script src="./js/theme115.js?v=122"></script>
-<script src="./js/tab113.js?v=122"></script>
-<script defer src="./js/walls112.js?v=122"></script>
-<script defer src="./js/bands119.js?v=122"></script>
-<script defer src="./js/feeds112.js?v=122"></script>
-<script defer src="./js/hedge112.js?v=122"></script>
-<script defer src="./js/book112.js?v=122"></script>
-<script defer src="./js/past116.js?v=122"></script>
-<script defer src="./js/shot116.js?v=122"></script>
-<script defer src="./js/live115.js?v=122"></script>
-<script defer src="./js/whales112.js?v=122"></script>
-<script defer src="./js/owners112.js?v=122"></script>
-<script defer src="./js/records113.js?v=122"></script>
-<script defer src="./js/chart119.js?v=122"></script>
-<script defer src="./js/orders112.js?v=122"></script>
-<script defer src="./js/minute90.js?v=122"></script>
-<script defer src="./js/fast86.js?v=122"></script>
-<script type="module" src="./js/page113.js?v=122"></script>
+<link rel="stylesheet" href="./styles/site.css?v=123">
+<link rel="stylesheet" href="./styles/orders112.css?v=123">
+<link rel="stylesheet" href="./styles/book112.css?v=123">
+<link rel="stylesheet" href="./styles/chart119.css?v=123">
+<link rel="stylesheet" href="./styles/book-lens.css?v=123">
+<link rel="stylesheet" href="./styles/wall-history.css?v=123">
+<link rel="stylesheet" href="./styles/comments.css?v=123">
+<link rel="stylesheet" href="./styles/brief106.css?v=123">
+<link rel="stylesheet" href="./styles/link106.css?v=123">
+<link rel="stylesheet" href="./styles/day110.css?v=123">
+<link rel="stylesheet" href="./styles/fast86.css?v=123">
+<link rel="stylesheet" href="./styles/page113.css?v=123">
+<link rel="stylesheet" href="./styles/night115.css?v=123">
+<link rel="stylesheet" href="./styles/theme115.css?v=123">
+<script src="./js/theme115.js?v=123"></script>
+<script src="./js/tab113.js?v=123"></script>
+<script defer src="./js/walls112.js?v=123"></script>
+<script defer src="./js/bands119.js?v=123"></script>
+<script defer src="./js/feeds112.js?v=123"></script>
+<script defer src="./js/hedge112.js?v=123"></script>
+<script defer src="./js/book112.js?v=123"></script>
+<script defer src="./js/past116.js?v=123"></script>
+<script defer src="./js/shot116.js?v=123"></script>
+<script defer src="./js/live115.js?v=123"></script>
+<script defer src="./js/whales112.js?v=123"></script>
+<script defer src="./js/owners112.js?v=123"></script>
+<script defer src="./js/records113.js?v=123"></script>
+<script defer src="./js/chart119.js?v=123"></script>
+<script defer src="./js/orders112.js?v=123"></script>
+<script defer src="./js/minute90.js?v=123"></script>
+<script defer src="./js/fast86.js?v=123"></script>
+<script type="module" src="./js/page113.js?v=123"></script>
 </head>
 <body id="page113">
 <header>
@@ -124,13 +124,14 @@
    <label class="b112-options">至少 <select id="c119Min"><option value="500000">50 万美元</option><option value="1000000">100 万美元</option><option value="2000000">200 万美元</option><option value="5000000">500 万美元</option><option value="10000000">1000 万美元</option></select></label>
    <label class="b112-options">挂满 <select id="c119Life"><option value="60000">1 分钟</option><option value="600000">10 分钟</option><option value="1800000">30 分钟</option><option value="3600000">1 小时</option><option value="14400000">4 小时</option></select></label>
    <label class="b112-options">上下 <select id="c119Tall"><option value="0">自动</option><option value="0.01">1%</option><option value="0.02">2%</option><option value="0.05">5%</option><option value="0.1">10%</option></select></label>
+   <button type="button" id="c119Gone">显示撤走的旧墙</button>
    <span class="o112-note" id="c119Note" role="status"></span>
   </div>
   <div id="c119Venues" role="group" aria-label="选择画出哪些市场的墙"></div>
   <div id="c119Area"><canvas id="c119Canvas" role="img" aria-label="Binance 现货 K 线，横线是各所大单墙从挂出到消失"></canvas><div id="c119Tip" hidden></div></div>
   <p class="o112-note c119-key"><span>横线越粗，单越大</span><span>淡色 已经没了</span><span>细点线 刚挂上，还没挂满时间</span><span>● 被成交吃掉</span><span>○ 撤走</span><span>▽ 突然撤了一大块</span><span>▼ 突然成交一大块</span><span>┃ 价格靠近过</span><span>↓3 往下挪了 3 次</span><span>滚轮缩放，拖动看以前</span></p>
-  <div class="o112-head"><h2>价格靠近就往后挪的墙</h2></div>
-  <ul id="c119List"></ul>
+  <div id="c119Back" hidden><div class="o112-head"><h2>价格靠近就往后挪的墙</h2></div>
+  <ul id="c119List"></ul></div>
  </div>
  <div id="o112Body"></div>
  <section id="whales" aria-labelledby="whalesTitle"><h2 id="whalesTitle">Hyperliquid 地址和持仓</h2>
