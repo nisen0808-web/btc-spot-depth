@@ -297,12 +297,13 @@ function initChart119(el,hooks){
   const y=v.y(k.c);if(y<0||y>bottom)return;
   g.strokeStyle=c.soft;g.lineWidth=1;g.setLineDash([3,3]);g.beginPath();g.moveTo(0,Math.round(y)+.5);g.lineTo(v.edge,Math.round(y)+.5);g.stroke();g.setLineDash([]);
   // Below it how long the candle still runs, or since when Binance has said nothing.
-  const still=quiet('spot:binance');
+  const still=quiet('spot:binance',true);
   plate(g,c,v.edge+2,y,num(k.c,2),still?dark()?'#475469':'#5b6b7f':k.c>=k.o?(dark()?'#2b8f73':'#00745f'):(dark()?'#b04468':'#b61f50'),still?(still>99?'99+':still)+' 秒没更新':remains(k.t+v.step-v.now));
  }
  function plate(g,c,x,y,text,ground,under){g.fillStyle=ground;g.beginPath();g.roundRect(x,y-9,W0-4,under?33:18,3);g.fill();g.fillStyle='#fff';g.textAlign='left';g.fillText(text,x+6,y+.5);if(under)g.fillText(under,x+6,y+15.5)}
- // Whole seconds without a word from an exchange, 0 as long as it is heard.
- const quiet=key=>{const ms=hooks.quiet?.(key)??0;return ms>QUIET?Math.floor(ms/1000):0};
+ // Whole seconds without news of a book, or of either the book or the trades. 0 as long
+ // as there is some.
+ const quiet=(key,either)=>{const ms=hooks.quiet?.(key,either)??0;return ms>QUIET?Math.floor(ms/1000):0};
  function cross(g,c,v,bottom){
   if(mouse.x>v.edge||mouse.y>bottom)return;
   g.strokeStyle=c.soft;g.lineWidth=1;g.beginPath();g.moveTo(Math.round(mouse.x)+.5,0);g.lineTo(Math.round(mouse.x)+.5,bottom);g.moveTo(0,Math.round(mouse.y)+.5);g.lineTo(v.edge,Math.round(mouse.y)+.5);g.stroke();

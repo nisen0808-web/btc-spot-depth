@@ -246,7 +246,7 @@ function feed(key,hooks,options={}){
  // Both copies follow the same updates, each at its own place in the sequence.
  const late={cursor:null,seed:walls.seed,depth:walls.depth,book:()=>walls.levels().book},front=hooks.change&&!v.layers?screen(v.limit,span):null;
  const copies=front?[late,front]:[late],changed=()=>{seen=null;try{hooks.change?.()}catch{}};
- let sockets=[],queue=[],layers={},close=null,deep=0,due=0,opened=0,last=0,spoken=0,errors=0,barred=0,proof=0,abort,stopped=false,asked=false,ticked=0,calm=0,pinged=0,rate=v.krw?0:1,wide=null,seen=null,wideDue=0,wideAt=0,pruned=0,summed=0,far=null,farDue=0,farTries=0,since=null,again=0,centre=0,greeted=false,beside=null;
+ let sockets=[],queue=[],layers={},close=null,deep=0,due=0,opened=0,last=0,spoken=0,traded=0,errors=0,barred=0,proof=0,abort,stopped=false,asked=false,ticked=0,calm=0,pinged=0,rate=v.krw?0:1,wide=null,seen=null,wideDue=0,wideAt=0,pruned=0,summed=0,far=null,farDue=0,farTries=0,since=null,again=0,centre=0,greeted=false,beside=null;
  // The earliest moment an exchange allows another try.
  const allowed=()=>Math.max(barred,opened+(v.pause??0));
  function drop(wait=0){
@@ -438,7 +438,7 @@ function feed(key,hooks,options={}){
   trade(k,p,q,t,only){
    if(!rate)return;
    p/=rate;
-   check(p>100&&p<1e7&&q>0&&q<1e6);
+   check(p>100&&p<1e7&&q>0&&q<1e6);traded=clock();
    if(!only&&(late.cursor||!v.book))walls.trade(k,p,q,t);
    hooks.trade?.(k,p,q,t);
   },
@@ -516,8 +516,9 @@ function feed(key,hooks,options={}){
    if(!seen||!front&&!v.layers||clock()-seen.at>=1000){seen=fresh();if(seen)seen.at=clock()}
    return seen&&{...seen,quiet:clock()-last};
   },
-  // How long the exchange has said nothing at all, null before its first word.
-  quiet:()=>spoken?clock()-spoken:null,
+  // How long the book has stood without a word, null before the first one. Whoever asks
+  // for either wants to know about the trades as well, which come on a line of their own.
+  quiet:either=>{const at=either?Math.max(spoken,traded):spoken;return at?clock()-at:null},
   // The market's second, smaller book, for whoever compares with the snapshots.
   beside:()=>clock()-last<=15000?beside:null,
   // Since when nothing was missed. No exchange sends again what a lost line cost.
