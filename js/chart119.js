@@ -96,9 +96,11 @@ function initChart119(el,hooks){
   }catch{if(id===serial)failed=true}
   soon();
  }
+ // The page keeps its own walls too: the collector leaves out short ones and does not
+ // follow every market. Those both have seen are joined.
  async function past(){
   asked=Date.now();
-  try{const x=await hooks.history?.();if(x){history=[...x.rows,...x.alive];since=x.since;partly=since!=null&&x.rows.some(w=>w.f<since-60000);own=own.filter(w=>w.t>x.now-120000)}}catch{asked-=240000}
+  try{const x=await hooks.history?.();if(x){history=[...x.rows,...x.alive];since=x.since;partly=since!=null&&x.rows.some(w=>w.f<since-60000)}}catch{asked-=240000}
   soon();
  }
  // The price on the axis is the one of Binance spot. The others stand a little above or
