@@ -252,6 +252,7 @@ function initChart119(el,hooks){
   if(w.e*w.p>=1e4)out.push('成交吃掉约 '+wan(w.e*w.p)+'美元');
   for(const s of w.s.filter(s=>s[2]&&s[0]!==w.t).slice(-2))out.push(clock(s[0],11,16)+' 突然少了一块，剩 '+wan(s[1]*w.p)+(s[2]===1?'（撤的）':'（成交的）'));
   if(w.b&&!w.a)out.push('后撤 '+w.b+' 次：'+[...w.path.slice(-5).map(x=>price(x[1])),price(w.p)].join(' → '));
+  if(w.a&&w.path.length>1)out.push('来回换过至少 '+w.path.length+' 次价，像跟着价格走的程序');
   if(w.t)out.push('结果：'+ends[w.y]+(w.y==='moved'&&w.to?'到 '+price(w.to[0]):''));
   return out;
  }
