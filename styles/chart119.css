@@ -1,0 +1,18 @@
+#c119[hidden]{display:none}
+.c119-pick{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin:0 0 8px}
+#c119Venues{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+#c119Venues button{display:flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid #d3dce8;border-radius:6px;background:#fff;color:#24405f;font-size:14px;line-height:1.4}
+#c119Venues button[aria-pressed=false]{color:#7286a0;background:#f4f7fa}
+#c119Venues button[aria-pressed=false] i{opacity:.35}
+#c119Venues i{font-style:normal;font-weight:700}
+#c119Area{position:relative;height:clamp(420px,66vh,760px);border:1px solid #dbe4ed;border-radius:8px;overflow:hidden}
+#c119Canvas{display:block;width:100%;height:100%;cursor:crosshair;touch-action:pan-y}
+#c119Tip{position:absolute;z-index:2;max-width:340px;padding:8px 12px;border:1px solid #cfdae6;border-radius:7px;background:#fff;color:#132d46;box-shadow:0 4px 16px #1b2d4326;font-size:13px;line-height:1.6;pointer-events:none}
+#c119Tip[hidden]{display:none}
+#c119Tip :is(b,span){display:block}
+#c119Tip span{color:#384f69}
+#ordersPane .c119-key{display:flex;flex-wrap:wrap;gap:2px 18px;margin:8px 0 0}
+#c119List{list-style:none;margin:0;padding:0;font-size:14px;line-height:1.6}
+#c119List li{display:flex;flex-wrap:wrap;gap:2px 16px;padding:7px 0;border-bottom:1px solid #e6edf3}
+#c119List :is(time,small){color:#536881;font-size:14px}
+@media(max-width:860px){#c119Area{height:62vh}#c119Venues button{padding:4px 8px;font-size:13px}}

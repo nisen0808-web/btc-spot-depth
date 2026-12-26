@@ -1,12 +1,12 @@
-import { HOUR, SLOT,VENUES,NAMES,spanLabel, local, date, hour, rangeLabel, mark, num, usd, level, amount, total, full } from './format.js?v=119';
-import { stats as rangeStats, band, rankValue, depthRanks, pressureZone, strength, samePriceChange } from './metrics.js?v=119';
-import { createCharts } from './charts.js?v=119';
-import { createLink106, locate106, requestedMinute106 } from './link106.js?v=119';
-import { perps113 } from './perps113.js?v=119';
-import { renderBrief106 } from './brief106.js?v=119';
-import { createLens } from './book-lens.js?v=119';
-import { createWallHistory } from './wall-history.js?v=119';
-import { clock, stamp } from './now115.js?v=119';
+import { HOUR, SLOT,VENUES,NAMES,spanLabel, local, date, hour, rangeLabel, mark, num, usd, level, amount, total, full } from './format.js?v=120';
+import { stats as rangeStats, band, rankValue, depthRanks, pressureZone, strength, samePriceChange } from './metrics.js?v=120';
+import { createCharts } from './charts.js?v=120';
+import { createLink106, locate106, requestedMinute106 } from './link106.js?v=120';
+import { perps113 } from './perps113.js?v=120';
+import { renderBrief106 } from './brief106.js?v=120';
+import { createLens } from './book-lens.js?v=120';
+import { createWallHistory } from './wall-history.js?v=120';
+import { clock, stamp } from './now115.js?v=120';
 
 const theme=globalThis.theme115;
 

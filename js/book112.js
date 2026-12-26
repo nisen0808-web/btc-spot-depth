@@ -148,7 +148,13 @@ function tape(whole){
   force(key,side,p,q,t,now=Date.now()){
    if(now-t<300000&&!(key==='perp:okx'&&forced.some(x=>x.key===key&&x.t===t&&x.side===side&&x.p===p&&x.usd===p*q)))forced.push({key,side,p,usd:p*q,t,seen:now});
   },
-  wall(key,e,now=Date.now()){if(['filled','held','dodged'].includes(e.verdict)&&e.tag!=='machine')walls.push({...e,key,seen:now})},
+  // A wall that went and came back further away is one story, not two.
+  wall(key,e,now=Date.now()){
+   const same=x=>x.key===key&&x.side===e.side&&Math.abs(x.t-e.t)<5000;
+   if(e.verdict==='back')walls=walls.filter(x=>!(same(x)&&x.verdict==='dodged'&&x.price===e.from));
+   else if(!['filled','held','dodged'].includes(e.verdict)||e.tag==='machine'||e.verdict==='dodged'&&walls.some(x=>same(x)&&x.verdict==='back'&&x.from===e.price))return;
+   walls.push({...e,key,seen:now});
+  },
   read(now,min,keep=()=>true){
    flush(now);
    trades=trades.filter(x=>now-x.seen<300000).slice(-5000);
@@ -227,10 +233,16 @@ function initBook112(el,hooks){
  const guests=[],lent=()=>guests.flatMap(g=>g.on?g.keys:[]);
  function begin(key){
   open.set(key,{left:0,...feeds112.feed(key,{change:()=>{soon();for(const g of guests)if(g.on&&g.keys.includes(key))g.changed()},event:e=>{tape.wall(key,e);hooks.event(key,e);soon()},
-   trade:(k,p,q,t)=>{tape.trade(key,k,p,q,t);soon()},force:(side,p,q,t)=>{tape.force(key,side,p,q,t);soon()},
+   trade:(k,p,q,t)=>{tape.trade(key,k,p,q,t);hooks.trade?.(key,p,t);soon()},band:(type,x)=>band(key,type,x),ref:()=>mid('spot:binance'),force:(side,p,q,t)=>{tape.force(key,side,p,q,t);soon()},
    placed:(k,p,q,t)=>finder.add('order',key,k?'sell':'buy',p,q,t)},{span:SPAN+.01,large:hedge112.RULES.order.min,idle:()=>resting()&&!lent().includes(key)})});
   open.get(key).tick();
  }
+ // What bands119 says about the walls of this market.
+ function band(key,type,x){
+  if(type==='move'&&x.back&&bands119.retreats(x.wall))tape.wall(key,{t:x.t,verdict:'back',side:x.k?'sell':'buy',price:x.to,from:x.from,usd:Math.round(x.b*x.to),btc:x.b,n:x.wall.back,tag:null});
+  hooks.band?.(key,type,x);soon();
+ }
+ const mid=key=>open.get(key)?.mid()??null;
  // The page may say that nobody can see the book, because it was scrolled past.
  // The books and verdicts go on then, only the pictures wait.
  const resting=()=>document.hidden||(hooks.away?.()??false);
@@ -270,12 +282,16 @@ function initBook112(el,hooks){
   const rows=[],groups=[],servers=['spot','perp'].map(hooks.server);
   for(const key of enabled()){
    const venue=label(key),r=open.get(key)?.read(40),old=key.endsWith(':binance')?servers[+(group(key)==='perp')]:null;
-   const least=feeds112.venues[key].min/2,now=r&&seen(key)?.layers[0].book;
+   const least=feeds112.venues[key].min/2,now=r&&seen(key)?.layers[0].book,kept=new Map((open.get(key)?.bands()??[]).filter(bands119.retreats).map(b=>[b.p+(b.k?'sell':'buy'),b]));
    for(const w of r?.walls??old?.walls??[]){
     if(w.usd<least||now&&(now[w.side==='sell'?1:0].get(w.price)??0)*w.price<least)continue; // little is left of it
     const x=r&&old?.walls.find(o=>o.side===w.side&&o.price===w.price&&Math.abs(o.btc-w.btc)<=.3*w.btc);
     rows.push({...w,...(x?{since:Math.min(x.since,w.since),old:x.old,eaten:Math.max(x.eaten,w.eaten),held:Math.max(x.held,w.held),moves:Math.max(x.moves,w.moves),
      dodged:Math.max(x.dodged,w.dodged),joint:x.joint||w.joint,group:w.group??x.group,label:better(x.label,w.label)}:{}),venue,key});
+    // One that steps back whenever the price comes is no quoting program, as long as
+    // nothing else says so.
+    const b=kept.get(w.price+w.side),row=rows.at(-1);
+    if(b){row.back=b.back;row.path=b.path.map(s=>s[1]);row.dodged=Math.max(row.dodged,b.back);if(!row.group&&!row.joint)row.label='suspect'}
    }
    for(const g of (r??old)?.groups??[])groups.push({...g,venue});
    // Orders whose address is known say more than any inference. Addresses are only
@@ -482,9 +498,9 @@ function initBook112(el,hooks){
   let text='',tone='',title='';
   if(rows){
    const [a]=rows,[said,t,brief]=hooks.labels[a.label];
-   text='◆ '+num(a.usd/1e4)+' 万 '+(a.hedge?'疑似对冲':a.said??brief??said)+' · '+hooks.span(Date.now()-a.since)+(rows.length>1?' +'+(rows.length-1):'');
+   text='◆ '+num(a.usd/1e4)+' 万 '+(a.hedge?'疑似对冲':a.said??(a.back?'后撤 '+a.back+' 次':brief??said))+' · '+hooks.span(Date.now()-a.since)+(rows.length>1?' +'+(rows.length-1):'');
    tone=a.label==='machine'?'machine':t;
-   title=rows.map(x=>x.venue+' '+num(x.price,Number.isInteger(x.price)?0:2)+'，'+wan(x.usd)+'美元，挂了'+(x.old?'至少 ':' ')+hooks.span(Date.now()-x.since)+'，'+(x.said??hooks.labels[x.label][0])+'，'+hooks.why(x)).join('\n');
+   title=rows.map(x=>x.venue+' '+num(x.price,Number.isInteger(x.price)?0:2)+'，'+wan(x.usd)+'美元，挂了'+(x.old?'至少 ':' ')+hooks.span(Date.now()-x.since)+'，'+(x.said??(x.back?'后撤 '+x.back+' 次':hooks.labels[x.label][0]))+'，'+hooks.why(x)).join('\n');
   }
   put(n,text);
   if(n.tone!==tone)n.dataset.tone=n.tone=tone;
@@ -708,7 +724,8 @@ function initBook112(el,hooks){
  el('b112Pause').onclick=()=>{if(!paused)still=shot();paused=!paused;put(el('b112Pause'),paused?'继续':'暂停');el('b112Pause').setAttribute('aria-pressed',String(paused));slow=0;draw()};
  theme?.on(()=>{if(active){slow=0;draw()}});
  return {
-  walls,pairs,facts,shot,take,
+  walls,pairs,facts,shot,take,mid,
+  bands:()=>[...open].flatMap(([key,f])=>f.bands().map(w=>[key,w])),
   lend(keys,changed){
    const guest={keys,changed,on:false};guests.push(guest);
    return {read:key=>open.get(key)??null,want(on){

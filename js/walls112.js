@@ -28,7 +28,8 @@ function shorten(map,k,limit,out=p=>map.delete(p)){
 
 // limit: levels per side the exchange publishes. Its window moves with the
 // price, so a level at the edge comes into or drops out of view.
-function tracker({min,limit=0,emit=()=>{}}){
+// follow: a bands119 follower, told about the same changes at the same moment.
+function tracker({min,limit=0,emit=()=>{},follow=null}){
  let book,walls=new Map(),fills,ended,dodges=[],at,mid,range,since,swept,flashes=0;
  function reset(){
   book=[new Map(),new Map()];walls=new Map();fills=new Map();ended=[];
@@ -92,6 +93,7 @@ function tracker({min,limit=0,emit=()=>{}}){
    if(!list.length)fills.delete(key);
   }
   if(q)map.set(p,q);else map.delete(p);
+  follow?.level(k,p,before,q,t,known);
   const w=walls.get(key),added=q-before+traded;
   if(!w){
    // Outside the first snapshot an unseen price may have held this for hours.
@@ -113,7 +115,7 @@ function tracker({min,limit=0,emit=()=>{}}){
  // Apply what merely left the window without judging it. Only a removal at the
  // very edge can mean that, so everything else skips the search.
  function slide(k,rows){
-  const map=book[k],out=p=>{map.delete(p);walls.delete(id(k,p))},last=range[k];
+  const map=book[k],out=p=>{map.delete(p);walls.delete(id(k,p));follow?.hide(k,p,at)},last=range[k];
   if(rows.some(r=>!r[1]&&(k?r[0]>=last:r[0]<=last))){
    const next=new Map(rows);let far=k?0:Infinity;
    const reach=p=>{if(k?p>far:p<far)far=p};
@@ -188,6 +190,7 @@ function tracker({min,limit=0,emit=()=>{}}){
   for(const [k,rows] of [bids,asks].entries())for(const [p,q] of rows)if(q)book[k].set(p,q);
   centre();at=since=t;
   range=[Math.min(...book[0].keys()),Math.max(...book[1].keys())];
+  follow?.seed(book,mid,t);
   for(const k of [0,1])for(const [p,q] of book[k]){
    if(q*p<min)continue;
    const w=prior.get(id(k,p));
@@ -199,6 +202,7 @@ function tracker({min,limit=0,emit=()=>{}}){
  // k is the resting side: 0 for a bid hit by a seller, 1 for an ask lifted.
  function trade(k,p,q,t){
   const key=id(k,p);
+  follow?.trade(k,p,q,t);
   if(!fills.has(key))fills.set(key,[]);
   fills.get(key).push({q,t});
  }
@@ -209,10 +213,10 @@ function tracker({min,limit=0,emit=()=>{}}){
    for(const [p,q] of rows)level(k,p,q,t);
    trim?.();
   }
-  at=t;centre();visits(t);judge(t);
+  at=t;centre();visits(t);judge(t);follow?.price(mid,t);
   if(t-swept<1000)return;
   if(Math.floor(t/60000)!==Math.floor(swept/60000)){
-   for(const k of [0,1])for(const p of book[k].keys())if(Math.abs(p/mid-1)>.06){book[k].delete(p);walls.delete(id(k,p))}
+   for(const k of [0,1])for(const p of book[k].keys())if(Math.abs(p/mid-1)>.06){book[k].delete(p);walls.delete(id(k,p));follow?.hide(k,p,t)}
    range=[Math.max(range[0],mid*.94),Math.min(range[1],mid*1.06)];
   }
   swept=t;groups();
@@ -235,7 +239,7 @@ function tracker({min,limit=0,emit=()=>{}}){
  }
  // The book itself. Prices outside lo and hi are unknown, not empty.
  const levels=()=>since?{at,mid,book,lo:range[0],hi:range[1]}:null;
- return {seed,trade,depth,read,reset,levels,flashes(){const n=flashes;flashes=0;return n}};
+ return {seed,trade,depth,read,reset,levels,mid:()=>since?mid:null,flashes(){const n=flashes;flashes=0;return n}};
 }
 const labels=['machine','tested','suspect','resting','waiting','new'];
 const verdicts=['filled','held','dodged','quote','machine','left'];

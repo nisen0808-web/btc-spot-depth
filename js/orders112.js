@@ -26,7 +26,7 @@ function initOrders112(){
  const clock=t=>new Date(t+28800000).toISOString().slice(11,19),day=t=>new Date(t+28800000).toISOString().slice(5,10).replace('-','/');
  const span=ms=>ms<60000?Math.max(1,Math.round(ms/1000))+' 秒':ms<3600000?Math.round(ms/60000)+' 分钟':number(ms/3600000,1)+' 小时';
  const labels={known:['已知地址','good'],machine:['机器单',''],tested:['经受过考验','good','考验过'],suspect:['有撤单前科','bad','撤过单'],resting:['长时间挂着','','久挂'],waiting:['还没受考验','','未考验'],new:['刚挂出','']};
- const results={filled:['被成交吃掉','good'],held:['靠近没撤','good'],dodged:['靠近就撤 · 疑似假墙','bad'],left:['远处撤走','']};
+ const results={filled:['被成交吃掉','good'],held:['靠近没撤','good'],dodged:['靠近就撤 · 疑似假墙','bad'],left:['远处撤走',''],back:['后撤','bad']};
  const roles={maker:'两边挂单 · 做市或网格',closeSell:'多头减仓',openSell:'挂空单',closeBuy:'空头平仓',openBuy:'等低价买入'};
  const sideName=s=>s==='sell'?'卖':'买';
  function tag(p,[text,tone]){return add(p,'span',text,'o112-tag '+tone)}
@@ -56,7 +56,8 @@ function initOrders112(){
   if(w.held)a.push('价格靠近过 '+w.held+' 次没撤');
   if(w.eaten>=1e4)a.push('已成交约 '+money(w.eaten));
   for(const [x,said] of [[w.hedge,'反向'],[w.twin,'']])if(x)a.push(x.venue+' 同时'+said+'挂出 '+number(x.btc,2)+' BTC，前后 '+number(x.gap)+' 毫秒，疑似同一套程序');
-  if(w.dodged)a.push('近一小时同样数量撤过 '+w.dodged+' 次');
+  if(w.back)a.push('价格靠近就往'+(w.side==='sell'?'上':'下')+'挪，'+[...w.path.slice(-4),w.price].map(price).join(' → '));
+  else if(w.dodged)a.push('近一小时同样数量撤过 '+w.dodged+' 次');
   return a.join('，')||'暂无特别迹象';
  }
  // Nobody watched before the page was opened, so the record starts there.
@@ -94,7 +95,7 @@ function initOrders112(){
  const recorded=async(at,lacks,forces)=>{
   const none=()=>null,minute=Math.floor(at/60000)*60000;
   const books=async()=>{
-   const {fetchBatch}=await import('./data.js?v=119'),{rows}=await fetchBatch(60,'?after='+(minute-180000),8000);
+   const {fetchBatch}=await import('./data.js?v=120'),{rows}=await fetchBatch(60,'?after='+(minute-180000),8000);
    // The collector looks nine seconds into each minute.
    return past116.recent(rows.map(r=>({at:r.t*1000+9000,markets:r.markets})),at).map(f=>({at:f.at,books:f.markets.map(m=>({key:'spot:'+m.id,name:feeds112.venues['spot:'+m.id].name,at:f.at,x:past116.coarse(m)}))}));
   };
@@ -106,7 +107,18 @@ function initOrders112(){
   const [frames,forced]=await Promise.all([lacks.books?books().catch(none):null,lacks.forced?liquidations().catch(none):null]);
   return {frames,forced};
  };
- const book=initBook112(el,{away:()=>!ladder(),server:()=>null,known,labels,results,span,why,event,past:recorded,drawn:()=>soon()});
+ const book=initBook112(el,{away:()=>!ladder(),server:()=>null,known,labels,results,span,why,event,past:recorded,drawn:()=>soon(),
+  band:(key,type,x)=>{if(type==='end')chart.ended(key,x)},trade:(key,p,t)=>{if(key==='spot:binance')chart.trade(p,t)}});
+ // Every wall the page follows, drawn over the candles. It uses the books that are open.
+ const above=inSight(el('c119'));
+ // What the service has watched around the clock. Until it answers the chart starts here.
+ const history=async()=>{
+  const r=await fetch('https://btc-spot-minute-sg-0qlf.onrender.com/public-orders/walls',{credentials:'omit',cache:'no-cache',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000)});
+  if(!r.ok)throw Error();
+  return bands119.copy(await r.json(),Date.now());
+ };
+ const chart=initChart119(el,{away:()=>!above(),span,walls:book.bands,since:()=>opened,gap:key=>{const a=book.mid(key),b=book.mid('spot:binance');return a&&b?a/b-1:null},follows:key=>book.mid(key)!=null,history});
+ const lent=book.lend(Object.keys(feeds112.venues).filter(k=>!feeds112.venues[k].layers),()=>chart.changed());
  // The picture is taken when the button is pressed. The book goes on underneath.
  // What became of it is said for a few seconds where the number of markets stands.
  const png=el('s116Png'),note=el('s116Note');let gone;
@@ -154,7 +166,7 @@ function initOrders112(){
   toggle.onclick=()=>{machines=!machines;draw()};
   const all=m.rows.filter(w=>machines||w.label!=='machine'),rows=few('walls',all);
   table(out,'walls',['价位 / 美元','市场','金额','离现价','已挂','判断','依据'],rows.map(w=>[place(w.side,w.price),w.venue,cell(money(w.usd),number(w.btc,2)+' BTC'),away(w.bps),
-   (w.old?'至少 ':'')+span(Math.max(1000,now-w.since)),td=>tag(td,w.hedge?['疑似对冲','']:w.said?[w.said,'good']:labels[w.label]),td=>{td.className='o112-text';td.textContent=why(w)}]),'目前没有机器单以外的大单。');
+   (w.old?'至少 ':'')+span(Math.max(1000,now-w.since)),td=>tag(td,w.hedge?['疑似对冲','']:w.said?[w.said,'good']:w.back?['后撤 '+w.back+' 次','bad']:labels[w.label]),td=>{td.className='o112-text';td.textContent=why(w)}]),'目前没有机器单以外的大单。');
   more('walls',all.length,'笔');
   past();
  }
@@ -224,7 +236,7 @@ function initOrders112(){
   if(due)return;
   due=setTimeout(()=>{due=null;if(listed()||named())draw()},Math.max(0,drawn+Math.max(250,25*cost)-Date.now()));
  }
- book.show(true);draw();
+ book.show(true);chart.show(true);lent.want(true);draw();
  setInterval(()=>{
   void records.tick();follow();owners.tick();
   if((listed()||named())&&Date.now()-drawn>=500)draw();

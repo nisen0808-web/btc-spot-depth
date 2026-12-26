@@ -1,6 +1,6 @@
-import { SLOT,HOUR,sampling,spanLabel, local, date, hour, rangeLabel, mark, num, usd, level, amount, total, full } from './format.js?v=119';
-import { strength } from './metrics.js?v=119';
-import { clock, stamp, digits, gaps } from './now115.js?v=119';
+import { SLOT,HOUR,sampling,spanLabel, local, date, hour, rangeLabel, mark, num, usd, level, amount, total, full } from './format.js?v=120';
+import { strength } from './metrics.js?v=120';
+import { clock, stamp, digits, gaps } from './now115.js?v=120';
 
 // The desktop view, mobile view and PNG share the same canvas drawing functions.
 export function createCharts({

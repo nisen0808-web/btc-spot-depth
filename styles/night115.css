@@ -179,6 +179,13 @@
 :root[data-theme=dark] #b112:fullscreen{background:#121419}
 :root[data-theme=dark] #b112Tape p{color:#87a0be}
 :root[data-theme=dark] #b112Tape .o112-both{color:#c4e1ff}
+:root[data-theme=dark] #c119Venues button{border:1px solid #2a313a;background:#121419;color:#a7ccf6}
+:root[data-theme=dark] #c119Venues button[aria-pressed=false]{color:#6b819d;background:#161a22}
+:root[data-theme=dark] #c119Area{border:1px solid #232b33}
+:root[data-theme=dark] #c119Tip{border:1px solid #2a333d;background:#121419;color:#c4e1ff;box-shadow:0 4px 16px #00000080}
+:root[data-theme=dark] #c119Tip span{color:#9ebbdc}
+:root[data-theme=dark] #c119List li{border-bottom:1px solid #1c232c}
+:root[data-theme=dark] #c119List :is(time,small){color:#87a0be}
 :root[data-theme=dark] #obJump,:root[data-theme=dark] #obLogJump{color:#84b3ff;text-decoration:none;background:#161d2a}
 :root[data-theme=dark] #obLens{color:#d7e9ff;border-top:1px solid #212932;--positive:#30b296;--negative:#ff6280}
 :root[data-theme=dark] #obLens .ob-sub{color:#87a1bd}

@@ -227,7 +227,9 @@ function screen(limit,span){
 }
 function feed(key,hooks,options={}){
  const v=venues[key],span=options.span??.06,clock=options.clock||Date.now,Socket=options.Socket||globalThis.WebSocket,request=options.fetch||globalThis.fetch;
- const walls=walls112.tracker({min:v.min,limit:v.limit,emit:hooks.event});
+ // The life of each wall, for whoever asks for it with hooks.band.
+ const band=hooks.band&&!v.layers?bands119.follow({min:v.min,emit:hooks.band,ref:hooks.ref}):null;
+ const walls=walls112.tracker({min:v.min,limit:v.limit,emit:hooks.event,follow:band});
  // Both copies follow the same updates, each at its own place in the sequence.
  const late={cursor:null,seed:walls.seed,depth:walls.depth,book:()=>walls.levels().book},front=hooks.change&&!v.layers?screen(v.limit,span):null;
  const copies=front?[late,front]:[late],changed=()=>{seen=null;try{hooks.change?.()}catch{}};
@@ -484,6 +486,8 @@ function feed(key,hooks,options={}){
   return {mid:x.mid,layers:[{step:0,book,lo,hi,loose}]};
  }
  return {key,name:v.name,tick,
+  // Every wall it follows now, see bands119.
+  bands:()=>band&&late.cursor?band.walls():[],restore:(rows,at)=>band?.restore(rows,at),mid:walls.mid,
   read(limit){
    const x=walls.read(limit);
    return x&&late.cursor&&clock()-last<=15000?x:null;
