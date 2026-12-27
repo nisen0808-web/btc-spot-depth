@@ -25,7 +25,9 @@
 .l129-moves{margin:12px 0 0;font-size:14px}
 .l129-moves summary{cursor:pointer;font-weight:650;padding:6px 0}
 .l129-scroll{overflow-x:auto}
-.l129-moves table{width:100%;min-width:760px;border-collapse:collapse;font-size:14px}
-.l129-moves :is(td,th){padding:7px;border-bottom:1px solid #e2eaf4;text-align:left;font-weight:500}
-.l129-moves th{background:#f4f7fb;font-weight:650}
+.l129-scroll table{width:100%;min-width:760px;border-collapse:collapse;font-size:14px}
+.l129-scroll :is(td,th){padding:7px;border-bottom:1px solid #e2eaf4;text-align:left;font-weight:500}
+.l129-scroll th{background:#f4f7fb;font-weight:650}
+.l129>.l129-scroll{margin:12px 0 0}
+.l129>.l129-scroll tr:last-child td{font-weight:650;color:#18314c}
 @media(max-width:900px){.l129-body{grid-template-columns:minmax(0,1fr)}.l129-sides{order:0}}

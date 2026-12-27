@@ -27,14 +27,17 @@ const load={
   });
  },
  futures:()=>{
-  levels129.init(el('levels129'),levels,{near:()=>root.dataset.tab==='futures'&&!document.hidden});
+  const near={near:()=>root.dataset.tab==='futures'&&!document.hidden};
+  levels129.init(el('levels129'),()=>ask('https://btc-spot-minute-sg-0qlf.onrender.com/public-orders/levels'),near);
+  liqs129.init(el('liqs129'),()=>ask('https://btc-spot-minute-sg-0qlf.onrender.com/public-minute/day'),near);
   futures=globalThis.initFast86(el('perps'),60,n=>perps113().read(n),()=>root.dataset.tab==='futures');
  }
 };
-// Sums of real positions by the price of their liquidation, read by the collector.
-async function levels(){
- const r=await fetch('https://btc-spot-minute-sg-0qlf.onrender.com/public-orders/levels',{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(15000)});
- if(!r.ok)throw Error('levels '+r.status);
+// Two answers of the collector that are the same for everybody: real positions by the
+// price of their liquidation, and what was liquidated in the last day.
+async function ask(url){
+ const r=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(20000)});
+ if(!r.ok)throw Error('answer '+r.status);
  return r.json();
 }
 const today=()=>day??=startDay();

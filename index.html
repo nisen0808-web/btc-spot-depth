@@ -54,6 +54,7 @@
 <script defer src="./js/minute90.js?v=129"></script>
 <script defer src="./js/fast86.js?v=129"></script>
 <script defer src="./js/levels129.js?v=129"></script>
+<script defer src="./js/liqs129.js?v=129"></script>
 <script defer src="./js/here123.js?v=129"></script>
 <script type="module" src="./js/page113.js?v=129"></script>
 </head>
@@ -354,13 +355,14 @@
 <p class="note113">来自本站服务每分钟封存的记录，最多看近 24 小时。「实时订单簿」里的「近 5 分钟强平」从你打开页面算起，只有 Binance、OKX 和 Bybit，两边不能直接对数。这里的「六所合计」把 Binance、Hyperliquid、OKX、Bybit、Deribit 和 Kraken 收到的强平全部相加，没接入的交易所不算。</p>
 <section id="levels129" aria-label="当前最大清算位置"></section>
 <div id="perps"><p class="wait113">正在载入一分钟合约数据…</p></div>
+<section id="liqs129" aria-label="近 24 小时强平"></section>
 </section>
 </div>
 <details class="release87" id="updates">
   <summary>更新说明　<span>最大清算位置</span></summary>
   <ul>
     <li><a href="#futures">合约与清算</a>最上面加了「当前最大清算位置」：空头最大、多头最大的清算位置各在哪个价位，有多少钱，离现价多远，过去 24 小时往哪边移动。用的是 Hyperliquid 上 10 万美元以上的真实仓位，不是按杠杆假设的。其他五所不公布仓位，所以没有列。</li>
-    <li>强平默认改成「六所合计」，六所收到的全部相加，也可以只看一所。Hyperliquid 的强平改成逐张单核实，以前只算到其中一笔成交，金额偏小很多。</li>
+    <li>强平默认改成「六所合计」，六所收到的全部相加，也可以只看一所。Hyperliquid 的强平改成逐张单核实，以前只算到其中一笔成交，金额偏小很多。最下面加了「近 24 小时强平」，每小时、每所各多少都能看到。</li>
     <li>K 线墙图下面加了「AI 看大单」：AI 用几句大白话说哪边的大单更强、是什么性质的单。所有人看到的是同一份，大单变化大时最快 5 分钟更新一次。引用的单后来没了，会马上标出来。AI 可能看错，不是买卖建议。</li>
     <li>实时订单簿下面加了「K 线墙图」：在 1 分到 4 小时的 K 线上，能看到每堵大单墙什么时候挂出来，最后是被吃掉还是撤走，价格靠近过几次。行情一到就更新，默认只看 Binance 现货和合约、200 万美元以上，其他自己点开，选过的会记住。</li>
     <li>加了「后撤」标记：价格快碰到时，墙没成交就撤走，又在更远处挂出同样的数量，会标出往后挪了几次。交易所不公布订单编号，所以这是推断。</li>
