@@ -95,7 +95,7 @@ function initOrders112(){
  const recorded=async(at,lacks,forces)=>{
   const none=()=>null,minute=Math.floor(at/60000)*60000;
   const books=async()=>{
-   const {fetchBatch}=await import('./data.js?v=125'),{rows}=await fetchBatch(60,'?after='+(minute-180000),8000);
+   const {fetchBatch}=await import('./data.js?v=127'),{rows}=await fetchBatch(60,'?after='+(minute-180000),8000);
    // The collector looks nine seconds into each minute.
    return past116.recent(rows.map(r=>({at:r.t*1000+9000,markets:r.markets})),at).map(f=>({at:f.at,books:f.markets.map(m=>({key:'spot:'+m.id,name:feeds112.venues['spot:'+m.id].name,at:f.at,x:past116.coarse(m)}))}));
   };
@@ -112,8 +112,10 @@ function initOrders112(){
  // Every wall the page follows, drawn over the candles. It uses the books that are open.
  const above=inSight(el('c119'));
  // What the service has watched around the clock. Until it answers the chart starts here.
- const history=async()=>{
-  const r=await fetch('https://btc-spot-minute-sg-0qlf.onrender.com/public-orders/walls',{credentials:'omit',cache:'no-cache',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000)});
+ const history=async(part='')=>{
+  const r=await fetch('https://btc-spot-minute-sg-0qlf.onrender.com/public-orders/walls'+part,{credentials:'omit',cache:'no-cache',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000)});
+  // A service from before there were parts sends everything at once, which will do.
+  if(r.status===400&&part)return history();
   if(!r.ok)throw Error();
   return bands119.copy(await r.json(),Date.now());
  };
