@@ -321,6 +321,10 @@
 :root[data-theme=dark] .l129-scroll :is(td,th){border-bottom:1px solid #1e2530}
 :root[data-theme=dark] .l129-scroll th{background:#161a22}
 :root[data-theme=dark] .l129>.l129-scroll tr:last-child td{color:#bddcff}
+:root[data-theme=dark] .p131{border:1px solid #293646;background:#161a22;color:#c7e0ff}
+:root[data-theme=dark] .p131 input{accent-color:#b2d8ff}
+:root[data-theme=dark] .p131 .p131-act button{border:1px solid #293646;background:#121419;color:#aad6ff}
+:root[data-theme=dark] .p131 .p131-act button:last-child{border-color:#b2d8ff;background:#b2d8ff;color:#121419}
 :root[data-theme=dark] #page113>header{background:#121419;border-bottom:1px solid var(--border)}
 :root[data-theme=dark] #page113 a{color:#7fafff}
 :root[data-theme=dark] #tabs113 a{background:none;color:#a7ccf6;text-decoration:none}

@@ -211,7 +211,7 @@ test('offline chart keeps lock, uses the selected reference and exports that sam
   const root=new Element('section');
   const all=x=>[x,...x.children.flatMap(all)];
   const settle=()=>new Promise(r=>setImmediate(r));
-  api.initFast86(root,60,async n=>{requests.push(n);return n===240?payload(n):sixSources(n)},()=>true,()=>[['above'],['below']]);
+  api.initFast86(root,60,async n=>{requests.push(n);return n===240?payload(n):sixSources(n)});
   await settle();
   const canvas=all(root).find(n=>n.tag==='canvas');
   const picks=all(root).filter(n=>n.tag==='select');
@@ -223,12 +223,6 @@ test('offline chart keeps lock, uses the selected reference and exports that sam
   assert.equal(canvas.hidden,false);assert.equal(feed.value,'all');
   assert.ok(plots.includes('@PhyrexNi'));
   save();assert.equal(files[0],'BTC-binance-1m-'+(end-60000)+'-100USD-all.png');
-  // With the rest of the page around it: what is above, the chart, its table of holdings, what is below.
-  const whole=new Element('canvas');let sheet;whole.toBlob=()=>{sheet.saved=true};
-  api.sheet131={make(parts,title){sheet={parts,title};return whole}};save();delete api.sheet131;
-  assert.ok(sheet.saved);assert.equal(sheet.title,'BTC 合约持仓与清算');
-  assert.deepEqual([sheet.parts[0],sheet.parts[1]===canvas,sheet.parts[2].title,sheet.parts[3]],['above',true,'所选分钟合约持仓','below']);
-  assert.equal(sheet.parts[2].table.length,7);assert.equal(sheet.parts[2].table[1][0],'Binance');
   pick(market,'six');pick(width,'500');
   for(const [key,label,price] of [['all','收到的强平相加','Binance'],['okx','强平委托','OKX'],
     ['bybit','强平 · 破产价','Bybit'],['hyperliquid','已核实强平','Hyperliquid'],
@@ -254,6 +248,41 @@ test('offline chart keeps lock, uses the selected reference and exports that sam
   assert.deepEqual(requests,[60,240]);
   assert.equal(feed.value,'okx');assert.equal(canvas.hidden,false);
   assert.match(plots.join(' '),/当前时段无此来源/);
+});
+
+test('the parts of the futures page are picked for the picture',async()=>{
+  const plots=[],files=[];
+  class Element{
+    constructor(tag){this.tag=tag;this.children=[];this.classList={add(){}};this.dataset={};this.selectedIndex=0}
+    get options(){return this.children}
+    get value(){return this.tag==='select'?this.options[this.selectedIndex].value:this._value}
+    set value(v){this._value=String(v)}
+    setAttribute(k,v){this[k]=v}
+    appendChild(n){this.children.push(n)}
+    replaceChildren(){this.children=[]}
+    closest(){return null}
+    click(){files.push(this.download)}
+    getContext(){return new Proxy({fillText:v=>plots.push(v)},{get:(o,k)=>o[k]??(()=>{})})}
+    getBoundingClientRect(){return {width:this.width,height:this.height,left:0,top:0}}
+    toBlob(fn,mime){assert.equal(mime,'image/png');fn(new Blob())}
+  }
+  let given,sheet;const whole=new Element('canvas');whole.toBlob=()=>{sheet.saved=true};
+  const api={document:{createElement:t=>new Element(t),addEventListener(){}},setTimeout(){},clearTimeout(){},Date:class extends Date{static now(){return end+13000}},
+    pick131:{init:(button,place,key,items,save)=>{given={button,place,key,items,save}}},
+    sheet131:{make(parts,title){sheet={parts,title};return whole}}};
+  vm.runInNewContext(source('minute90')+'\n'+source('fast86'),api);
+  const root=new Element('section'),all=x=>[x,...x.children.flatMap(all)];
+  api.initFast86(root,60,async n=>sixSources(n),()=>true,()=>({levels:'above',day:'below'}));
+  await new Promise(r=>setImmediate(r));
+  const canvas=all(root).find(n=>n.tag==='canvas'),save=ids=>{given.save(new Set(ids));return [...sheet.parts].map(p=>p.from?[p.from===canvas,p.marked,...p.cuts.map(c=>c.join())].join(' '):p.title??p)};
+  assert.equal(given.button.textContent,'保存 PNG');assert.ok(all(root).includes(given.place));
+  const ids=[...given.items()].map(x=>x.id);assert.deepEqual(ids,['levels','trend','bands','venues','day']);
+  // Either half of the chart comes with its heading and its last line.
+  assert.deepEqual(save(ids),['above','true true 0,96 96,792 792,1432 1432,1510','所选分钟合约持仓','below']);
+  assert.ok(sheet.saved);assert.equal(sheet.title,'BTC 合约持仓与清算');
+  assert.equal(sheet.parts[2].table.length,7);assert.equal(sheet.parts[2].table[1][0],'Binance');
+  assert.deepEqual(save(['trend','venues']),['true false 0,96 96,792 1432,1510','所选分钟合约持仓']);
+  assert.deepEqual(save(['day']),['below']);
 });
 
 test('a minute read later from history is listed beside the averages and never joins them',()=>{

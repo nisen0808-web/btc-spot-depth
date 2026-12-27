@@ -1,6 +1,7 @@
 // The picture saved from the futures page holds everything on it, not only the chart the
 // button stands next to. It is the same on both pages. A part says what it shows, as
-// {title,said,cards,plot,key,table,total,note}, or is a drawing of its own.
+// {title,said,cards,plot,key,table,total,note}, or is what is left of a drawing of the same
+// width, {from,cuts:[[top,end]],marked}, that has its watermark already or gets one here.
 const sheet131=(()=>{
 const W=1920,L=36,R=W-L,ZOOM=1.4;
 const INK='#142d49',MUTED='#526987',LINE='#d9e3ee',SIDE={long:['#007966','#f0f9f6'],short:['#bb164b','#fff5f7']};
@@ -49,11 +50,17 @@ function table(t,rows,y,total){
 }
 function paint(g,parts,title,at){
  const t=tools(g);let y=0;
+ const mark=(a,b,size,alpha)=>{g.save();g.translate(W/2,(a+b)/2);g.rotate(-.066);g.globalAlpha=alpha;t.text(0,0,'@PhyrexNi',size,INK,'center',700);g.restore()};
  t.text(L,48,title,42,INK,'left',700);t.text(R,48,'存图时间 '+at+' GMT+8　·　@PhyrexNi',22,INK,'right',600);
  y=96;
  for(const p of parts){
-  if(p.getContext){g.drawImage(p,0,y);y+=p.height;continue}
-  const top=y;t.rect(L,y,R-L,1,LINE);
+  const top=y;
+  if(p.from){
+   for(const [a,b] of p.cuts){g.drawImage(p.from,0,a,W,b-a,0,y,W,b-a);y+=b-a}
+   if(!p.marked)mark(top,y,250,.046);
+   continue
+  }
+  t.rect(L,y,R-L,1,LINE);
   t.text(L,y+40,p.title,30,INK,'left',700);t.text(L+t.wide(p.title,30,700)+28,y+42,p.said,20,MUTED,'left',500,R-L-t.wide(p.title,30,700)-28);
   y+=76;
   if(p.cards){
@@ -65,7 +72,7 @@ function paint(g,parts,title,at){
   if(p.table)y=table(t,p.table,y,p.total)+8;
   for(const line of p.note?t.lines(p.note,19,R-L):[]){t.text(L,y+20,line,19,MUTED);y+=30}
   y+=28;
-  g.save();g.translate(W/2,(top+y)/2);g.rotate(-.066);g.globalAlpha=.036;t.text(0,0,'@PhyrexNi',200,INK,'center',700);g.restore();
+  mark(top,y,200,.036);
  }
  return y;
 }

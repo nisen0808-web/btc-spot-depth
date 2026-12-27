@@ -95,7 +95,7 @@ function initOrders112(){
  const recorded=async(at,lacks,forces)=>{
   const none=()=>null,minute=Math.floor(at/60000)*60000;
   const books=async()=>{
-   const {fetchBatch}=await import('./data.js?v=131'),{rows}=await fetchBatch(60,'?after='+(minute-180000),8000);
+   const {fetchBatch}=await import('./data.js?v=132'),{rows}=await fetchBatch(60,'?after='+(minute-180000),8000);
    // The collector looks nine seconds into each minute.
    return past116.recent(rows.map(r=>({at:r.t*1000+9000,markets:r.markets})),at).map(f=>({at:f.at,books:f.markets.map(m=>({key:'spot:'+m.id,name:feeds112.venues['spot:'+m.id].name,at:f.at,x:past116.coarse(m)}))}));
   };
@@ -136,16 +136,16 @@ function initOrders112(){
  // What became of it is said for a few seconds where the number of markets stands.
  const png=el('s116Png'),note=el('s116Note');let gone;
  const say=text=>{note.textContent=text;clearTimeout(gone);gone=setTimeout(()=>{note.textContent=''},8000)};
- png.onclick=async()=>{
+ pick131.init(png,el('s116Pick'),'book',()=>shot116.pieces,async chosen=>{
   png.disabled=true;
   let told='图没有生成，请再点一次';
   try{
    const s=await book.take(say);
    if(!s)told='现货盘口还没到，稍后再点';
-   else if(await shot116.save(shot116.draw(s),shot116.file(s)))told='已保存 '+clock(s.at)+' 的画面';
+   else if(await shot116.save(shot116.trim(shot116.draw(s),chosen),shot116.file(s)))told='已保存 '+clock(s.at)+' 的画面';
   }catch(error){console.error(error)}
   png.disabled=false;say(told);
- };
+ });
  const market=key=>feeds112.venues[key].name+(key.startsWith('spot')?' 现货':' 合约');
  function lead(p,m){
   const all=m.rows.reduce((a,w)=>a+w.usd,0),bots=m.rows.reduce((a,w)=>a+(w.label==='machine'?w.usd:0),0);

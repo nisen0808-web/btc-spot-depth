@@ -1,4 +1,4 @@
-import {SLOT,HOUR,VENUES,NAMES} from './format.js?v=131';
+import {SLOT,HOUR,VENUES,NAMES} from './format.js?v=132';
 
 const chosen=(r,v)=>!r?[]:v==='all'?r.markets:r.markets.filter(m=>m.id===v);
 export function band(m,p){
