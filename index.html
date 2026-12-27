@@ -19,41 +19,43 @@
 <meta name="twitter:title" content="BTC 订单簿与大单 · 实时盘口、历史挂单、合约清算">
 <meta name="twitter:description" content="十个市场的 BTC 现货和合约挂单，行情一到就更新。另有历史挂单和合约清算两个标签，可以按分钟回看。">
 <meta name="twitter:image" content="https://nisen0808-web.github.io/btc-spot-depth/share-card.png">
-<link rel="stylesheet" href="./styles/site.css?v=128">
-<link rel="stylesheet" href="./styles/orders112.css?v=128">
-<link rel="stylesheet" href="./styles/book112.css?v=128">
-<link rel="stylesheet" href="./styles/chart119.css?v=128">
-<link rel="stylesheet" href="./styles/ai121.css?v=128">
-<link rel="stylesheet" href="./styles/book-lens.css?v=128">
-<link rel="stylesheet" href="./styles/wall-history.css?v=128">
-<link rel="stylesheet" href="./styles/comments.css?v=128">
-<link rel="stylesheet" href="./styles/brief106.css?v=128">
-<link rel="stylesheet" href="./styles/link106.css?v=128">
-<link rel="stylesheet" href="./styles/day110.css?v=128">
-<link rel="stylesheet" href="./styles/fast86.css?v=128">
-<link rel="stylesheet" href="./styles/page113.css?v=128">
-<link rel="stylesheet" href="./styles/night115.css?v=128">
-<link rel="stylesheet" href="./styles/theme115.css?v=128">
-<script src="./js/theme115.js?v=128"></script>
-<script src="./js/tab113.js?v=128"></script>
-<script defer src="./js/walls112.js?v=128"></script>
-<script defer src="./js/bands119.js?v=128"></script>
-<script defer src="./js/feeds112.js?v=128"></script>
-<script defer src="./js/hedge112.js?v=128"></script>
-<script defer src="./js/book112.js?v=128"></script>
-<script defer src="./js/past116.js?v=128"></script>
-<script defer src="./js/shot116.js?v=128"></script>
-<script defer src="./js/live115.js?v=128"></script>
-<script defer src="./js/whales112.js?v=128"></script>
-<script defer src="./js/owners112.js?v=128"></script>
-<script defer src="./js/records113.js?v=128"></script>
-<script defer src="./js/chart119.js?v=128"></script>
-<script defer src="./js/ai121.js?v=128"></script>
-<script defer src="./js/orders112.js?v=128"></script>
-<script defer src="./js/minute90.js?v=128"></script>
-<script defer src="./js/fast86.js?v=128"></script>
-<script defer src="./js/here123.js?v=128"></script>
-<script type="module" src="./js/page113.js?v=128"></script>
+<link rel="stylesheet" href="./styles/site.css?v=129">
+<link rel="stylesheet" href="./styles/orders112.css?v=129">
+<link rel="stylesheet" href="./styles/book112.css?v=129">
+<link rel="stylesheet" href="./styles/chart119.css?v=129">
+<link rel="stylesheet" href="./styles/ai121.css?v=129">
+<link rel="stylesheet" href="./styles/book-lens.css?v=129">
+<link rel="stylesheet" href="./styles/wall-history.css?v=129">
+<link rel="stylesheet" href="./styles/comments.css?v=129">
+<link rel="stylesheet" href="./styles/brief106.css?v=129">
+<link rel="stylesheet" href="./styles/link106.css?v=129">
+<link rel="stylesheet" href="./styles/day110.css?v=129">
+<link rel="stylesheet" href="./styles/fast86.css?v=129">
+<link rel="stylesheet" href="./styles/levels129.css?v=129">
+<link rel="stylesheet" href="./styles/page113.css?v=129">
+<link rel="stylesheet" href="./styles/night115.css?v=129">
+<link rel="stylesheet" href="./styles/theme115.css?v=129">
+<script src="./js/theme115.js?v=129"></script>
+<script src="./js/tab113.js?v=129"></script>
+<script defer src="./js/walls112.js?v=129"></script>
+<script defer src="./js/bands119.js?v=129"></script>
+<script defer src="./js/feeds112.js?v=129"></script>
+<script defer src="./js/hedge112.js?v=129"></script>
+<script defer src="./js/book112.js?v=129"></script>
+<script defer src="./js/past116.js?v=129"></script>
+<script defer src="./js/shot116.js?v=129"></script>
+<script defer src="./js/live115.js?v=129"></script>
+<script defer src="./js/whales112.js?v=129"></script>
+<script defer src="./js/owners112.js?v=129"></script>
+<script defer src="./js/records113.js?v=129"></script>
+<script defer src="./js/chart119.js?v=129"></script>
+<script defer src="./js/ai121.js?v=129"></script>
+<script defer src="./js/orders112.js?v=129"></script>
+<script defer src="./js/minute90.js?v=129"></script>
+<script defer src="./js/fast86.js?v=129"></script>
+<script defer src="./js/levels129.js?v=129"></script>
+<script defer src="./js/here123.js?v=129"></script>
+<script type="module" src="./js/page113.js?v=129"></script>
 </head>
 <body id="page113">
 <header>
@@ -350,12 +352,15 @@
 <section id="futures" aria-labelledby="futuresTitle">
 <div class="head113"><h2 id="futuresTitle">合约持仓与清算</h2><a id="spotJump" href="#history">同一时刻看历史挂单 →</a></div>
 <p class="note113">来自本站服务每分钟封存的记录，最多看近 24 小时。「实时订单簿」里的「近 5 分钟强平」从你打开页面算起，只有 Binance、OKX 和 Bybit，两边不能直接对数。这里的「六所合计」把 Binance、Hyperliquid、OKX、Bybit、Deribit 和 Kraken 收到的强平全部相加，没接入的交易所不算。</p>
+<section id="levels129" aria-label="当前最大清算位置"></section>
 <div id="perps"><p class="wait113">正在载入一分钟合约数据…</p></div>
 </section>
 </div>
 <details class="release87" id="updates">
-  <summary>更新说明　<span>AI 帮你看大单</span></summary>
+  <summary>更新说明　<span>最大清算位置</span></summary>
   <ul>
+    <li><a href="#futures">合约与清算</a>最上面加了「当前最大清算位置」：空头最大、多头最大的清算位置各在哪个价位，有多少钱，离现价多远，过去 24 小时往哪边移动。用的是 Hyperliquid 上 10 万美元以上的真实仓位，不是按杠杆假设的。其他五所不公布仓位，所以没有列。</li>
+    <li>强平默认改成「六所合计」，六所收到的全部相加，也可以只看一所。Hyperliquid 的强平改成逐张单核实，以前只算到其中一笔成交，金额偏小很多。</li>
     <li>K 线墙图下面加了「AI 看大单」：AI 用几句大白话说哪边的大单更强、是什么性质的单。所有人看到的是同一份，大单变化大时最快 5 分钟更新一次。引用的单后来没了，会马上标出来。AI 可能看错，不是买卖建议。</li>
     <li>实时订单簿下面加了「K 线墙图」：在 1 分到 4 小时的 K 线上，能看到每堵大单墙什么时候挂出来，最后是被吃掉还是撤走，价格靠近过几次。行情一到就更新，默认只看 Binance 现货和合约、200 万美元以上，其他自己点开，选过的会记住。</li>
     <li>加了「后撤」标记：价格快碰到时，墙没成交就撤走，又在更远处挂出同样的数量，会标出往后挪了几次。交易所不公布订单编号，所以这是推断。</li>
@@ -373,7 +378,7 @@
     <li>看另外两个标签时，OKX 远处的盘口从每 5 秒读一次改成 15 秒一次，省流量。实时盘口、成交和统计照常更新，不受影响。</li>
     <li>第一个标签是实时订单簿，十个市场的现货和合约放在一起，行情一到就更新。原来的一分钟现货图和永续合约页是另外两个标签，点开才会载入。切标签不会打断实时订单簿。</li>
     <li><a href="#history">历史挂单</a>：近 24 小时概况、热力图、按分钟回看、六所盘口速览、自选买卖区间、现货与合约联动、买卖盘强弱、挂单增减和大额挂单记录。盘口拆解、增减和大额记录默认收起来，点一下展开。</li>
-    <li><a href="#futures">合约与清算</a>：六所持仓、标记价、强平历史和分价图，强平来源还是可以单独选。</li>
+    <li><a href="#futures">合约与清算</a>：六所持仓、标记价、强平历史和分价图，强平来源可以单独选。</li>
     <li>和实时订单簿重复的去掉了：「逐档买卖金额」表、「中间价附近的挂单」表，还有页面顶部那行当前强弱分。想看过去某一分钟某个价位的金额，点热力图就行。</li>
     <li>以前复制出去的时刻链接，还有两个旧网址都能继续用，会自动跳到对应的标签。</li>
     <li>新加了 <a href="#whales">Hyperliquid 地址和持仓</a>，还有 Binance 近 24 小时大单被成交、没撤和靠近就撤的记录。这两部分由本站服务全天记录，读不到时只影响它们自己。</li>

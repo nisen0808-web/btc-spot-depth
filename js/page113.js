@@ -3,10 +3,10 @@
 // front, because trades missed in between can't be had again. The minute history
 // and the futures are read the first time their tab is opened, and only update
 // while it is.
-import './comments.js?v=128';
-import {perps113} from './perps113.js?v=128';
-import {startDay} from './day110.js?v=128';
-import {requestedMinute106} from './link106.js?v=128';
+import './comments.js?v=129';
+import {perps113} from './perps113.js?v=129';
+import {startDay} from './day110.js?v=129';
+import {requestedMinute106} from './link106.js?v=129';
 
 const el=id=>document.getElementById(id),root=document.documentElement;
 const names=['live','history','futures'],bar=el('tabs113'),links=[...bar.querySelectorAll('a')],part={};
@@ -17,7 +17,7 @@ const load={
  history:()=>{
   // Holdings and liquidations of the day are a megabyte that the first tab can do without.
   today().perps(perps113());
-  return import('./main.js?v=128').then(module=>{
+  return import('./main.js?v=129').then(module=>{
    past=module;module.watch(()=>root.dataset.tab==='history');
    return module.mounted;
   }).catch(()=>{
@@ -26,8 +26,17 @@ const load={
    const again=el('retry');again.hidden=false;again.textContent='刷新页面重试';again.onclick=()=>location.reload();
   });
  },
- futures:()=>{futures=globalThis.initFast86(el('perps'),60,n=>perps113().read(n),()=>root.dataset.tab==='futures')}
+ futures:()=>{
+  levels129.init(el('levels129'),levels,{near:()=>root.dataset.tab==='futures'&&!document.hidden});
+  futures=globalThis.initFast86(el('perps'),60,n=>perps113().read(n),()=>root.dataset.tab==='futures');
+ }
 };
+// Sums of real positions by the price of their liquidation, read by the collector.
+async function levels(){
+ const r=await fetch('https://btc-spot-minute-sg-0qlf.onrender.com/public-orders/levels',{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(15000)});
+ if(!r.ok)throw Error('levels '+r.status);
+ return r.json();
+}
 const today=()=>day??=startDay();
 
 // Brings a tab to the front. The others keep their size and their place out of

@@ -1,0 +1,156 @@
+// Where the most longs and the most shorts would be liquidated right now, the same on
+// both pages. Hyperliquid is the only venue that shows open positions with the price at
+// which they are liquidated. The collector reads them one account at a time and hands
+// out sums by price. How much of the open interest they stand for is said with them.
+const levels129=(()=>{
+const STEP=500,MIN=60000;
+const F=Number.isFinite,N=Number.isSafeInteger;
+// The answer of the collector, field by field.
+function copy(v,now=Date.now()){
+ const ok=(x,yes)=>{if(!yes)throw Error('levels');return x},some=(x,max)=>ok(x,F(x)&&x>=0&&x<=max),n=x=>ok(x,N(x)&&x>=0&&x<=1e6);
+ const low=x=>ok(x,N(x)&&x>=0&&x%STEP===0),time=t=>ok(t,N(t)&&t>0&&t<=now+5*MIN),price=x=>ok(x,F(x)&&x>100&&x<1e7);
+ const pair=x=>[some(x.long,1e7),some(x.short,1e7)],peak=x=>x===null?null:{p:low(x[0]),usd:some(x[1],1e13),n:n(x[2])};
+ ok(0,v?.version===129&&Array.isArray(v.bands)&&v.bands.length<=2000&&Array.isArray(v.past)&&v.past.length<=4);
+ let last=-1;
+ const oi=ok(v.oi,F(v.oi)&&v.oi>0&&v.oi<1e7);
+ return {at:time(v.at),mark:price(v.mark),oi,waiting:v.waiting===null?null:n(v.waiting),share:pair(v.found).map(x=>x/oi),safe:pair(v.safe).map(x=>x/oi),
+  bands:v.bands.map(b=>{ok(0,b[0]>last);last=low(b[0]);return [last,some(b[1],1e13),some(b[2],1e13),n(b[3]),n(b[4])]}),
+  past:v.past.map(x=>({hours:n(x.hours),at:time(x.at),mark:price(x.mark),share:x.share.map(s=>some(s,1.05)),long:peak(x.long),short:peak(x.short)}))};
+}
+// The band with the most on one side (1 long, 2 short), and how far the price is from its
+// near edge. The band that holds the price itself is no level any more.
+function find(v,k,within=Infinity){
+ let best=null;
+ for(const b of v.bands){
+  const p=b[0],edge=k===1?p+STEP:p,move=edge/v.mark-1;
+  if((k===1?move>0:move<=0)||Math.abs(move)>within||!(b[k]>0)||best?.usd>=b[k])continue;
+  best={p,usd:b[k],n:b[k+2],move};
+ }
+ return best;
+}
+const num=(x,n=0)=>x.toLocaleString('en-US',{minimumFractionDigits:n,maximumFractionDigits:n});
+const money=x=>x>=1e8?num(x/1e8,2)+' 亿美元':x>=1e4?num(x/1e4)+' 万美元':num(x)+' 美元';
+const band=x=>x?num(x.p)+' 至 '+num(x.p+STEP)+' 美元':'—';
+const clock=t=>new Date(t+8*60*MIN).toISOString().slice(5,16).replace('-','/').replace('T',' ');
+const way=x=>(x.move>0?'再涨 ':'再跌 ')+num(Math.abs(x.move)*100,1)+'% 到';
+const INK='#142d49',MUTED='#526987',LINE='#d9e3ee',SIDE={1:'#007966',2:'#bb164b'};
+// ask() resolves to the answer as it came, near() says whether anybody can see it.
+function init(root,ask,{near=()=>true,now=Date.now,every=setInterval}={}){
+ const theme=globalThis.theme115;
+ const add=(p,t,s,css)=>{const n=document.createElement(t);if(s!=null)n.textContent=s;if(css)n.className=css;p.appendChild(n);return n};
+ const say=(n,s)=>{if(n.textContent!==s)n.textContent=s};
+ let v=null,asked=0,failed=0,busy=false,spot=null,drawn=null;
+ root.replaceChildren();root.classList.add('l129');
+ const head=add(root,'div',null,'l129-head');add(head,'h3','当前最大清算位置');
+ const state=add(head,'p','正在读取 Hyperliquid 的仓位…');state.setAttribute('role','status');
+ const body=add(root,'div',null,'l129-body'),left=add(body,'div',null,'l129-sides');
+ const sides=[2,1].map(k=>{
+  const box=add(left,'div',null,'l129-side');box.dataset.side=k===1?'long':'short';
+  add(box,'b',(k===1?'多头':'空头')+'最大清算位置');
+  return {k,where:add(box,'strong'),what:add(box,'span'),who:add(box,'small'),label:add(box,'small'),close:add(box,'span')};
+ });
+ const plot=add(body,'div',null,'l129-plot'),area=add(plot,'div',null,'l129-area'),c=add(area,'canvas'),tip=add(plot,'p','','l129-tip');
+ c.tabIndex=0;c.setAttribute('aria-label','每个价位有多少仓位会被清算，左右键逐档查看');
+ const moves=add(root,'details',null,'l129-moves');moves.open=true;add(moves,'summary','最大清算位置怎么移动的');
+ const wrap=add(moves,'div',null,'l129-scroll'),table=add(wrap,'table'),top=add(add(table,'thead'),'tr'),rows=add(table,'tbody');
+ for(const t of ['时间','当时价格','空头最大清算位置','多头最大清算位置','读到的仓位占持仓'])add(top,'th',t);
+ const note=add(root,'p',null,'l129-note');
+ body.hidden=moves.hidden=note.hidden=true;
+ theme?.pen(c);theme?.on(()=>{drawn=null;draw()});
+ // The chart ends where the largest levels are, or half and one and a half times the price.
+ const range=()=>{
+  const at=[find(v,1)?.p,find(v,2)?.p].filter(F);
+  const lo=Math.min(v.mark*.6,...at.map(p=>p-4*STEP)),hi=Math.max(v.mark*1.4,...at.map(p=>p+5*STEP));
+  return [Math.max(0,Math.floor(lo/STEP)*STEP),Math.ceil(hi/STEP)*STEP];
+ };
+ function draw(){
+  const W=area.clientWidth,H=area.clientHeight;
+  if(!v||body.hidden||!W)return;
+  const key=[v.at,W,H,spot].join();if(key===drawn)return;drawn=key;
+  const dpr=Math.min(3,globalThis.devicePixelRatio||1),g=c.getContext('2d');
+  c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);g.setTransform(dpr,0,0,dpr,0,0);
+  const [lo,hi]=range(),L=8,R=W-8,T=46,B=H-30,x=p=>L+(p-lo)/(hi-lo)*(R-L),shown=v.bands.filter(b=>b[0]>=lo&&b[0]<hi);
+  const most=Math.max(1,...shown.flatMap(b=>[b[1],b[2]])),y=usd=>B-usd/most*(B-T);
+  const text=(px,py,s,color=MUTED,align='center',weight=500,size=13)=>{g.font=weight+' '+size+'px "Microsoft YaHei",Arial,sans-serif';g.textAlign=align;g.textBaseline='middle';g.fillStyle=color;g.fillText(s,px,py)};
+  g.fillStyle='#fff';g.fillRect(0,0,W,H);
+  g.fillStyle='#f4f7fb';g.fillRect(x(v.mark*.9),T-6,x(v.mark*1.1)-x(v.mark*.9),B-T+6);
+  if(x(v.mark*1.1)-x(v.mark)>108)text(x(v.mark*1.1)-6,T+4,'离现价 10% 以内',MUTED,'right',500,12);
+  g.strokeStyle=LINE;g.lineWidth=1;g.beginPath();g.moveTo(L,B+.5);g.lineTo(R,B+.5);g.stroke();
+  const gap=[1000,2000,5000,10000,20000,50000,1e5].find(s=>(R-L)/((hi-lo)/s)>=74)??2e5;
+  for(let p=Math.ceil(lo/gap)*gap;p<hi;p+=gap)if(x(p)>L+24&&x(p)<R-24)text(x(p),B+16,num(p));
+  const wide=x(lo+STEP)-x(lo);
+  for(const b of shown){
+   // Both sides in one band stand next to each other.
+   const both=b[1]>0&&b[2]>0;
+   for(const k of [1,2]){
+    if(!b[k])continue;
+    const w=Math.max(1,(wide-1)/(both?2:1));
+    g.globalAlpha=spot===null||spot===b[0]?1:.5;g.fillStyle=SIDE[k];
+    g.fillRect(x(b[0])+(both&&k===2?w:0),Math.min(y(b[k]),B-1),w,Math.max(1,B-y(b[k])));
+   }
+  }
+  g.globalAlpha=1;
+  g.strokeStyle=INK;g.lineWidth=1.5;g.setLineDash([5,4]);g.beginPath();g.moveTo(x(v.mark),T-14);g.lineTo(x(v.mark),B);g.stroke();g.setLineDash([]);
+  text(x(v.mark),T-24,'现价 '+num(v.mark),INK,'center',700);
+  for(const k of [1,2]){
+   const all=find(v,k);if(!all)continue;
+   const px=x(all.p+STEP/2),label=(k===1?'多头最大 ':'空头最大 ')+num(all.p),half=62;
+   // Beside the price, never on it.
+   const clear=Math.abs(px-x(v.mark))>half+58?px:x(v.mark)+(k===1?-1:1)*(half+58);
+   text(Math.min(R-half,Math.max(L+half,clear)),Math.max(12,y(all.usd)-12),label,SIDE[k],'center',700);
+  }
+  const at=spot===null?null:v.bands.find(b=>b[0]===spot)??[spot,0,0,0,0];
+  say(tip,at?band({p:at[0]})+'　'+([1,2].filter(k=>at[k]>0).map(k=>(k===1?'多头 ':'空头 ')+money(at[k])+'，'+at[k+2]+' 个仓位').join('　')||'没有读到会在这里清算的仓位'):
+   '横轴是价格，每格 500 美元。绿色是价格跌到那里会被清算的多头，红色是涨到那里会被清算的空头。'+(matchMedia('(hover:hover)').matches?'鼠标移到柱子上看金额。':'点柱子看金额。'));
+ }
+ const pick=e=>{
+  if(!v)return;
+  const r=c.getBoundingClientRect(),[lo,hi]=range(),p=lo+(e.clientX-r.left-8)/(r.width-16)*(hi-lo);
+  spot=p>=lo&&p<hi?Math.floor(p/STEP)*STEP:null;draw();
+ };
+ c.addEventListener('pointermove',pick);c.addEventListener('pointerdown',pick);
+ c.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch'){spot=null;draw()}});
+ c.addEventListener('keydown',e=>{
+  if(!v||!['ArrowLeft','ArrowRight','Escape'].includes(e.key))return;
+  e.preventDefault();
+  const right=e.key==='ArrowRight',from=spot??Math.floor(v.mark/STEP)*STEP,list=v.bands.map(b=>b[0]).filter(p=>right?p>from:p<from);
+  spot=e.key==='Escape'?null:(right?list[0]:list.at(-1))??spot;draw();
+ });
+ new ResizeObserver(()=>draw()).observe(area);
+ function show(){
+  const late=v&&now()-v.at>10*MIN;
+  state.dataset.warn=String(!!(late||!v&&failed));
+  if(!v)return say(state,failed?'暂时读不到 Hyperliquid 的仓位，稍后会自动再试。':'正在读取 Hyperliquid 的仓位…');
+  say(state,'真实仓位 · Hyperliquid · '+clock(v.at)+' GMT+8 · 现价 '+num(v.mark)+' 美元'+(late?' · 已经 '+Math.round((now()-v.at)/MIN)+' 分钟没有更新':''));
+  body.hidden=note.hidden=moves.hidden=false;
+  for(const s of sides){
+   const all=find(v,s.k),close=find(v,s.k,.1),same=close&&close.p===all.p;
+   say(s.where,all?band(all):'没有读到');
+   say(s.what,all?money(all.usd)+'　'+way(all):'');
+   say(s.who,all?all.n===1?'只有 1 个仓位，它一动这个位置就变':'共 '+all.n+' 个仓位':'');
+   say(s.label,same?'也是离现价 10% 以内最大的一档':close?'离现价 10% 以内最大':'离现价 10% 以内没有');
+   s.close.hidden=!close||same;
+   if(!s.close.hidden)say(s.close,band(close)+'　'+money(close.usd)+'　'+way(close));
+  }
+  const cell=x=>x?band(x)+'，'+money(x.usd):'—',part=s=>'多 '+num(s[0]*100)+'%，空 '+num(s[1]*100)+'%';
+  const line=(when,mark,short,long,share)=>{const tr=add(rows,'tr');for(const s of [when,num(mark)+' 美元',cell(short),cell(long),part(share)])add(tr,'td',s)};
+  rows.replaceChildren();
+  line('现在',v.mark,find(v,2),find(v,1),v.share);
+  for(const x of v.past)line(x.hours+' 小时前（'+clock(x.at)+'）',x.mark,x.short,x.long,x.share);
+  if(!v.past.length)add(add(rows,'tr'),'td','每小时存一次，满 1 小时后这里能看到位置往哪边移动。').colSpan=5;
+  say(note,'只有 Hyperliquid 能查到真实仓位和交易所算好的清算价。这里算 10 万美元以上的仓位，读到的多头占它全部持仓的 '+num(v.share[0]*100)+'%，空头占 '+num(v.share[1]*100)+'%，没读到的不算。'+
+   (v.waiting?'名单里还有 '+num(v.waiting)+' 个账户没读，位置可能还会变。':'')+
+   '最大的仓位约 10 分钟重读一次，其他的 20 到 40 分钟，价格到过的立刻重读。补保证金、加减仓都会让位置移动。Binance、OKX、Bybit、Deribit、Kraken 不公布仓位，所以没有列。');
+  draw();
+ }
+ async function tick(){
+  if(busy||!near()||now()-asked<(failed?Math.min(5,failed)*20000:MIN)){if(v&&near())draw();return}
+  busy=true;asked=now();
+  try{v=copy(await ask(),now());failed=0}catch{failed++}finally{busy=false}
+  show();
+ }
+ every(tick,2000);tick();
+ return {refresh:tick};
+}
+return {copy,find,init,money};
+})();
