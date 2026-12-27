@@ -107,6 +107,8 @@ function initChart119(el,hooks){
  // Nobody sees it in a tab in the background, or scrolled far away.
  const unseen=()=>!active||document.hidden||!!hooks.away?.();
  let active=false,data=[],loading=0,asked=0,fresh=0,failed=false,history=[],since=null,own=[],rows=[],partly=false,due=null,drawn=0,cost=0,joined=0,effort=0,over=[],standing=[],early=[],mouse=null,shift=0,hit=null,places=[],serial=0,timer=null;
+ // got: the record as far as it was sent. all: also the small walls and those of days ago.
+ let got=null,wide=false,busy=false;
  const seen=new Map(),small=globalThis.matchMedia?.('(max-width:860px)');
  const tick=()=>STEPS[saved.step];
  // Every wall in one shape, whoever saw it. One out of sight was seen at u.
@@ -151,11 +153,22 @@ function initChart119(el,hooks){
  }
  // The page keeps its own walls too: the collector leaves out short ones and does not
  // follow every market. Those both have seen are joined.
+ // Every few hours it is sent as a whole again, in case anything was missed.
+ const whole=()=>saved.min<bands119.LARGE||(saved.bars+shift)*tick()>bands119.DAY;
  async function past(){
-  asked=Date.now();
-  try{const x=await hooks.history?.();if(x){history=[...x.rows,...x.alive];joined=0;since=x.since;partly=since!=null&&x.rows.some(w=>w.f<since-60000)}}catch{asked-=240000}
-  soon();
+  const now=Date.now(),want=whole(),recent=!!got&&(got.all||!want)&&now-got.at<bands119.RECENT&&now-got.base<21600000,all=wide=recent?got.all:want;
+  asked=now;busy=true;
+  try{
+   const x=await hooks.history?.(bands119.ask(all,recent)),v=x&&recent?bands119.add(got,x):x;
+   if(v){
+    got={...v,all,at:now,base:recent?got.base:now};
+    history=[...v.rows,...v.alive];joined=0;since=v.since;partly=since!=null&&v.rows.some(w=>w.f<since-60000);
+   }else if(x){got=null;asked=0}
+  }catch{asked-=240000}
+  busy=false;soon();
  }
+ // Smaller walls or an earlier time are asked for at once, the rest every five minutes.
+ const renew=()=>{if(!busy&&(Date.now()-asked>=300000||!wide&&whole()))void past()};
  // The price on the axis is the one of Binance spot. The others stand a little above or
  // below it, so a wall is moved by as much as its market was off when it was put up.
  const at=w=>w.p/(1+(w.g??hooks.gap(w.m)??0));
@@ -174,6 +187,7 @@ function initChart119(el,hooks){
  function draw(){
   if(unseen())return;
   const begun=performance.now();
+  renew();
   drawn=Date.now();live();status();paint();cost=.8*cost+.2*(performance.now()-begun);
  }
  function paint(){
@@ -184,12 +198,13 @@ function initChart119(el,hooks){
   g.setTransform(ratio,0,0,ratio,0,0);g.fillStyle=c.ground;g.fillRect(0,0,v.w,v.h);
   g.font='12px system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif';g.textBaseline='middle';
   const bottom=v.h-H0;
-  // Before anybody watched there is no saying whether there were walls.
-  const first=since??hooks.since();
+  // Before anybody watched there is no saying whether there were walls. Nor is there
+  // while that part of the record is still on its way.
+  const lacks=got&&!got.all&&whole(),first=lacks?Math.max(since??0,saved.min<bands119.LARGE?hooks.since()??v.now:got.base-bands119.DAY):since??hooks.since();
   let said=null;
   if(first==null||first>v.t0){
    const x=first==null?v.right:Math.min(v.right,v.x(first));
-   if(x>2){g.fillStyle=c.blank;g.fillRect(0,0,x,bottom);if(x>330)said=[first==null?'还没有墙的记录':clock(first,5,16)+' 起才有'+(partly?'完整记录，之前只有 Binance 的一部分':'墙的记录'),x-4]}
+   if(x>2){g.fillStyle=c.blank;g.fillRect(0,0,x,bottom);if(x>330)said=[lacks?busy?'更早的正在取':'更早的没取到，一分钟后再试':first==null?'还没有墙的记录':clock(first,5,16)+' 起才有'+(partly?'完整记录，之前只有 Binance 的一部分':'墙的记录'),x-4]}
   }
   // The scales.
   const unit=[10,20,25,50,100,200,250,500,1000,2000].find(u=>(v.hi-v.lo)/u<=Math.max(4,v.h/62))??5000;
@@ -407,13 +422,13 @@ function initChart119(el,hooks){
    active=on;box.hidden=!on;clearInterval(timer);
    if(!on)return;
    if(!data.length||Date.now()-fresh>60000)void load();
-   if(Date.now()-asked>60000)void past();
+   if(!busy&&Date.now()-asked>60000)void past();
    draw();
    timer=setInterval(()=>{
     if(unseen())return;
     // The exchange's own candles correct what the trades have drawn.
     if(Date.now()-loading>=(failed?10000:60000))void load();
-    if(Date.now()-asked>=300000)void past();
+    renew();
     soon();
    },1000);
   }};

@@ -1,4 +1,4 @@
-import {VENUES,sampling} from './format.js?v=125';
+import {VENUES,sampling} from './format.js?v=127';
 export const ENDPOINT='https://btc-spot-minute-sg-0qlf.onrender.com/public-ten/latest';
 export const DAY_ENDPOINT='https://btc-spot-minute-sg-0qlf.onrender.com/public-ten/day';
 export const MINUTE_ENDPOINT='https://btc-spot-minute-sg-0qlf.onrender.com/public-minute/latest';
