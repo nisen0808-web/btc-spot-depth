@@ -22,8 +22,8 @@ export function locate106(rows,slot,at){
  return i-1;
 }
 
-// Use the perpetual chart's verified minute model, never treating order or
-// bankruptcy estimates as fills. Only complete no-event windows count as zero.
+// Use the perpetual chart's verified minute model of all six venues. Only complete
+// no-event windows count as zero.
 export function aggregate106(minutes,slot){
  const groups=new Map(),total=slot/minute;
  for(const row of minutes.values()){
@@ -31,7 +31,7 @@ export function aggregate106(minutes,slot){
   if(!groups.has(t))groups.set(t,{t,total,full:0,partialOi:false,oiCount:0,sum:0,n:0,l:0,s:0});
   const v=groups.get(t);
   if(row.btc!=null){v.sum+=row.btc;v.oiCount++;v.partialOi||=row.partial}
-  if(row.expected===36&&row.force.covered===row.expected)v.full++;
+  if(row.expected===60&&row.force.covered===row.expected)v.full++;
   if(row.force.n){
    v.n+=row.force.n;
    v.l+=Math.round(row.force.long*100);v.s+=Math.round(row.force.short*100);
@@ -49,7 +49,7 @@ export function aggregate106(minutes,slot){
 const formatTime=t=>date(t)+' '+hour(t);
 const price=x=>x==null?'—':num(x)+' 美元';
 const amount=x=>x==null?'—':x<1e4?price(x):num(x/1e4)+' 万美元';
-const title=['现货中间价','买单占比','永续持仓','强平成交样本'];
+const title=['现货中间价','买单占比','永续持仓','强平'];
 const colors=['#193d63','#6143ad','#165aca','#00765f','#bc2054'];
 const add=(host,tag,text)=>{
  const el=document.createElement(tag);
@@ -69,7 +69,7 @@ function build(host){
   const row=add(host,'div');
   row.className='link106-row';
   const meta=add(row,'div');
-  add(meta,'span',label+' · '+(i<3?'六所':'三所'));
+  add(meta,'span',label+' · 六所');
   const value=add(meta,'strong');
   const canvas=add(row,'canvas');
   canvas.setAttribute('role','img');
@@ -83,7 +83,7 @@ function build(host){
  add(help,'summary','交易所、统计方法与缺口');
  add(help,'p','现货为 Binance、Coinbase、OKX、Bybit、Kraken、Upbit 的中间价中位数与共同可见范围内买单占比。选择单所不会改变本图。实际统计半径改变时买单占比曲线断开。');
  add(help,'p','永续合约为 Binance、Hyperliquid、OKX、Bybit、Deribit、Kraken 的持仓合计。每分钟每所至少 6 次有效采样，任一所少于 12 次标橙色。Binance 和 OKX 可能沿用不足 20 秒前的数据，Deribit 持仓延迟约 8 小时。');
- add(help,'p','强平仅合计 Binance、Deribit、Kraken 已收到的强平成交样本，Kraken 方向按主动方判断。绿柱向上为多单，红柱向下为空单。每分钟三所各有 12 格推送证据才算完整，仍可能存在未发布的成交。覆盖不足时只计已收样本，未收到则留空。');
+ add(help,'p','强平把六所收到的全部相加。Binance、Deribit、Kraken 是成交金额，Kraken 方向按主动方判断，OKX 按接管价、Bybit 按破产价，Hyperliquid 逐单核实。绿柱向上为多单，红柱向下为空单。除 Hyperliquid 外的五所每分钟各有 12 格推送证据才算完整。覆盖不足时只计已收到的，没收到则留空。');
  add(help,'p','10 分钟视图中，现货按至少 8 次同步观测的均值计算。持仓取同一时段 10 个有效分钟的均值，缺分钟留空。强平累加这段时间的已收样本。点「同一时刻看合约与清算」跳到所选分钟，直接点选十分钟段时定位段首。');
  tracks[0].canvas.tabIndex=0;
  tracks[0].canvas.setAttribute('aria-describedby','linked106Keys');

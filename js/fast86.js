@@ -13,8 +13,8 @@ function initFast86(root,step,read,near=()=>true){
  const market=select('合约',['binance','dual','six',...perpVenues90.slice(1)],['Binance','双所合计','六所合计',...names.slice(1)]);
  const length=select('最近',[60,240,720,1440],['1 小时','4 小时','12 小时','24 小时']);
  const bucket=select('强平分档',[100,200,500],['100 美元','200 美元','500 美元']);
- const forceSource=select('强平来源',['binance','fills','deribit','kraken','okx','bybit','hyperliquid'],
-  ['Binance','三所已成交合计','Deribit','Kraken','OKX · 委托','Bybit · 破产价估算','Hyperliquid · 抽样']);
+ const forceSource=select('强平来源',['all','binance','hyperliquid','okx','bybit','deribit','kraken'],
+  ['六所合计','Binance','Hyperliquid · 逐单核实','OKX · 按接管价','Bybit · 按破产价','Deribit','Kraken']);
  const follow=add(bar,'button','回到最新'),save=add(bar,'button','保存 PNG');
  follow.type=save.type='button';save.disabled=true;
  const status=add(root,'p','正在读取已完成的分钟数据…','fstatus');
@@ -40,10 +40,10 @@ function initFast86(root,step,read,near=()=>true){
  const help=add(root,'details');add(help,'summary','如何看图与核对覆盖范围');
  add(help,'p','标记价与持仓按交易所直采的分钟均值显示。双所为 Binance 和 Hyperliquid，组合的标记价取各所均值，持仓按 BTC 相加。每所至少 6 次有效采样，缺所留空。星号表示部分采样。Binance 和 OKX 持仓可能沿用不到 20 秒，Deribit 持仓延迟约 8 小时。');
  add(help,'p','▲ 表示这一分钟采集断线，数值事后从交易所历史补回。补回的是该分钟开始时的一个读数，不是分钟均值，所以不连进曲线，点选该分钟后列在下方表格。Kraken 可以逐分钟补，Binance、OKX、Bybit 每 5 分钟才有一个历史读数，中间的分钟仍是缺测。Hyperliquid 和 Deribit 不提供历史持仓，补不回来。');
- add(help,'p','强平来源独立于上方合约选择。三所合计只统计 Binance、Deribit 和 Kraken 已收到的强平成交样本。Kraken 方向按主动方判断。OKX 按强平委托的接管价、Bybit 按破产价估算，均不计入成交。');
- add(help,'p','Hyperliquid 每个五秒格只抽查前 3 秒内金额最大的一笔主动成交。仅在交易所回执含强平标记且被清算方、方向和金额一致时计入。每分钟最多 12 笔，未核实留空。抽样单列，不参与三所合计和完整覆盖统计。');
- add(help,'p','分钟结束后等 12 秒封存。每所推送覆盖 12 / 12 才算完整，三所合计要求同一分钟三所均完整。覆盖完整也不能保证收到每笔强平。0 表示覆盖期间未收到对应方向的样本，覆盖不完整且无样本时留空。缺口期间收到的样本仍计入金额。');
- add(help,'p','按成交价、接管价或破产价归入每 100 美元档，再合并到所选宽度，含下限、不含上限。每所的笔数和多空金额与该分钟核对一致才显示价档。灰底缺少可核对的分价数据，橙色表示推送覆盖不足。粗线为所选强平来源的标记价，三所合计时取 Binance。颜色和底色差得越多，已收金额越大。');
+ add(help,'p','强平来源独立于上方合约选择。六所合计把收到的强平全部相加。Binance、Deribit 和 Kraken 是成交金额，Kraken 方向按主动方判断。OKX 按强平委托的接管价、Bybit 按破产价计算，数量是真实的，金额和成交价会差一点。Gate、HTX、Bitget 等没有接入，所以会比全网统计小。');
+ add(help,'p','Hyperliquid 不推送强平，由本站服务逐张主动单核实。主动单碰到常见做市地址时，看对方成交回执里有没有强平标记，其余的从大到小去交易所查。确认是强平才计入，并按整张单计。可能漏掉小额的单，所以不写覆盖率。这个做法上线之前的记录每 5 秒只查一笔，会明显偏小。');
+ add(help,'p','分钟结束后等 12 秒封存。每所推送覆盖 12 / 12 才算完整，六所合计要求同一分钟除 Hyperliquid 以外的五所都完整。覆盖完整也不能保证收到每笔强平。0 表示覆盖期间未收到对应方向的样本，覆盖不完整且无样本时留空。缺口期间收到的样本仍计入金额。');
+ add(help,'p','按成交价、接管价或破产价归入每 100 美元档，再合并到所选宽度，含下限、不含上限。每所的笔数和多空金额与该分钟核对一致才显示价档。灰底缺少可核对的分价数据，橙色表示推送覆盖不足。粗线为所选强平来源的标记价，六所合计时取 Binance。颜色和底色差得越多，已收金额越大。');
  add(help,'p','整段金额包括无法分档的强平。分价表与右侧横条只统计已核对的样本。1 USDT 按 1 美元折算。无法据此推算未平仓账户的清算价。');
  const ink='#142d49',muted='#526987',green='#007966',red='#bb164b',blue='#225ec6',line='#d9e3ee',grey='#dfe6f0',amber='#a85508',purple='#6045af';
  const fmt=(x,n=2)=>Number.isFinite(x)?x.toLocaleString('en-US',{maximumFractionDigits:n}):'—';
@@ -52,7 +52,7 @@ function initFast86(root,step,read,near=()=>true){
  const name=()=>market.options[market.selectedIndex].textContent;
  const venue=id=>names[perpVenues90.indexOf(id)];
  const mended='这一分钟断线，事后从交易所历史补回';
- const classify={fill:'强平成交',order:'强平委托估算',bankruptcy:'破产价估算',sample:'强平成交抽样',unsupported:'暂无数据'};
+ const classify={all:'强平',fill:'强平成交',order:'强平委托',bankruptcy:'强平 · 破产价',sample:'已核实强平',unsupported:'暂无数据'};
  let data,rows=[],lock=null,focus=null,failed=false,busy=false,timer,rev=0,axis,lastFile='';
  const back=document.getElementById?.('spotJump');
  const query=back?new URLSearchParams(globalThis.location?.search):null;
@@ -62,7 +62,7 @@ function initFast86(root,step,read,near=()=>true){
   originStep=step==='600'?600:60;
   if(!Number.isSafeInteger(at)||at<=0||at%60||at>Date.now()/1000)return false;
   lock=at*1000;waiting=focus=null;
-  length.value='1440';market.value='six';forceSource.value='fills';
+  length.value='1440';market.value='six';forceSource.value='all';
   return true;
  }
  aim(Number(query?.get('at')),query?.get('step'));
@@ -70,7 +70,7 @@ function initFast86(root,step,read,near=()=>true){
  function draw(){
   if(!data)return;
   const b=+bucket.value;
-  const src=forceSource.value,combined=src==='fills',label=combined?'三所合计':venue(src);
+  const src=forceSource.value,combined=src==='all',label=combined?'六所合计':venue(src);
   const ref=combined?'binance':src;
   rows=modelFast86(data,market.value,b,src);
   const n=rows.length,dx=W/n,x=i=>X+dx*(i+.5),good=rows.filter(r=>r.price!=null);
@@ -83,16 +83,16 @@ function initFast86(root,step,read,near=()=>true){
   const back115=r.filled.map(m=>venue(m.id)),missing=names.filter((s,k)=>!r.markets.some(m=>m.id===perpVenues90[k])&&!back115.includes(s));
   const late=Date.now()-data.end>95000, fills=summarize90(rows);
   const stats=Object.fromEntries(perpVenues90.map(id=>[id,venueStats91(data.rows,id)]));
-  const kind=combined?'fill':stats[src].kind,type=classify[kind],sample=kind==='sample',absent=kind==='unsupported';
+  const kind=combined?'all':stats[src].kind,type=classify[kind],sample=kind==='sample',absent=kind==='unsupported';
   const f=r.force,full=f.covered===r.expected;
-  const priced=kind==='order'?'接管价':kind==='bankruptcy'?'破产价':'成交价';
-  const note=absent?'当前时段无此来源':sample?'每五秒只抽查前 3 秒最大一笔主动成交，核实强平后单列，不计入合计':
-   combined?'仅计 Binance、Deribit、Kraken 已收强平成交，Kraken 方向按主动方判断':
-   kind==='order'?'强平委托按接管价估算，不计入成交':kind==='bankruptcy'?'按破产价估算，不计入成交':
-   src==='kraken'?'已收强平成交样本，方向按主动方判断':'已收强平成交样本';
-  const scope=absent?'未接入':sample?'仅抽样，覆盖未知':combined?'完整覆盖 '+r.complete.length+' / 3 所':'推送覆盖 '+f.covered+' / 12';
-  const period=absent?'暂无数据':sample?'抽样不计覆盖率':'完整覆盖 '+fills.full+' / '+n+' 分钟';
-  coverage.dataset.warn=String(!full||kind!=='fill'||fills.full<n);
+  const priced=kind==='order'?'接管价':kind==='bankruptcy'?'破产价':combined?'价格':'成交价';
+  const note=absent?'当前时段无此来源':sample?'逐单核实，可能漏掉小额':
+   combined?'收到的强平相加，OKX 按接管价，Bybit 按破产价':
+   kind==='order'?'强平委托按接管价计算，数量真实，价格不是成交价':kind==='bankruptcy'?'按破产价计算，数量真实，价格不是成交价':
+   src==='kraken'?'已收强平成交，方向按主动方判断':'已收强平成交';
+  const scope=absent?'未接入':sample?'逐单核实':combined?'推送完整 '+r.complete.length+' / 5 所':'推送覆盖 '+f.covered+' / 12';
+  const period=absent?'暂无数据':sample?'不写覆盖率':'完整覆盖 '+fills.full+' / '+n+' 分钟';
+  coverage.dataset.warn=String(!full||absent||sample||fills.full<n);
   coverage.textContent=label+'　·　'+note+(absent?'':'　·　本分钟'+scope+
    (combined&&r.complete.length?'（'+r.complete.map(venue).join('、')+'）':'')+'　·　整段'+period)+
    (data.rows.some(row=>row.liquidations)?'':'　·　当前接口仅提供 Binance 强平');
@@ -101,9 +101,9 @@ function initFast86(root,step,read,near=()=>true){
   for(const id of perpVenues90){
    const detail=stats[id],current=venueForce91(data.rows[i],id),tr=add(venueBody,'tr');
    const available=detail.kind!=='unsupported',sampled=detail.kind==='sample';
-   tr.dataset.selected=String(combined?fillIds91.includes(id):src===id);
+   tr.dataset.selected=String(combined?available:src===id);
    const received=current.kind==='unsupported'?'—':sampled?(current.n?'核实 '+current.n+' 笔':'—'):current.covered+' / 12';
-   for(const value of [venue(id),classify[detail.kind],received,sampled?'仅抽样':available?detail.full+' / '+n:'—',
+   for(const value of [venue(id),classify[detail.kind],received,sampled?'逐单核实':available?detail.full+' / '+n:'—',
     detail.n||detail.full?fmt(detail.n):'—',money(detail.long),money(detail.short)])add(tr,'td',value);
   }
   const range=p=>fmt(p,0)+' 至 '+fmt(p+b,0)+' 美元';
@@ -118,7 +118,7 @@ function initFast86(root,step,read,near=()=>true){
    for(const v of [range(p),money(l/100),money(s/100),fmt(nl),fmt(ns)])add(tr,'td',v);
   }
   const none=absent?'该时段无此来源':fills.n?'有强平汇总，暂无可核对的'+priced+'档':
-   sample?'该时段未核实到强平样本':fills.full?'该时段未收到强平样本':'强平推送覆盖不足，暂无样本';
+   sample?'该时段没有核实到强平':fills.full?'该时段未收到强平':'强平推送覆盖不足，暂无样本';
   if(!bands.length)add(add(amountBody,'tr'),'td',none).colSpan=5;
   status.dataset.error=String(failed||late||r.price==null);
   status.textContent=(failed?'更新失败，保留上次数据。':late?'数据更新延迟。':'')+
@@ -195,8 +195,8 @@ function initFast86(root,step,read,near=()=>true){
   text(R,232,'多单   '+money(f.long),23,green,'left',700,RW);
   text(R,273,'空单   '+money(f.short),23,red,'left',700,RW);
   text(R,317,(f.n||full?f.n+' 笔':'未确认')+'　'+scope,19,full?muted:amber,'left',500,RW);
-  const unknown=absent?'当前时段无此来源':sample?'本分钟未核实到强平样本':'覆盖不足，无法判断是否有强平';
-  text(R,361,f.n?(r.bins?'本分钟'+priced+'档已核对 '+r.matched+' / '+f.n+' 笔':'本分钟缺少可核对的'+priced+'档'):full?'本分钟未收到强平样本':unknown,19,muted,'left',500,RW);
+  const unknown=absent?'当前时段无此来源':sample?'本分钟没有核实到强平':'覆盖不足，无法判断是否有强平';
+  text(R,361,f.n?(r.bins?'本分钟'+priced+'档已核对 '+r.matched+' / '+f.n+' 笔':'本分钟缺少可核对的'+priced+'档'):full?'本分钟未收到强平':unknown,19,muted,'left',500,RW);
   text(X,416,'永续持仓  /  BTC',21,blue,'left',700);
   text(X+W,416,(rows.some(q=>q.mended)?'▲ 断线后补回　·　':'')+'灰色缺测　·　橙线或 * 为部分采样',18,muted,'right');
   trend('btc',443,108,blue);
@@ -204,7 +204,7 @@ function initFast86(root,step,read,near=()=>true){
   const change=r.btc==null||rows[i-1]?.btc==null?null:r.btc-rows[i-1].btc;
   text(R,485,(change>0?'+':'')+fmt(change,4)+' BTC',30,blue,'left',700);
   text(R,532,['six','deribit'].includes(market.value)?'含 Deribit 延迟约 8 小时的持仓':'按有效采样计算分钟均值',19,muted);
-  text(X,594,label+'  '+type+(kind==='fill'?'样本':''),24,ink,'left',700);
+  text(X,594,label+'  '+type,24,ink,'left',700);
   text(X+W,594,'上方为多单　下方为空单　·　'+(sample||absent?period:'橙色覆盖不足'),19,muted,'right');
   const maxForce=Math.max(1,...rows.map(q=>Math.max(q.force.long||0,q.force.short||0)));
   if(fills.n)for(const sign of [-1,1])text(X-12,674+sign*48,money(maxForce),17,sign<0?green:red,'right',500,122);
@@ -221,7 +221,7 @@ function initFast86(root,step,read,near=()=>true){
   text(R,718,(fills.n||fills.full?fmt(fills.n)+' 笔':'未确认')+'　'+period,19,fills.full<n?amber:muted,'left',500,RW);
   ticks(761);
   rule(36,792,1880,792);
-  text(36,830,label+'  ·  '+(kind==='fill'?'强平成交价档':absent?type:type+'价档'),28,ink,'left',700,394);
+  text(36,830,label+'  ·  '+(absent?type:type+'价档'),28,ink,'left',700,394);
   text(455,831,'每档 '+b+' 美元',21,blue,'left',700);
   text(665,831,'多单',20,green,'left',700);text(741,831,'空单',20,red,'left',700);
   text(X+W,831,word('深色金额高　·　深蓝线为 ','亮色金额高　·　亮线为 ')+venue(ref)+' 标记价'+(combined?'基准':''),18,muted,'right');
@@ -275,9 +275,9 @@ function initFast86(root,step,read,near=()=>true){
   }
   ticks(1323);
   text(R,1323,absent?'暂无强平数据':sample?'灰底无已核实的分价样本':'灰底缺分价　·　橙线覆盖或分价不足',18,muted);
-  const desc=a=>a?'多单 '+money(a[0]/100)+'　空单 '+money(a[1]/100)+'　'+fmt(a[2]+a[3])+' 笔':'本档未收到样本';
+  const desc=a=>a?'多单 '+money(a[0]/100)+'　空单 '+money(a[1]/100)+'　'+fmt(a[2]+a[3])+' 笔':'本档未收到强平';
   const total=focus==null?none:range(focus)+'　整段已分档　'+desc(fills.bins.get(focus));
-  const local=when(r.t)+'　'+(r.bins?(focus==null?'该分钟未收到强平样本':desc(r.bins.get(focus))):f.n?'本分钟有强平汇总，缺少可核对的价档':absent||sample?unknown:'本分钟推送覆盖不足')+
+  const local=when(r.t)+'　'+(r.bins?(focus==null?'该分钟未收到强平':desc(r.bins.get(focus))):f.n?'本分钟有强平汇总，缺少可核对的价档':absent||sample?unknown:'本分钟推送覆盖不足')+
    (f.n>r.matched&&r.matched?'　另有 '+(f.n-r.matched)+' 笔缺价档':'');
   text(36,1370,total,23,ink,'left',700,1820);
   text(36,1410,local,20,muted,'left',500,1820);
@@ -288,7 +288,7 @@ function initFast86(root,step,read,near=()=>true){
   text(0,0,'@PhyrexNi',270,ink,'center',700,1720);g.restore();
   point.textContent=total+'　·　'+local+'　·　点击图表锁定，方向键回看，End 回到最新。';
   save.disabled=!good.length&&!fills.n&&!fills.full;
-  lastFile='BTC-'+market.value+'-1m-'+r.t+'-'+b+'USD'+(src==='binance'?'':'-'+src)+'.png';
+  lastFile='BTC-'+market.value+'-1m-'+r.t+'-'+b+'USD'+'-'+src+'.png';
  }
  function move(k,p){
   if(!rows.length)return;

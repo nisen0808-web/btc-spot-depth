@@ -2,7 +2,9 @@
 // minutes. A missing price profile never invalidates a known minute total.
 const perpVenues90=['binance','hyperliquid','okx','bybit','deribit','kraken'];
 const kinds91={binance:'fill',deribit:'fill',kraken:'fill',okx:'order',bybit:'bankruptcy',hyperliquid:'sample'};
-const fillIds91=Object.keys(kinds91).filter(id=>kinds91[id]==='fill');
+// Hyperliquid has no feed of liquidations. What is verified there counts, but it
+// cannot prove that a minute is complete.
+const feedIds91=Object.keys(kinds91).filter(id=>kinds91[id]!=='sample');
 function validateMinute90(v,count,now=Date.now()){
  const check=ok=>{if(!ok)throw Error('Invalid minute data')};
  const positive=x=>Number.isFinite(x)&&x>0&&x<1e7;
@@ -29,7 +31,7 @@ function validateMinute90(v,count,now=Date.now()){
    const f=r.liquidations[id];
    checkForce(f);
    check(Object.keys(f).every(k=>['kind','covered','n','long','short','bands'].includes(k)));
-   if(id==='hyperliquid')check(f.covered===0&&(f.kind==='sample'&&f.n<=12||f.kind==='unsupported'&&f.n===0));
+   if(id==='hyperliquid')check(f.covered===0&&(f.kind==='sample'&&f.n<=5000||f.kind==='unsupported'&&f.n===0));
    else check(f.kind===kinds91[id]);
   }
  }
@@ -62,21 +64,21 @@ function venueForce91(row,id){
  return {kind:'unsupported',covered:0,n:0,long:null,short:null};
 }
 function minuteForce91(row,source,width){
- const ids=source==='fills'?fillIds91:[source];
+ const ids=source==='all'?perpVenues90:[source];
  const parts=ids.map(id=>{
   const force=venueForce91(row,id);
   return {force,bins:profile90({force,bands:force.bands},width)};
  });
  const complete=ids.filter((id,i)=>parts[i].force.covered===12);
- if(source!=='fills'){
+ if(source!=='all'){
   const {force,bins}=parts[0];
   return {force,bins,complete,expected:12,matched:bins?force.n:0};
  }
  // Sum each venue's reconciled bands separately. A missing profile must not
  // discard other venues' prices or attach a guessed price to this total.
  const {n,covered,bins,matched,long,short}=summarize90(parts);
- const expected=12*ids.length,known=n>0||covered===expected;
- return {force:{kind:'fill',n,covered,long:known?long:null,short:known?short:null},
+ const expected=12*feedIds91.length,known=n>0||covered===expected;
+ return {force:{kind:'all',n,covered,long:known?long:null,short:known?short:null},
   bins:matched||!n&&known?bins:null,expected,complete,matched};
 }
 function venueStats91(rows,id){
