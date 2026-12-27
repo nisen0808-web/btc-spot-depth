@@ -15,7 +15,7 @@ const hidden=eval(read('js/orders112.js').match(/const hidden=(\[[^\]]*\])/)[1])
 const service='https://btc-spot-minute-sg-0qlf.onrender.com';
 
 test('the page loads its scripts in the order they need each other',()=>{
- assert.deepEqual(names,['walls112','bands119','feeds112','hedge112','book112','past116','shot116','live115','whales112','owners112','records113','chart119','ai121','orders112','minute90','fast86','levels129','liqs129','sheet131','here123'].map(n=>'js/'+n+'.js'));
+ assert.deepEqual(names,['walls112','bands119','feeds112','hedge112','book112','past116','shot116','live115','whales112','owners112','records113','chart119','ai121','pick131','orders112','minute90','fast86','levels129','liqs129','sheet131','here123'].map(n=>'js/'+n+'.js'));
 });
 
 test('the page may reach the exchanges it shows, three public routes and the comments',()=>{

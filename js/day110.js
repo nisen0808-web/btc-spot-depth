@@ -1,6 +1,6 @@
-import {SLOT,HOUR,num,usd,date,hour,local,sampling} from './format.js?v=131';
-import {strength,pressureZone} from './metrics.js?v=131';
-import {fetchBatch,fetchDay,mergeBatch} from './data.js?v=131';
+import {SLOT,HOUR,num,usd,date,hour,local,sampling} from './format.js?v=132';
+import {strength,pressureZone} from './metrics.js?v=132';
+import {fetchBatch,fetchDay,mergeBatch} from './data.js?v=132';
 
 // A fixed look at the latest 24 hours for first-time readers. It ignores the
 // replayed period and the chosen comparison, and leaves out what it can't show.

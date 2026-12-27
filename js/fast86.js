@@ -1,7 +1,7 @@
 'use strict';
-// around() gives the parts of the page above and below the chart, which are in the picture
-// that is saved as well.
-function initFast86(root,step,read,near=()=>true,around=()=>[[],[]]){
+// around(): {levels,day}, what stands above and below the chart on the page. With it whoever
+// saves the picture picks from the whole page. Without it the picture is the chart.
+function initFast86(root,step,read,near=()=>true,around=null){
  if(step!==60)throw Error('Only completed minutes are available');
  root.replaceChildren();root.classList.add('f86');
  const names=['Binance','Hyperliquid','OKX','Bybit','Deribit','Kraken'];
@@ -19,6 +19,7 @@ function initFast86(root,step,read,near=()=>true,around=()=>[[],[]]){
   ['六所合计','Binance','Hyperliquid · 逐单核实','OKX · 按接管价','Bybit · 按破产价','Deribit','Kraken']);
  const follow=add(bar,'button','回到最新'),save=add(bar,'button','保存 PNG');
  follow.type=save.type='button';save.disabled=true;
+ const choice=add(root,'div');choice.hidden=true;
  const status=add(root,'p','正在读取已完成的分钟数据…','fstatus');
  status.setAttribute('role','status');
  const coverage=add(root,'p','','coverage91');
@@ -286,8 +287,10 @@ function initFast86(root,step,read,near=()=>true,around=()=>[[],[]]){
   rule(36,1434,1880,1434);
   text(36,1470,label+'　·　'+note+'。'+(absent?'':'缺少分价时仍计入整段汇总。')+'时间为 GMT+8。',19,muted,'left',500,1440);
   text(1880,1470,'交易所直采  /  @PhyrexNi',20,ink,'right',700);
-  g.save();g.translate(960,755);g.rotate(-.066);g.globalAlpha=.046;
-  text(0,0,'@PhyrexNi',270,ink,'center',700,1720);g.restore();
+  if(!bare){
+   g.save();g.translate(960,755);g.rotate(-.066);g.globalAlpha=.046;
+   text(0,0,'@PhyrexNi',270,ink,'center',700,1720);g.restore();
+  }
   point.textContent=total+'　·　'+local+'　·　点击图表锁定，方向键回看，End 回到最新。';
   save.disabled=!good.length&&!fills.n&&!fills.full;
   lastFile='BTC-'+market.value+'-1m-'+r.t+'-'+b+'USD'+'-'+src+'.png';
@@ -318,16 +321,23 @@ function initFast86(root,step,read,near=()=>true,around=()=>[[],[]]){
   const k=rows.findIndex(q=>q.t===(lock??rows.at(-1).t));
   move(k+(e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0),focus==null?null:focus+(e.key==='ArrowUp'?1:e.key==='ArrowDown'?-1:0)*axis.b);
  };
- save.onclick=()=>{
-  const file=lastFile,dark=theme?.dark;
+ const cells=el=>[...el.children].map(tr=>[...tr.children].map(td=>td.textContent));
+ const items=()=>[['levels','当前最大清算位置'],['trend','标记价、持仓和强平走势'],['bands','强平价档'],['venues',holding.textContent],['day','近 24 小时强平']].map(([id,name])=>({id,name}));
+ // The heading and the last line of the chart go with either half of it. The watermark lies
+ // across both, so a half is drawn without it.
+ const half=chosen=>chosen&&chosen.has('trend')!==chosen.has('bands');
+ function page(chosen){
+  const {levels,day}=around(),on=id=>chosen.has(id),chart=on('trend')||on('bands');
+  return sheet131.make([on('levels')&&levels,
+   chart&&{from:c,cuts:[[0,96],on('trend')&&[96,792],on('bands')&&[792,1432],[1432,1510]].filter(Boolean),marked:!half(chosen)},
+   on('venues')&&{title:holding.textContent,said:when((rows.find(q=>q.t===lock)??rows.at(-1)).t)+' GMT+8',table:[columns,...cells(body)]},on('day')&&day].filter(Boolean),'BTC 合约持仓与清算',when(Date.now()));
+ }
+ let bare=false;
+ function store(chosen){
+  if(save.disabled)return;
+  const file=lastFile,dark=theme?.dark,again=dark||half(chosen);
   let out=c;
-  const paint=()=>{
-   if(dark)draw();
-   if(typeof sheet131==='undefined')return;
-   const [above,below]=around();
-   out=sheet131.make([...above,c,{title:holding.textContent,said:when((rows.find(q=>q.t===lock)??rows.at(-1)).t)+' GMT+8',
-    table:[columns,...[...body.children].map(tr=>[...tr.children].map(td=>td.textContent))]},...below],'BTC 合约持仓与清算',when(Date.now()));
-  };
+  const paint=()=>{bare=half(chosen);if(again)draw();bare=false;if(chosen)out=page(chosen)};
   // The picture is taken by day. At night the page has it back before it is shown.
   if(dark)theme.day(paint);else paint();
   out.toBlob(blob=>{
@@ -335,8 +345,9 @@ function initFast86(root,step,read,near=()=>true,around=()=>[[],[]]){
    const a=document.createElement('a');a.href=URL.createObjectURL(blob);
    a.download=file;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
   },'image/png');
-  if(dark)draw();
- };
+  if(again)draw();
+ }
+ if(around)pick131.init(save,choice,'futures',items,store);else save.onclick=()=>store(null);
  follow.onclick=()=>{waiting=lock=focus=null;draw()};
  market.onchange=()=>draw();
  bucket.onchange=forceSource.onchange=()=>{focus=null;draw()};

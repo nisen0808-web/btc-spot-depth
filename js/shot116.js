@@ -84,6 +84,20 @@ function turned(b){
 const leans={buy:'买单较多',sell:'卖单较多',even:'买卖均衡'};
 // The figures of a moment in one line of text.
 const words=b=>[b.score===null?null:'强弱指数 '+num(b.score,1)+'，'+leans[b.lean],...sides.map(k=>b.blocks[k]&&said[k]+'集中在 '+num(b.blocks[k].lo)+'–'+num(b.blocks[k].hi)+' 美元，'+(b.blocks[k].partial?'可见':'共')+' '+wan(b.blocks[k].usd))].filter(Boolean).join('。')+'。';
+// Where the parts of the picture lie, one under the other. All but the first and the last
+// line can be left out.
+const TOP=264,ROW=36,LINE=34,FOOT=TOP+ROW*(2*HALF+1),LIST=FOOT+46,UNDER=LIST+2*EACH*LINE+6,END=44;
+const pieces=[['score','买卖盘强弱指数',80,194],['table','挂单分布和增减',194,FOOT+2],['orders','挂着的大单和买卖力量',FOOT+2,UNDER]].map(([id,name,from,to])=>({id,name,from,to}));
+function trim(canvas,chosen){
+ const k=canvas.width/W,H=canvas.height/k,end=H-END,rows=[[0,80],...pieces.filter(p=>chosen.has(p.id)).map(p=>[p.from,p.to]),...chosen.has('report')&&end>UNDER?[[UNDER,end]]:[],[end,H]];
+ const tall=rows.reduce((s,[a,b])=>s+b-a,0);
+ if(tall===H)return canvas;
+ const out=document.createElement('canvas'),g=out.getContext('2d');out.width=canvas.width;out.height=tall*k;
+ let y=0;for(const [a,b] of rows){g.drawImage(canvas,0,a*k,out.width,(b-a)*k,0,y*k,out.width,(b-a)*k);y+=b-a}
+ // The name stands beside the index, so it moves to the last line without it.
+ if(!chosen.has('score')){g.scale(k,k);g.font='700 20px '+FONT;g.textAlign='right';g.fillStyle='#2867db';g.fillText('@PhyrexNi',RIGHT,tall-15)}
+ return out;
+}
 // report: null, or {parts, tag, cited}. A part is {text, side?, bold?}.
 function draw(s,report=null,canvas=document.createElement('canvas'),scale=2){
  const g=canvas.getContext('2d'),font=(size,weight)=>g.font=weight+' '+size+'px '+FONT;
@@ -92,7 +106,7 @@ function draw(s,report=null,canvas=document.createElement('canvas'),scale=2){
  const box=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h)};
  const rule=(x,y,x2,y2,color=line,size=1.5)=>{g.beginPath();g.strokeStyle=color;g.lineWidth=size;g.moveTo(x,y);g.lineTo(x2,y2);g.stroke()};
  const b=board(s),cited=report?.cited??new Set(),kind=b.kind;
- const top=264,ROW=36,foot=top+ROW*b.rows.length,list=foot+46,LINE=34,under=list+2*EACH*LINE+6,H=under+(report?126:44);
+ const top=TOP,foot=FOOT,list=LIST,under=UNDER,H=under+(report?82:0)+END;
  canvas.width=W*scale;canvas.height=H*scale;g.scale(scale,scale);box(0,0,W,H,'#fff');
 
  write(LEFT,58,'BTC 订单簿与大单',38);write(RIGHT,56,when(s.at)+' GMT+8',25,ink,600,'right');
@@ -200,5 +214,5 @@ function save(canvas,name){
   a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);done(true);
  },'image/png'));
 }
-return {board,turned,words,draw,save,file,when,place,lines};
+return {board,turned,words,draw,pieces,trim,save,file,when,place,lines};
 })();
