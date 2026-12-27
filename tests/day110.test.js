@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {setSlot,VENUES} from '../js/format.js?v=128';
+import {setSlot,VENUES} from '../js/format.js?v=129';
 import {dayModel,daySentences} from '../js/day110.js';
-import {parseDay} from '../js/data.js?v=128';
-import {strength} from '../js/metrics.js?v=128';
+import {parseDay} from '../js/data.js?v=129';
+import {strength} from '../js/metrics.js?v=129';
 
 const DAY=86400,end=1797980400;
-function data({from=45000,to=48600,count=1441,perps=1440,late=0,oi=[250000,244000],long=1e4,short=5e4,covered=36,n=1}={}){
+function data({from=45000,to=48600,count=1441,perps=1440,late=0,oi=[250000,244000],long=1e4,short=5e4,covered=60,n=1}={}){
  setSlot(60);
  const rows=Array.from({length:count},(_,i)=>{
   const t=end-(count-i)*60,mid=from+(to-from)*i/(count-1),score=t>=end-3600?40:55;
@@ -15,7 +15,7 @@ function data({from=45000,to=48600,count=1441,perps=1440,late=0,oi=[250000,24400
  const stop=end-late*60;
  const minutes=new Map(Array.from({length:perps},(_,i)=>{
   const t=(stop-(perps-i)*60)*1000;
-  return [t,{t,btc:oi[0]+(oi[1]-oi[0])*i/(perps-1),expected:36,force:{n,covered,long:n?long:0,short:n?short:0}}];
+  return [t,{t,btc:oi[0]+(oi[1]-oi[0])*i/(perps-1),expected:60,force:{n,covered,long:n?long:0,short:n?short:0}}];
  }));
  return {rows,lows:[44000,49500],minutes};
 }
@@ -25,7 +25,7 @@ test('one day of price, open interest, liquidations and balance in plain words',
  const text=say(data());
  assert.equal(text[0],'近 24 小时 BTC 从 45,000 美元涨到 48,600 美元，涨 8.0%。');
  assert.equal(text[1],'六所永续持仓减少 6,000 BTC（2.4%）。');
- assert.equal(text[2],'三所已收到的强平样本里，空单约 7,200 万美元，多单约 1,440 万美元。');
+ assert.equal(text[2],'六所已收到的强平里，空单约 7,200 万美元，多单约 1,440 万美元。');
  assert.equal(text[3],'近 1 小时近价买单占比中位数 40.0%，低于近 24 小时的 55.0%。');
  assert.match(say(data({from:48600,to:45000,oi:[100,110]})).join(''),/跌到 45,000 美元，跌 7\.4%。六所永续持仓增加 10 BTC（10\.0%）/);
  assert.match(say(data({to:45001}))[0],/基本没变/);
@@ -37,10 +37,10 @@ test('short history, gaps and incomplete pushes never read as a full-day conclus
  assert.match(say(data({perps:700}))[1],/暂时不比较/);
  assert.match(say(data({perps:700}))[2],/缺得太多/);
  assert.match(say(data({late:15}))[1],/暂时不比较/);
- assert.match(say(data({covered:30}))[2],/只覆盖了 83% 的时间，金额会偏低/);
+ assert.match(say(data({covered:50}))[2],/只覆盖了 83% 的时间，金额会偏低/);
  assert.match(say(data({covered:10}))[2],/缺得太多/);
- assert.match(say(data({n:0}))[2],/没有收到强平样本/);
- assert.match(say(data({n:0,covered:24}))[2],/没有收到强平样本，但推送只覆盖了 66% 的时间，可能有漏掉的。/);
+ assert.match(say(data({n:0}))[2],/没有收到强平。/);
+ assert.match(say(data({n:0,covered:40}))[2],/没有收到强平，但推送只覆盖了 66% 的时间，可能有漏掉的。/);
  assert.match(say(data({long:0}))[2],/空单约 7,200 万美元，没有收到多单。/);
  const empty={...data(),minutes:new Map()};
  assert.match(say(empty)[1],/正在读取/);

@@ -29,7 +29,7 @@ export function createPerps113(){
    const q=globalThis.validateMinute90(await res.json(),count);
    if(q.end<state.end)throw Error('stale minutes');
    merge106(raw,q.rows,q.end);
-   merge106(minutes,globalThis.modelFast86(q,'six',100,'fills'),q.end);
+   merge106(minutes,globalThis.modelFast86(q,'six',100,'all'),q.end);
    state.end=q.end;state.oldest=Math.min(...minutes.keys());state.failed=false;
   }catch{state.failed=true}
  }

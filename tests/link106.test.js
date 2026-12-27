@@ -17,14 +17,14 @@ const minutes=(count=60,until=end)=>({
   force:{n:0,long:0,short:0,covered:12},
   liquidations:{
    binance:empty('fill'),deribit:empty('fill'),kraken:empty('fill'),
-   okx:{...empty('order'),n:1,long:1000},bybit:empty('bankruptcy'),
+   okx:empty('order'),bybit:empty('bankruptcy'),
    hyperliquid:{kind:'sample',n:0,long:null,short:null,covered:0}
   }
  }))
 });
 const api=vm.createContext({});
 vm.runInContext(source('minute90'),api);
-const from=v=>api.modelFast86(api.validateMinute90(v,v.rows.length,v.end+13000),'six',100,'fills');
+const from=v=>api.modelFast86(api.validateMinute90(v,v.rows.length,v.end+13000),'six',100,'all');
 
 test('minute selection survives coarser alignment; malformed/future input is ignored',()=>{
  const rows=Array.from({length:30},(_,i)=>({t:end/1000-1800+i*60})),coarse=rows.filter((r,i)=>i%10===0);
@@ -49,6 +49,7 @@ test('ten-minute open interest is a mean, liquidation fills are cumulative cents
  const v=minutes(),at=v.rows[0].t/1000;
  v.rows[0].markets[3].n=6;
  v.rows[7].liquidations.binance={...empty('fill'),n:1,long:.01};
+ v.rows[7].liquidations.okx={...empty('order'),n:1,long:1000};
  v.rows[8].liquidations.deribit={...empty('fill'),n:1,long:.07,short:.05,covered:10};
  v.rows[11].markets.pop();
  v.rows[18].liquidations.kraken={kind:'fill',n:0,covered:8,long:null,short:null};
@@ -56,11 +57,11 @@ test('ten-minute open interest is a mean, liquidation fills are cumulative cents
  merge106(cache,from(v),end);
  const m=aggregate106(cache,60),ten=aggregate106(cache,600);
  assert.equal(m.get(at).oi,6);
- assert.equal(m.get(at+7*60).long,.01);
+ assert.equal(m.get(at+7*60).long,1000.01);
  assert.equal(m.get(at+8*60).full,0);
  const a=ten.get(at),b=ten.get(at+600),c=ten.get(at+1200);
  assert.equal(a.oi,33);assert.equal(a.partialOi,true);
- assert.equal(a.long,.08);assert.equal(a.short,.05);assert.equal(a.full,9);
+ assert.equal(a.long,1000.08);assert.equal(a.short,.05);assert.equal(a.full,9);
  assert.equal(b.oi,null);assert.equal(b.long,null);assert.equal(b.full,9);
  assert.equal(c.long,0);assert.equal(c.oiCount,10);
  cache.delete(v.rows[29].t);
@@ -201,7 +202,7 @@ test('perpetual chart opens matching minute, combined sources, and linked back n
  assert.equal(back.href,'./?at='+at+'&step=600#history');
  const all=flatten(host);
  const [market,range,,sourceSelect]=all.filter(n=>n.tag==='select');
- assert.equal(market.value,'six');assert.equal(sourceSelect.value,'fills');
+ assert.equal(market.value,'six');assert.equal(sourceSelect.value,'all');
  all.find(n=>n.tag==='canvas').onkeydown({key:'ArrowLeft',preventDefault:none});
  assert.equal(back.href,'./?at='+(at-60)+'&step=600#history');
  range.value='60';range.onchange();await settle();
@@ -248,7 +249,7 @@ test('real dashboard keeps custom ranges, original minute and comparison on reso
   ]);
   return Response.json({version:1,interval,step:500,start,end,rows,venues:['binance','coinbase','okx','bybit','kraken','upbit']});
  });
- await import('../js/main.js?v=128');
+ await import('../js/main.js?v=129');
  await settle();
  assert.match(get('status').textContent,/1 分钟快照/);
  get('time').value='17';get('time').oninput();

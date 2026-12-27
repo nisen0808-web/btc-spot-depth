@@ -303,6 +303,24 @@
 :root[data-theme=dark] .f86 .force91 tr[data-selected="true"]{background:#161d2a}
 :root[data-theme=dark] .f86 .force91 td:nth-child(6),:root[data-theme=dark] .f86 .force91 th:nth-child(6){color:#35b39a}
 :root[data-theme=dark] .f86 .force91 td:last-child,:root[data-theme=dark] .f86 .force91 th:last-child{color:#ff597e}
+:root[data-theme=dark] .l129{border:1px solid #242c37;background:#121419;color:#c7e0ff}
+:root[data-theme=dark] .l129 .l129-head p{color:#819ebf}
+:root[data-theme=dark] .l129 .l129-head p[data-warn=true]{color:#ec8d51}
+:root[data-theme=dark] .l129-side{border-left:4px solid #35b39a;background:#131c1f}
+:root[data-theme=dark] .l129-side[data-side=short]{border-left-color:#ff597e;background:#1c171e}
+:root[data-theme=dark] .l129-side b{color:#35b39a}
+:root[data-theme=dark] .l129-side[data-side=short] b{color:#ff597e}
+:root[data-theme=dark] .l129-side strong{color:#35b39a}
+:root[data-theme=dark] .l129-side[data-side=short] strong{color:#ff597e}
+:root[data-theme=dark] .l129-side span{color:#bddcff}
+:root[data-theme=dark] .l129-side small{color:#8daecf}
+:root[data-theme=dark] .l129-side small+small{border-top:1px solid #262f37}
+:root[data-theme=dark] .l129-area canvas:focus-visible{outline:2px solid #5d9bff;outline-offset:-2px}
+:root[data-theme=dark] .l129 .l129-tip{color:#9ebbdc}
+:root[data-theme=dark] .l129 .l129-note{color:#819ebf}
+:root[data-theme=dark] .l129-scroll :is(td,th){border-bottom:1px solid #1e2530}
+:root[data-theme=dark] .l129-scroll th{background:#161a22}
+:root[data-theme=dark] .l129>.l129-scroll tr:last-child td{color:#bddcff}
 :root[data-theme=dark] #page113>header{background:#121419;border-bottom:1px solid var(--border)}
 :root[data-theme=dark] #page113 a{color:#7fafff}
 :root[data-theme=dark] #tabs113 a{background:none;color:#a7ccf6;text-decoration:none}

@@ -1,6 +1,6 @@
-import {NAMES,local,hour,num,usd,spanLabel} from './format.js?v=128';
-import {clock} from './now115.js?v=128';
-import {breadth,pressureZone,rankValue,band,samePriceChange} from './metrics.js?v=128';
+import {NAMES,local,hour,num,usd,spanLabel} from './format.js?v=129';
+import {clock} from './now115.js?v=129';
+import {breadth,pressureZone,rankValue,band,samePriceChange} from './metrics.js?v=129';
 
 const label=p=>usd(p)+' 至 '+usd(p+500)+' 美元';
 const money=v=>Math.abs(v)<10000?num(v)+' 美元':num(v/10000)+' 万美元';
@@ -87,8 +87,8 @@ export function renderBrief106(cfg){
   (!valid(oi?.oi)?'缺少同段六所持仓':('六所永续持仓'+(r.live?'（'+hour(oi.at)+'）':'')+' '+num(oi.oi)+' BTC'+(valid(oiChange)?
   '，较 '+ref+(Math.abs(oiChange)<.005?'持平':(oiChange>0?'增加 ':'减少 ')+num(Math.abs(oiChange))+' BTC'):'，缺少 '+ref+'对照')+
   (oi.partialOi||oi.previousPartialOi?'（部分采样）':'')+'，含 Deribit 延迟持仓'))+
-  (valid(oi?.long)&&valid(oi?.short)?'。三所已收强平样本中，多单 '+money(oi.long)+'，空单 '+money(oi.short)+
-  (oi.full<oi.total?'，推送未齐。':'。'):'。三所强平暂无完整记录。');
+  (valid(oi?.long)&&valid(oi?.short)?'。六所已收到的强平里，多单 '+money(oi.long)+'，空单 '+money(oi.short)+
+  (oi.full<oi.total?'，推送未齐。':'。'):'。六所强平暂无完整记录。');
  get('detail106').textContent='查看分所占比和最大档覆盖 · 挂单迁移对比 '+ref;
  const votesBox=get('votes106'),peaks=get('peaks106');
  votesBox.replaceChildren();peaks.replaceChildren();

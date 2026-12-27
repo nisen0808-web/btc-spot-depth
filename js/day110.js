@@ -1,13 +1,13 @@
-import {SLOT,HOUR,num,usd,date,hour,local,sampling} from './format.js?v=128';
-import {strength,pressureZone} from './metrics.js?v=128';
-import {fetchBatch,fetchDay,mergeBatch} from './data.js?v=128';
+import {SLOT,HOUR,num,usd,date,hour,local,sampling} from './format.js?v=129';
+import {strength,pressureZone} from './metrics.js?v=129';
+import {fetchBatch,fetchDay,mergeBatch} from './data.js?v=129';
 
 // A fixed look at the latest 24 hours for first-time readers. It ignores the
 // replayed period and the chosen comparison, and leaves out what it can't show.
 // The latest figures are minute snapshots. Ten-minute means are enough for the
 // day behind them, and both come in short: only the latest minute has its book.
 const FONT='Arial,"Microsoft YaHei","PingFang SC",sans-serif';
-const DAY=24*HOUR,SLACK=600,EXPECTED=36,RADIUS=.01;
+const DAY=24*HOUR,SLACK=600,EXPECTED=60,RADIUS=.01;
 const median=a=>{const s=[...a].sort((x,y)=>x-y),k=s.length>>1;return s.length%2?s[k]:(s[k-1]+s[k])/2};
 
 const near=r=>r.near??strength(r),short=r=>({t:r.t,mid:r.mid,near:near(r)});
@@ -71,8 +71,8 @@ export function daySentences(m){
    '六所永续持仓'+(oi.delta>0?'增加 ':'减少 ')+usd(Math.abs(oi.delta))+' BTC（'+pct(oi.pct)+'）。');
   const low=f&&f.share<.95&&'推送只覆盖了 '+Math.floor(f.share*100)+'% 的时间';
   const sides=f&&[['空单',f.short],['多单',f.long]].sort((x,y)=>y[1]-x[1]).map(([k,v])=>v?k+'约 '+money(v):'没有收到'+k);
-  out.push(!f?'强平推送缺得太多，暂时不比较多空。':!f.n?'三所没有收到强平样本'+(low?'，但'+low+'，可能有漏掉的。':'。'):
-   '三所已收到的强平样本里，'+sides.join('，')+
+  out.push(!f?'强平推送缺得太多，暂时不比较多空。':!f.n?'六所没有收到强平'+(low?'，但'+low+'，可能有漏掉的。':'。'):
+   '六所已收到的强平里，'+sides.join('，')+
    (low?'，'+low+'，金额会偏低。':'。'));
  }
  if(b){
@@ -117,7 +117,7 @@ export function drawTweet(canvas,m){
  const worth=z=>z?(z.partial?'可见至少 ':'')+money(z.amount):'暂无可见挂单';
  const blocks=[
   ['六所永续持仓',oi?signed(oi,usd(Math.abs(oi.delta))+' BTC'):'数据不齐',oi?signed(oi,pct(oi.pct)):'',oi?tone(oi):muted],
-  ['三所强平样本',f?'空 '+(f.short?money(f.short):'未收到'):'推送缺得太多',f?'多 '+(f.long?money(f.long):'未收到')+(f.share<.95?' · 不全':''):'',f?ink:muted],
+  ['六所强平',f?'空 '+(f.short?money(f.short):'未收到'):'推送缺得太多',f?'多 '+(f.long?money(f.long):'未收到')+(f.share<.95?' · 不全':''):'',f?ink:muted],
   ['最大买档 / 美元',band(m.bid),worth(m.bid),buy],['最大卖档 / 美元',band(m.ask),worth(m.ask),sell]];
  blocks.forEach(([name,value,note,color],i)=>{
   const at=left+i*380;
