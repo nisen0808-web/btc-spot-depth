@@ -53,7 +53,7 @@ function init(root,ask,{near=()=>true,now=Date.now,every=setInterval}={}){
  c.tabIndex=0;c.setAttribute('aria-label','每个价位有多少仓位会被清算，左右键逐档查看');
  const moves=add(root,'details',null,'l129-moves');moves.open=true;add(moves,'summary','最大清算位置怎么移动的');
  const wrap=add(moves,'div',null,'l129-scroll'),table=add(wrap,'table'),top=add(add(table,'thead'),'tr'),rows=add(table,'tbody');
- for(const t of ['时间','当时价格','空头最大清算位置','多头最大清算位置','读到的仓位占持仓'])add(top,'th',t);
+ for(const t of ['时间','当时价格','空头最大清算位置','多头最大清算位置','读到了多少'])add(top,'th',t);
  const note=add(root,'p',null,'l129-note');
  body.hidden=moves.hidden=note.hidden=true;
  theme?.pen(c);theme?.on(()=>{drawn=null;draw()});
@@ -132,13 +132,13 @@ function init(root,ask,{near=()=>true,now=Date.now,every=setInterval}={}){
    s.close.hidden=!close||same;
    if(!s.close.hidden)say(s.close,band(close)+'　'+money(close.usd)+'　'+way(close));
   }
-  const cell=x=>x?band(x)+'，'+money(x.usd):'—',part=s=>'多 '+num(s[0]*100)+'%，空 '+num(s[1]*100)+'%';
+  const cell=x=>x?band(x)+'，'+money(x.usd):'—',part=s=>'多头里 '+num(s[0]*100)+'%，空头里 '+num(s[1]*100)+'%';
   const line=(when,mark,short,long,share)=>{const tr=add(rows,'tr');for(const s of [when,num(mark)+' 美元',cell(short),cell(long),part(share)])add(tr,'td',s)};
   rows.replaceChildren();
   line('现在',v.mark,find(v,2),find(v,1),v.share);
   for(const x of v.past)line(x.hours+' 小时前（'+clock(x.at)+'）',x.mark,x.short,x.long,x.share);
   if(!v.past.length)add(add(rows,'tr'),'td','每小时存一次，满 1 小时后这里能看到位置往哪边移动。').colSpan=5;
-  say(note,'只有 Hyperliquid 能查到真实仓位和交易所算好的清算价。这里算 10 万美元以上的仓位，读到的多头占它全部持仓的 '+num(v.share[0]*100)+'%，空头占 '+num(v.share[1]*100)+'%，没读到的不算。'+
+  say(note,'只有 Hyperliquid 能查到真实仓位和交易所算好的清算价。这里只算 10 万美元以上的仓位：它的全部多头里读到了 '+num(v.share[0]*100)+'%，全部空头里读到了 '+num(v.share[1]*100)+'%，两个数各算各的，小仓位和没读到的账户不在里面。'+
    (v.waiting?'名单里还有 '+num(v.waiting)+' 个账户没读，位置可能还会变。':'')+
    '最大的仓位约 10 分钟重读一次，其他的 20 到 40 分钟，价格到过的立刻重读。补保证金、加减仓都会让位置移动。Binance、OKX、Bybit、Deribit、Kraken 不公布仓位，所以没有列。');
   draw();

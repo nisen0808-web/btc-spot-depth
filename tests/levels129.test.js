@@ -44,8 +44,8 @@ const answer=()=>({version:129,at:now,mark:49863,oi:50000,waiting:0,accounts:9,o
  assert.match(said,/真实仓位 · Hyperliquid · 12\/28 00:42 GMT\+8 · 现价 49,863 美元/);
  assert.match(said,/空头最大清算位置 59,500 至 60,000 美元 8,200 万美元　再涨 19\.3% 到 只有 1 个仓位，它一动这个位置就变 离现价 10% 以内最大 50,500 至 51,000 美元　1,900 万美元　再涨 1\.3% 到/);
  assert.match(said,/多头最大清算位置 34,000 至 34,500 美元 1\.16 亿美元　再跌 30\.8% 到 共 5 个仓位 离现价 10% 以内最大 48,000 至 48,500 美元　2,100 万美元　再跌 2\.7% 到/);
- assert.match(said,/读到的多头占它全部持仓的 31%，空头占 34%，没读到的不算/);assert.doesNotMatch(said,/没读，位置可能/);
- assert.match(said,/1 小时前（12\/27 23:42） 50,100 美元 60,000 至 60,500 美元，1\.20 亿美元 34,000 至 34,500 美元，1\.20 亿美元 多 30%，空 33% 24 小时前（12\/27 00:42） 48,000 美元 61,000 至 61,500 美元，2\.00 亿美元 —/);
+ assert.match(said,/全部多头里读到了 31%，全部空头里读到了 34%，两个数各算各的/);assert.doesNotMatch(said,/没读，位置可能/);
+ assert.match(said,/1 小时前（12\/27 23:42） 50,100 美元 60,000 至 60,500 美元，1\.20 亿美元 34,000 至 34,500 美元，1\.20 亿美元 多头里 30%，空头里 33% 24 小时前（12\/27 00:42） 48,000 美元 61,000 至 61,500 美元，2\.00 亿美元 —/);
  assert.ok(['现价 49,863','多头最大 34,000','空头最大 59,500'].every(s=>drawn.some(x=>x[0]===s)));
  // What is under the pointer, by mouse and by key.
  const c=all(root).find(x=>x.tag==='canvas'),tip=()=>all(root).find(x=>x.className==='l129-tip').textContent;
