@@ -71,8 +71,8 @@ function initOrders112(){
   new IntersectionObserver(list=>{yes=list.at(-1).isIntersecting},{rootMargin:'300px'}).observe(node);
   return ()=>yes&&!document.hidden;
  };
- const ladder=inSight(el('b112')),listed=inSight(body),named=inSight(people);
- const records=records113.reader(()=>Date.now()-opened>1500&&(ladder()||listed()||named()),()=>{follow();soon()});
+ const ladder=inSight(el('b112')),listed=inSight(body),named=inSight(people),beside=inSight(el('a121'));
+ const records=records113.reader(()=>Date.now()-opened>1500&&(ladder()||listed()||named()||beside()),()=>{follow();soon()});
  // The service finds the addresses and gets to each only once in a while. What the
  // ten that matter most hold right now comes straight from the exchange.
  const short=a=>a.slice(0,6)+'…'+a.slice(-4),owners=owners112(()=>soon());
@@ -83,7 +83,7 @@ function initOrders112(){
    return o?{...x,...whales112.classify(o.rows,o.position,w.mid),position:o.position,checked:o.at}:x;
   }).filter(x=>x.role!=='none'):[];
  };
- const follow=()=>owners.watch(!ladder()&&!listed()&&!named()?[]:(records.read()?.whales?.wallets??[]).filter(x=>x.role!=='maker'&&(named()||x.big[0]?.usd>=1e6)).map(x=>x.address));
+ const follow=()=>owners.watch(!ladder()&&!listed()&&!named()&&!beside()?[]:(records.read()?.whales?.wallets??[]).filter(x=>x.role!=='maker'&&(named()||x.big[0]?.usd>=1e6)).map(x=>x.address));
  // Large Hyperliquid orders outside market making, with what their owner holds.
  // An older look says too little about what is on the book now.
  const known=key=>key!=='perp:hyperliquid'?[]:wallet().filter(x=>x.role!=='maker'&&Date.now()-x.checked<180000).flatMap(x=>x.big.filter(o=>o.usd>=1e6).map(o=>({
@@ -95,7 +95,7 @@ function initOrders112(){
  const recorded=async(at,lacks,forces)=>{
   const none=()=>null,minute=Math.floor(at/60000)*60000;
   const books=async()=>{
-   const {fetchBatch}=await import('./data.js?v=127'),{rows}=await fetchBatch(60,'?after='+(minute-180000),8000);
+   const {fetchBatch}=await import('./data.js?v=128'),{rows}=await fetchBatch(60,'?after='+(minute-180000),8000);
    // The collector looks nine seconds into each minute.
    return past116.recent(rows.map(r=>({at:r.t*1000+9000,markets:r.markets})),at).map(f=>({at:f.at,books:f.markets.map(m=>({key:'spot:'+m.id,name:feeds112.venues['spot:'+m.id].name,at:f.at,x:past116.coarse(m)}))}));
   };
@@ -120,6 +120,17 @@ function initOrders112(){
   return bands119.copy(await r.json(),Date.now());
  };
  const chart=initChart119(el,{away:()=>!above(),span,walls:book.bands,amount:book.amount,quiet:book.quiet,since:()=>opened,gap:key=>{const a=book.mid(key),b=book.mid('spot:binance');return a&&b?a/b-1:null},history});
+ // Finished text from the service, held against the live book.
+ const held=(side,price)=>{
+  const who=(records.read()?.whales?.wallets??[]).filter(x=>x.big.some(o=>o.side===side&&o.price===price)).map(x=>owners.read(x.address));
+  return who.length&&who.every(Boolean)?who.flatMap(x=>x.rows).filter(o=>o.k===(side==='sell'?1:0)&&o.p===price).reduce((s,o)=>s+o.q,0):null;
+ };
+ // No buyer offers as much as a sell order asks without getting it.
+ const through=(key,side,price)=>{
+  const across=lent.read(key)?.view()?.layers[0].book[side==='sell'?0:1];
+  return !!across?.size&&(side==='sell'?Math.max(...across.keys())>=price:Math.min(...across.keys())<=price);
+ };
+ const reading=ai121.panel(el,{amount:book.amount,held,through,seen:()=>beside()||listed()});
  const lent=book.lend(()=>chart.markets(),()=>chart.changed());
  // The picture is taken when the button is pressed. The book goes on underneath.
  // What became of it is said for a few seconds where the number of markets stands.
@@ -240,7 +251,7 @@ function initOrders112(){
  }
  book.show(true);chart.show(true);lent.want(true);draw();
  setInterval(()=>{
-  void records.tick();follow();owners.tick();
+  void records.tick();void reading.tick();follow();owners.tick();
   if((listed()||named())&&Date.now()-drawn>=500)draw();
  },500);
  return book.lend;
