@@ -211,7 +211,7 @@ test('offline chart keeps lock, uses the selected reference and exports that sam
   const root=new Element('section');
   const all=x=>[x,...x.children.flatMap(all)];
   const settle=()=>new Promise(r=>setImmediate(r));
-  api.initFast86(root,60,async n=>{requests.push(n);return n===240?payload(n):sixSources(n)});
+  api.initFast86(root,60,async n=>{requests.push(n);return n===240?payload(n):sixSources(n)},()=>true,()=>[['above'],['below']]);
   await settle();
   const canvas=all(root).find(n=>n.tag==='canvas');
   const picks=all(root).filter(n=>n.tag==='select');
@@ -223,6 +223,12 @@ test('offline chart keeps lock, uses the selected reference and exports that sam
   assert.equal(canvas.hidden,false);assert.equal(feed.value,'all');
   assert.ok(plots.includes('@PhyrexNi'));
   save();assert.equal(files[0],'BTC-binance-1m-'+(end-60000)+'-100USD-all.png');
+  // With the rest of the page around it: what is above, the chart, its table of holdings, what is below.
+  const whole=new Element('canvas');let sheet;whole.toBlob=()=>{sheet.saved=true};
+  api.sheet131={make(parts,title){sheet={parts,title};return whole}};save();delete api.sheet131;
+  assert.ok(sheet.saved);assert.equal(sheet.title,'BTC 合约持仓与清算');
+  assert.deepEqual([sheet.parts[0],sheet.parts[1]===canvas,sheet.parts[2].title,sheet.parts[3]],['above',true,'所选分钟合约持仓','below']);
+  assert.equal(sheet.parts[2].table.length,7);assert.equal(sheet.parts[2].table[1][0],'Binance');
   pick(market,'six');pick(width,'500');
   for(const [key,label,price] of [['all','收到的强平相加','Binance'],['okx','强平委托','OKX'],
     ['bybit','强平 · 破产价','Bybit'],['hyperliquid','已核实强平','Hyperliquid'],

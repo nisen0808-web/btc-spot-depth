@@ -36,8 +36,9 @@ const answer=()=>({version:129,at:now,mark:49863,oi:50000,waiting:0,accounts:9,o
 {
  const root=new Element('section');let reply=null,asked=0,seen=true,beat;
  const settle=()=>new Promise(r=>setImmediate(r)),step=async ms=>{now+=ms;beat();await settle()};
- init(root,async()=>{asked++;if(!reply)throw Error('down');return reply},{near:()=>seen,now:()=>now,every:f=>{beat=f}});
+ const panel=init(root,async()=>{asked++;if(!reply)throw Error('down');return reply},{near:()=>seen,now:()=>now,every:f=>{beat=f}});
  await settle();
+ assert.deepEqual(plain(panel.picture()),{title:'当前最大清算位置',said:'暂时读不到 Hyperliquid 的仓位，稍后会自动再试。'});
  assert.equal(asked,1);assert.match(text(root),/暂时读不到 Hyperliquid 的仓位，稍后会自动再试/);assert.doesNotMatch(text(root),/至/);
  await step(19000);assert.equal(asked,1);reply=answer();await step(2000);assert.equal(asked,2);
  const said=text(root);
@@ -47,6 +48,10 @@ const answer=()=>({version:129,at:now,mark:49863,oi:50000,waiting:0,accounts:9,o
  assert.match(said,/全部多头里读到了 31%，全部空头里读到了 34%，两个数各算各的/);assert.doesNotMatch(said,/没读，位置可能/);
  assert.match(said,/1 小时前（12\/27 23:42） 50,100 美元 60,000 至 60,500 美元，1\.20 亿美元 34,000 至 34,500 美元，1\.20 亿美元 多头里 30%，空头里 33% 24 小时前（12\/27 00:42） 48,000 美元 61,000 至 61,500 美元，2\.00 亿美元 —/);
  assert.ok(['现价 49,863','多头最大 34,000','空头最大 59,500'].every(s=>drawn.some(x=>x[0]===s)));
+ // The same for the picture that is saved, whatever the pointer is on.
+ const shown=panel.picture(),before=drawn.length;shown.plot(pen,1200,400);const own=drawn.splice(before);
+ assert.deepEqual(plain(shown.cards.map(x=>[x.side,x.lines[1][1],x.lines.length])),[['short','59,500 至 60,000 美元',6],['long','34,000 至 34,500 美元',6]]);
+ assert.ok(own.some(x=>x[0]==='多头最大 34,000'));assert.equal(shown.table.length,4);assert.equal(shown.table[1][0],'现在');assert.match(shown.note,/两个数各算各的/);assert.doesNotMatch(shown.key,/鼠标/);
  // What is under the pointer, by mouse and by key.
  const c=all(root).find(x=>x.tag==='canvas'),tip=()=>all(root).find(x=>x.className==='l129-tip').textContent;
  const mid=drawn.findLast(x=>x[0]==='空头最大 59,500')[1];
@@ -61,5 +66,7 @@ const answer=()=>({version:129,at:now,mark:49863,oi:50000,waiting:0,accounts:9,o
  reply=null;await step(M);assert.equal(asked,4);assert.doesNotMatch(text(root),/没有更新/);
  await step(11*M);assert.match(text(root),/已经 12 分钟没有更新/);assert.match(text(root),/34,000 至 34,500 美元/);
  reply={...answer(),bands:[[49500,0,1e6,0,1]]};await step(2*M);assert.match(text(root),/空头最大清算位置 没有读到.*离现价 10% 以内没有/);
+ // Nothing found yet is not the same as nothing there.
+ for(const waiting of [11700,null]){reply={...answer(),bands:[],past:[],waiting};await step(2*M);assert.match(text(root),/空头最大清算位置 正在读取/);assert.doesNotMatch(text(root),/没有读到|以内没有/)}
 }
 console.log('PASS levels129 field checks, largest levels, distance, movement, pointer and keys, missing and old data');

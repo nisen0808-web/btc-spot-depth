@@ -102,13 +102,13 @@ function initChart119(el,hooks){
  // One hue for each exchange, tested against each other for colour-blind readers.
  // Futures have the hue of their exchange with gaps in the line.
  const HUES={binance:['#da950b','#cc8f22'],coinbase:['#184da3','#2566d6'],okx:['#00a0a1','#0fa6ae'],bybit:['#8f4625','#b04a26'],kraken:['#ac77fa','#a981ff']};
- const DAY={ground:'#fff',ink:'#132d46',soft:'#536881',grid:'#e9eff5',up:'#7cc7b1',down:'#e795b0',blank:'#f4f7fa'},NIGHT={ground:'#10151d',ink:'#e6ecf5',soft:'#94a3b8',grid:'#212a37',up:'#2b8f73',down:'#b04468',blank:'#171e28'};
+ const DAY={ground:'#fff',ink:'#132d46',soft:'#536881',grid:'#e9eff5',up:'#7cc7b1',down:'#e795b0',blank:'#f4f7fa',mark:'#944a00'},NIGHT={ground:'#10151d',ink:'#e6ecf5',soft:'#94a3b8',grid:'#212a37',up:'#2b8f73',down:'#b04468',blank:'#171e28',mark:'#e8a565'};
  const dark=()=>!!globalThis.theme115?.dark,hue=key=>HUES[key.slice(5)][+dark()];
  // Nobody sees it in a tab in the background, or scrolled far away.
  const unseen=()=>!active||document.hidden||!!hooks.away?.();
  let active=false,data=[],loading=0,asked=0,fresh=0,failed=false,history=[],since=null,own=[],rows=[],partly=false,due=null,drawn=0,cost=0,joined=0,effort=0,over=[],standing=[],early=[],mouse=null,shift=0,hit=null,places=[],serial=0,timer=null;
  // got: the record as far as it was sent. all: also the small walls and those of days ago.
- let got=null,wide=false,busy=false;
+ let got=null,wide=false,busy=false,signs=[],sign=null;
  const seen=new Map(),small=globalThis.matchMedia?.('(max-width:860px)');
  const tick=()=>STEPS[saved.step];
  // Every wall in one shape, whoever saw it. One out of sight was seen at u.
@@ -226,6 +226,7 @@ function initChart119(el,hooks){
    g.fillRect(x-.5,v.y(k.h),1,Math.max(1,v.y(k.l)-v.y(k.h)));
    g.fillRect(x-body/2,v.y(Math.max(k.o,k.c)),body,Math.max(1,Math.abs(v.y(k.o)-v.y(k.c))));
   }
+  signs=moments(g,c,v,bottom);
   const all=chart119.pick(rows,saved,v.now).filter(w=>(w.t||v.now)>=v.t0&&w.f<=v.t1);
   places=[];const beyond=[[],[]];
   for(const w of all.sort((a,b)=>usd(a)-usd(b))){
@@ -234,7 +235,7 @@ function initChart119(el,hooks){
    const x0=Math.max(0,v.x(w.f)),x1=w.t?v.x(w.t):v.x(v.now)+(shift?0:14);
    places.push({w,y,x0,x1:Math.max(x0+3,x1)});
   }
-  hit=find();
+  lay(g,v,beyond[0].length>0);hit=find();sign=pointed();
   const family=hit&&(hit.w.c??hit.w),lit=p=>!hit||p===hit||family===p.w.c;
   g.save();g.beginPath();g.rect(0,0,v.edge,bottom);g.clip();
   // Where a wall that stepped back went on, at the moment it did. Part of the old one may
@@ -256,13 +257,51 @@ function initChart119(el,hooks){
    const w=a.at(-1);note((i?'↓ 下方':'↑ 上方')+'还有 '+a.length+' 堵，最大 '+wan(usd(w))+'在 '+num(at(w)),v.edge,i?bottom-9:11);
   });
   if(said)note(...said,bottom-29);
+  flags(g,c);
   g.restore();
   last(g,c,v,bottom);
-  if(mouse)cross(g,c,v,bottom);
+  if(mouse&&!sign)cross(g,c,v,bottom);
   tell(v);
+  canvas.style.cursor=sign&&hooks.picked?'pointer':'';
   recent();
  }
  const MINUTE=60000;
+ // Moments to point out, such as the release of a figure: {id,t,name,lines}. A page
+ // without any passes no hook. One that is still ahead has a broken line.
+ function moments(g,c,v,bottom){
+  const out=[];
+  for(const m of hooks.marks?.()??[]){
+   const x=Math.round(v.x(m.t))+.5;
+   if(x<0||x>v.edge)continue;
+   g.strokeStyle=c.mark;g.lineWidth=1.5;g.setLineDash(m.t>v.now?[4,4]:[]);g.beginPath();g.moveTo(x,0);g.lineTo(x,bottom);g.stroke();
+   out.push({m,x});
+  }
+  g.setLineDash([]);
+  return out;
+ }
+ // Where their names go, in as many rows as it takes. Known before the pointer is looked at.
+ function lay(g,v,taken){
+  const ends=[];
+  for(const s of signs){
+   const wide=g.measureText(s.m.name).width+14,x=Math.max(2,Math.min(s.x-wide/2,v.edge-wide-2));
+   let row=taken&&x+wide>v.edge-330?1:0;while(ends[row]>x-4)row++;
+   ends[row]=x+wide;s.box=[x,3+21*row,wide,18];
+  }
+ }
+ // On top of everything else.
+ function flags(g,c){
+  g.textAlign='center';g.lineWidth=1.2;
+  for(const {m,box} of signs){
+   g.fillStyle=c.ground;g.strokeStyle=c.mark;g.beginPath();g.roundRect(...box,3);g.fill();g.stroke();
+   g.fillStyle=c.mark;g.fillText(m.name,box[0]+box[2]/2,box[1]+9.5);
+  }
+ }
+ // The one the pointer is on: its name, or its line where there is no wall.
+ function pointed(){
+  if(!mouse)return null;
+  const on=s=>mouse.x>=s.box[0]&&mouse.x<=s.box[0]+s.box[2]&&mouse.y>=s.box[1]&&mouse.y<=s.box[1]+s.box[3];
+  return signs.find(on)??(hit?null:signs.find(s=>Math.abs(s.x-mouse.x)<=5)??null);
+ }
  function band(g,c,v,p,on){
   const {w,y}=p,colour=hue(w.m);
   g.globalAlpha=!on?.12:w.t&&!w.new?hit===p?.7:w.y==='lost'?.2:FADED:1;g.fillStyle=colour;
@@ -348,7 +387,7 @@ function initChart119(el,hooks){
  }
  function tell(v){
   if(!mouse||mouse.x>v.edge){tip.hidden=true;return}
-  const k=v.shown.find(k=>mouse.x>=v.x(k.t)&&mouse.x<v.x(k.t+v.step)),lines=hit?words(hit.w,v.now):k?[clock(k.t,5,16),'开 '+num(k.o,1)+'　高 '+num(k.h,1),'低 '+num(k.l,1)+'　收 '+num(k.c,1)]:null;
+  const k=v.shown.find(k=>mouse.x>=v.x(k.t)&&mouse.x<v.x(k.t+v.step)),lines=sign?sign.m.lines:hit?words(hit.w,v.now):k?[clock(k.t,5,16),'开 '+num(k.o,1)+'　高 '+num(k.h,1),'低 '+num(k.l,1)+'　收 '+num(k.c,1)]:null;
   tip.hidden=!lines;if(!lines)return;
   tip.replaceChildren(...lines.map((text,i)=>make(null,i?'span':'b',text)));
   const w=tip.offsetWidth,h=tip.offsetHeight;
@@ -388,10 +427,8 @@ function initChart119(el,hooks){
   due=setTimeout(()=>requestAnimationFrame(()=>{due=null;draw()}),Math.max(0,drawn+Math.max(small?.matches?100:50,4*cost)-Date.now()));
  }
  const now=()=>{if(!unseen())requestAnimationFrame(draw)};
- for(const b of el('c119Steps').children){
-  const show=()=>{for(const x of el('c119Steps').children)x.setAttribute('aria-pressed',String(x.dataset.step===saved.step))};
-  b.onclick=()=>{saved.step=b.dataset.step;shift=0;data=[];keep();show();void load()};show();
- }
+ const turn=step=>{saved.step=step;shift=0;data=[];for(const x of el('c119Steps').children)x.setAttribute('aria-pressed',String(x.dataset.step===step));return load()};
+ for(const b of el('c119Steps').children){b.setAttribute('aria-pressed',String(b.dataset.step===saved.step));b.onclick=()=>{void turn(b.dataset.step);keep()}}
  for(const [id,key] of [['c119Min','min'],['c119Life','life'],['c119Tall','tall']]){const s=el(id);s.value=String(saved[key]);if(!s.value){s.selectedIndex=0;saved[key]=+s.value}s.onchange=()=>{saved[key]=+s.value;keep();now()}}
  const title=()=>{more.textContent=saved.gone?'隐藏撤走的旧墙':'显示撤走的旧墙'};
  more.onclick=()=>{saved.gone=!saved.gone;keep();title();now()};title();
@@ -405,8 +442,8 @@ function initChart119(el,hooks){
   if(drag){shift=Math.max(0,Math.min(Math.max(0,data.length-saved.bars),Math.round(drag.shift+(e.clientX-drag.x)/((area.clientWidth-W0)/saved.bars))))}
   now();
  };
- canvas.onpointerdown=e=>{if(e.pointerType==='mouse'){drag={x:e.clientX,shift};canvas.setPointerCapture(e.pointerId)}};
- canvas.onpointerup=canvas.onpointercancel=()=>{drag=null};
+ canvas.onpointerdown=e=>{if(e.pointerType==='mouse'){drag={x:e.clientX,shift,on:sign?.m.id};canvas.setPointerCapture(e.pointerId)}};
+ canvas.onpointerup=canvas.onpointercancel=e=>{if(e.type==='pointerup'&&sign&&hooks.picked&&(!drag||drag.on===sign.m.id&&Math.abs(e.clientX-drag.x)<4))hooks.picked(sign.m.id);drag=null};
  canvas.onpointerleave=()=>{if(!drag){mouse=null;now()}};
  canvas.ondblclick=()=>{shift=0;saved.bars=180;keep();now()};
  // Whoever scrolls down the page and comes past here goes on scrolling.
@@ -417,6 +454,16 @@ function initChart119(el,hooks){
  return {ended,placed,changed:soon,
   // Those it draws, and the one the price is taken from.
   markets:()=>['spot:binance',...markets.filter(k=>!saved.off.includes(k)&&k!=='spot:binance')],
+  // Turns to a moment that has passed, with the finest candles that reach back to it.
+  async go(t){
+   const step=Object.keys(STEPS).find(k=>k!=='m1'&&Date.now()-t<900*STEPS[k]);
+   if(!step)return false;
+   await turn(step);
+   const i=data.findIndex(k=>k.t+tick()>t);
+   if(i<0)return false;
+   shift=Math.max(0,Math.min(data.length-saved.bars,data.length-i-Math.round(saved.bars/2)));now();
+   return true;
+  },
   trade(p,t){if(data.length&&active){chart119.touch(data,tick(),p,t);soon()}},
   show(on){
    active=on;box.hidden=!on;clearInterval(timer);
