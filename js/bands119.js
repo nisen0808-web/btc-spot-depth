@@ -232,5 +232,25 @@ function copy(v,now){
  const rows=a=>{check(Array.isArray(a)&&a.length<=8000);return a.flatMap(w=>{try{const x=row(w);return x.s.length&&(!x.t||x.t>=x.f)?[x]:[]}catch{return []}})};
  return {version:119,now:time(v.now),since:maybe(v.since,time),markets,rows:rows(v.rows),alive:rows(v.alive)};
 }
-return {follow,retreats,pack,copy,mend,leaps,WHY};
+// A chart opens with the walls it shows then: from two million up, of the last day, with
+// those that stepped back before it. The rest is most of the record and is sent for when
+// it is asked for. Whoever has either of them asks for the last quarter of an hour only.
+const LARGE=2e6,DAY=86400000,RECENT=900000;
+const ask=(all,recent)=>{const q=[...all?[]:['min='+LARGE],...recent?['last='+RECENT]:[]].join('&');return q&&'?'+q};
+function part(v,all,recent){
+ if(all&&!recent)return v;
+ const from=v.now-(recent?RECENT:DAY),some=w=>all||w.q*w.p>=LARGE;
+ return {...v,rows:v.rows.filter(w=>some(w)&&(w.t>=from||!recent&&w.b&&!w.a)),alive:v.alive.filter(some)};
+}
+const parts=Object.fromEntries([[true,false],[false,false],[true,true],[false,true]].map(x=>[ask(...x),v=>part(v,...x)]));
+// What has ended since is added, and whatever stands is in the newer answer. A wall that
+// went on after a break is there under the time it began, instead of its first part.
+// null: more time has passed than the newer answer covers. The collector writes once a
+// minute, so there have to be some minutes to spare.
+function add(old,x){
+ if(x.now-RECENT>old.now-180000)return null;
+ const id=w=>[w.m,w.k,w.p,w.f].join(),has=new Set([...x.rows,...x.alive].map(id));
+ return {...x,rows:[...old.rows.filter(w=>!has.has(id(w))),...x.rows]};
+}
+return {follow,retreats,pack,copy,mend,leaps,ask,parts,add,LARGE,DAY,RECENT,WHY};
 })();
