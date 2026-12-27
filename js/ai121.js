@@ -17,15 +17,25 @@ function clean(v){
   points:list(a.points,5,x=>({kind:text(x.kind,20),tone:one(x.tone,['good','bad','']),text:list(x.text,60,part),more:x.more===true,rest:list(x.rest,40,part)}))}};
 }
 // amount(key,k,price): what the live book has there, or null where nobody can see.
-function panel(el,{amount,seen}){
+// held(side,price): what the address behind an order has there, null likewise.
+// through(key,side,price): whether the other side of the book has got to that price.
+function panel(el,{amount,held,through,seen}){
  const box=el('a121'),out=el('a121Out'),stamp=el('a121Stamp');
- let data=null,failed=0,busy=false,due=0,painted='';
+ let data=null,failed=0,busy=false,due=0,painted='';const passed=new Set();
  const clock=t=>new Date(t+28800000).toISOString().slice(11,19);
  const make=(p,tag,t,cls)=>{const n=document.createElement(tag);if(t!=null)n.textContent=t;if(cls)n.className=cls;p.appendChild(n);return n};
- // Orders of an address, and those already done with, are not looked for in the book.
+ // The exchange tells what the largest addresses hold. Of the others only this is
+ // sure: an order that the price has gone through is done with.
+ function own(o){
+  const now=held(o.side,o.price),id=[data.answer.at,o.side,o.price].join();
+  if(now!==null)return now;
+  if(through(o.key,o.side,o.price))passed.add(id);
+  return passed.has(id)?0:null;
+ }
+ // Orders already done with are not looked for.
  function fate(o){
-  if(o.past||o.known)return '';
-  const btc=amount(o.key,o.side==='sell'?1:0,o.price),left=btc===null?null:btc*o.price;
+  if(o.past)return '';
+  const btc=o.known?own(o):amount(o.key,o.side==='sell'?1:0,o.price),left=btc===null?null:btc*o.price;
   return left===null||left>=.5*o.usd?'':left<.1*o.usd?'已不在':'只剩一半以下';
  }
  function sentence(p,parts){

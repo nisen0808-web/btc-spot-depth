@@ -245,10 +245,10 @@ test('the reading of the service is taken field by field or not at all',()=>{
 test('the reading is the same for all, is marked against the live book, and never asks for another',async()=>{
  class Node{constructor(tag){this.tag=tag;this.children=[];this.own='';this.className='';this.hidden=true}appendChild(n){this.children.push(n);return n}replaceChildren(){this.children=[]}
   set textContent(v){this.children=[];this.own=String(v)}get textContent(){return this.own+this.children.map(c=>c.textContent).join('')}}
- const nodes={},el=id=>nodes[id]??=new Node('div'),asked=[],books={};let clock=now,look=false,reply=()=>Response.json({version:121,state:'off',answer:null});
+ const nodes={},el=id=>nodes[id]??=new Node('div'),asked=[],books={},own={},best={};let clock=now,look=false,reply=()=>Response.json({version:121,state:'off',answer:null});
  const Clock=class extends Date{static now(){return clock}};
  const {ai121}=load(parts,{Date:Clock,document:{createElement:t=>new Node(t)},fetch:async(url,o)=>{asked.push([url,o]);return reply()}});
- const p=ai121.panel(el,{amount:(key,k,price)=>books[key+k+price]??null,seen:()=>look}),text=()=>el('a121Out').textContent;
+ const p=ai121.panel(el,{amount:(key,k,price)=>books[key+k+price]??null,held:(side,price)=>own[side+price]??null,through:(key,side,price)=>best[key+side]>=price,seen:()=>look}),text=()=>el('a121Out').textContent;
  await p.tick();assert.equal(asked.length,0);
  look=true;await p.tick();assert.equal(asked[0][0],service+'/public-orders/ai');assert.equal(asked[0][1].method,undefined);assert.equal(asked[0][1].credentials,'omit');assert.equal(el('a121').hidden,true,'nothing to show, nothing shown');
  reply=()=>Response.json({version:121,state:'wait',answer:null});clock+=61000;await p.tick();assert.equal(el('a121').hidden,false);assert.match(el('a121Stamp').textContent,/正在等第一次分析/);
@@ -260,6 +260,14 @@ test('the reading is the same for all, is marked against the live book, and neve
  books['spot:binance049800']=20;books['perp:hyperliquid155000']=0;books['spot:okx150400']=0;books['spot:kraken150300']=0;await p.tick();
  assert.equal(text().match(/只剩一半以下/g).length,2);assert.equal(text().match(/已不在/g).length,1);assert.match(text(),/50,300（100 万美元）已不在$/);
  books['spot:binance049800']=60;await p.tick();assert.doesNotMatch(text(),/一半/);
+ // An order of an address: what its owner has there, else whether a buyer got to it.
+ const whale=/55,000（500 万美元）(已不在|只剩一半以下)?/;
+ own.sell55000=40;await p.tick();assert.equal(whale.exec(text())[1],'只剩一半以下');
+ own.sell55000=91;await p.tick();assert.equal(whale.exec(text())[1],undefined);
+ best['perp:hyperliquidsell']=55001;await p.tick();assert.equal(whale.exec(text())[1],undefined,'its owner knows better');
+ delete own.sell55000;best['perp:hyperliquidsell']=54999;await p.tick();assert.equal(whale.exec(text())[1],undefined);
+ best['perp:hyperliquidsell']=55001;await p.tick();assert.equal(whale.exec(text())[1],'已不在');
+ best['perp:hyperliquidsell']=54000;await p.tick();assert.equal(whale.exec(text())[1],'已不在','it does not come back with the price');
  // A failure keeps what was there, asks less often, and says how old it is.
  reply=()=>new Response('{}',{status:503});clock+=61000;const n=asked.length;for(let i=0;i<30;i++){clock+=60000;await p.tick()}assert.ok(asked.length-n<=5);
  assert.match(text(),/像真想买/);assert.match(el('a121Stamp').textContent,/已经过了 \d+ 分钟/);
