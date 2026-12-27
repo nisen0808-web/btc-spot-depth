@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {setSlot,VENUES} from '../js/format.js?v=124';
+import {setSlot,VENUES} from '../js/format.js?v=125';
 import {dayModel,daySentences} from '../js/day110.js';
+import {parseDay} from '../js/data.js?v=125';
+import {strength} from '../js/metrics.js?v=125';
 
 const DAY=86400,end=1797980400;
 function data({from=45000,to=48600,count=1441,perps=1440,late=0,oi=[250000,244000],long=1e4,short=5e4,covered=36,n=1}={}){
@@ -59,4 +61,20 @@ test('minutes with a narrower common radius stay out of the buy-share comparison
  };
  assert.deepEqual(narrow(data(),r=>r.t%300===0),{now:40,day:55});
  assert.equal(narrow(data(),r=>r.t>=end-3600),null);
+});
+test('the day in short says what the full books say',t=>{
+ t.mock.method(Date,'now',()=>(end+5)*1000);
+ const full=data(),rows=full.rows.slice(-60),tens=Array.from({length:144},(_,i)=>({...full.rows[i*10+1],t:end-86400+i*600}));
+ rows[7].markets[2].extra[1]=[.005,90,10];
+ const short=r=>{const near=strength(r);return near.score==null?[r.mid]:[r.mid,near.buy,near.sell]};
+ const wire=m=>[m.mid,m.lo,m.hi,[...m.bins].map(([p,v])=>[p,...v]),m.extra.length===2?[null,m.extra[1],null,null]:m.extra];
+ const last=rows.at(-1),q={version:1,end:end*1000,minutes:{start:(end-3600)*1000,rows:rows.map(short)},tens:{start:(end-86400)*1000,rows:tens.map(short)},
+  last:{version:1,interval:60000,step:500,venues:VENUES,start:(end-60)*1000,end:end*1000,rows:[[last.t*1000,1,null,last.markets.map(wire)]]}};
+ q.minutes.rows[3]=null;rows.splice(3,1);
+ const got=parseDay(q);
+ assert.equal(got.end,end);assert.equal(got.pastEnd,end);assert.equal(got.rows.length,59);
+ const cfg={lows:full.lows,minutes:full.minutes},a=dayModel({...cfg,rows,past:tens}),b=dayModel({...cfg,rows:[...got.rows.slice(0,-1),last],past:got.past});
+ const mids=m=>({...m,rows:m.rows.map(r=>[r.t,r.mid])});
+ assert.deepEqual(mids(b),mids(a));assert.deepEqual(daySentences(b),daySentences(a));
+ for(const bad of [{...q,version:2},{...q,end:q.end+120000},{...q,tens:{...q.tens,rows:[[1,2]]}},{...q,minutes:{...q.minutes,rows:Array(61).fill(null)}},{...q,last:null}])assert.throws(()=>parseDay(bad));
 });

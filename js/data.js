@@ -1,5 +1,6 @@
-import {VENUES,sampling} from './format.js?v=124';
+import {VENUES,sampling} from './format.js?v=125';
 export const ENDPOINT='https://btc-spot-minute-sg-0qlf.onrender.com/public-ten/latest';
+export const DAY_ENDPOINT='https://btc-spot-minute-sg-0qlf.onrender.com/public-ten/day';
 export const MINUTE_ENDPOINT='https://btc-spot-minute-sg-0qlf.onrender.com/public-minute/latest';
 // Include one extra snapshot so the latest minute has an exact 24h reference.
 const limit=slot=>slot===60?1441:1008;
@@ -48,6 +49,42 @@ export function parseBatch(q,slot=600){
  }
  return {slot,rows,start:q.start/1000,end:q.end/1000};
 }
+// A closed hour comes by column, each amount as the difference in cents to the minute
+// before. This turns it back into the rows of the other answers.
+export function unpack(q){
+ const n=q?.counts?.length;
+ check(n===60&&Array.isArray(q.books)&&q.books.length===VENUES.length);
+ const cents=list=>{
+  check(Array.isArray(list)&&list.length===n);
+  let sum=0;
+  return list.map(d=>{if(d===null)return null;check(Number.isSafeInteger(d));return (sum+=d)/100});
+ };
+ const books=q.books.map(([mid,lo,hi,levels,near])=>[cents(mid),cents(lo),cents(hi),
+  levels.map(([p,b,a])=>[p,cents(b),cents(a)]),near.map(([span,b,a])=>{check(span.length===n);return [span,cents(b),cents(a)]})]);
+ const {counts,books:_,...rest}=q;
+ return {...rest,rows:counts.map((count,i)=>{
+  const t=q.start+i*q.interval;
+  if(books[0][0][i]===null)return [t,count,null,null];
+  const entries=books.map(([mid,lo,hi,levels,near])=>[mid[i],lo[i],hi[i],
+   levels.filter(l=>l[1][i]!==null).map(([p,b,a])=>[p,b[i],a[i]]),near.map(([span,b,a])=>span[i]===null?null:[span[i],b[i],a[i]])]);
+  const one=entries.map(e=>e[4][1]);
+  return [t,count,one.every(Boolean)?[one[0][0],one.map(x=>x.slice(1))]:null,entries];
+ })};
+}
+// The day in short: of all but the latest minute only the price and the share of bids.
+export function parseDay(q){
+ check(q?.version===1&&Number.isSafeInteger(q.end)&&q.end%60000===0&&q.end<=Date.now()+30000);
+ const list=(part,slot,most)=>{
+  check(Number.isSafeInteger(part?.start)&&part.start%(slot*1000)===0&&Array.isArray(part.rows)&&part.rows.length<=most);
+  return part.rows.flatMap((r,i)=>{
+   if(r===null)return [];
+   check(Array.isArray(r)&&(r.length===1||r.length===3)&&price(r[0])&&r.slice(1).every(amount));
+   const [mid,b,a]=r;
+   return [{t:part.start/1000+i*slot,mid,near:{score:b+a>0?100*b/(b+a):null,span:r.length===3?.01:null}}];
+  });
+ };
+ return {end:q.end/1000,rows:list(q.minutes,60,60),past:list(q.tens,600,144),pastEnd:q.tens.start/1000+q.tens.rows.length*600,last:parseBatch(q.last,60)};
+}
 // Keep a missing source distinct from a zero inside an observed book.
 function grid(r,p){
  let b=0,s=0,complete=0,seen=0;
@@ -80,15 +117,30 @@ export function mergeBatch(prev,batch){
  return {slot,rows,lows,end:batch.end,target:batch.end-slot,generated:batch.end,
   status:'六所直采 · '+sampling(slot),budget:''};
 }
+async function get(url,wait,cache='no-store'){
+ const res=await fetch(url,{credentials:'omit',redirect:'error',cache,referrerPolicy:'no-referrer',signal:AbortSignal.timeout(wait)});
+ check(res.ok);
+ return res.json();
+}
 export async function fetchBatch(slot,query='',wait=35000){
  check(slot===60||slot===600);
- const endpoint=slot===60?MINUTE_ENDPOINT:ENDPOINT;
- const res=await fetch(endpoint+query,{credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(wait)});
- check(res.ok);
- return parseBatch(await res.json(),slot);
+ return parseBatch(await get((slot===60?MINUTE_ENDPOINT:ENDPOINT)+query,wait),slot);
+}
+export const fetchDay=async()=>parseDay(await get(DAY_ENDPOINT,35000));
+// The last hour as it is, and the hours before it by column. Those don't change any
+// more, so the browser keeps them and asks only for new ones the next time.
+async function loadMinutes(){
+ const near=await fetchBatch(60,'?count=60'),start=near.end-limit(60)*60,hours=[];
+ for(let t=Math.floor(start/3600)*3600;t<near.start;t+=3600)hours.push(t);
+ const past=await Promise.all(hours.map(async t=>{
+  const batch=parseBatch(unpack(await get(MINUTE_ENDPOINT+'?hour='+t*1000,35000,'default')),60);
+  check(batch.start===t);
+  return batch.rows;
+ }));
+ return {slot:60,start,end:near.end,rows:[...past.flat().filter(r=>r.t>=start&&r.t<near.start),...near.rows]};
 }
 export async function loadSnapshot(slot=600){
- return mergeBatch(null,await fetchBatch(slot,slot===60?'?count=1441':''));
+ return mergeBatch(null,await(slot===60?loadMinutes():fetchBatch(slot)));
 }
 export async function nextBatch(state){
  const {slot}=state;
