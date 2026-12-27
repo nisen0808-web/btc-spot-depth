@@ -1,5 +1,7 @@
 'use strict';
-function initFast86(root,step,read,near=()=>true){
+// around() gives the parts of the page above and below the chart, which are in the picture
+// that is saved as well.
+function initFast86(root,step,read,near=()=>true,around=()=>[[],[]]){
  if(step!==60)throw Error('Only completed minutes are available');
  root.replaceChildren();root.classList.add('f86');
  const names=['Binance','Hyperliquid','OKX','Bybit','Deribit','Kraken'];
@@ -34,9 +36,9 @@ function initFast86(root,step,read,near=()=>true){
  const forceGrid=add(root,'section',null,'force91'),forceTitle=add(forceGrid,'h3','六所强平来源与覆盖');
  const venueTable=add(add(forceGrid,'div',null,'fscroll'),'table'),venueHead=add(add(venueTable,'thead'),'tr'),venueBody=add(venueTable,'tbody');
  for(const t of ['交易所','数据类型','本分钟推送','完整覆盖 / 分钟','整段笔数','多单金额','空单金额'])add(venueHead,'th',t);
- add(root,'h3','所选分钟合约持仓','venue91');
+ const holding=add(root,'h3','所选分钟合约持仓','venue91');
  const grid=add(add(root,'div',null,'fscroll'),'table'),head=add(add(grid,'thead'),'tr'),body=add(grid,'tbody');
- for(const t of ['所选分钟','标记价 / 美元','持仓 / BTC','较上一分钟 / BTC','有效采样'])add(head,'th',t);
+ const columns=['所选分钟','标记价 / 美元','持仓 / BTC','较上一分钟 / BTC','有效采样'];for(const t of columns)add(head,'th',t);
  const help=add(root,'details');add(help,'summary','如何看图与核对覆盖范围');
  add(help,'p','标记价与持仓按交易所直采的分钟均值显示。双所为 Binance 和 Hyperliquid，组合的标记价取各所均值，持仓按 BTC 相加。每所至少 6 次有效采样，缺所留空。星号表示部分采样。Binance 和 OKX 持仓可能沿用不到 20 秒，Deribit 持仓延迟约 8 小时。');
  add(help,'p','▲ 表示这一分钟采集断线，数值事后从交易所历史补回。补回的是该分钟开始时的一个读数，不是分钟均值，所以不连进曲线，点选该分钟后列在下方表格。Kraken 可以逐分钟补，Binance、OKX、Bybit 每 5 分钟才有一个历史读数，中间的分钟仍是缺测。Hyperliquid 和 Deribit 不提供历史持仓，补不回来。');
@@ -318,9 +320,17 @@ function initFast86(root,step,read,near=()=>true){
  };
  save.onclick=()=>{
   const file=lastFile,dark=theme?.dark;
+  let out=c;
+  const paint=()=>{
+   if(dark)draw();
+   if(typeof sheet131==='undefined')return;
+   const [above,below]=around();
+   out=sheet131.make([...above,c,{title:holding.textContent,said:when((rows.find(q=>q.t===lock)??rows.at(-1)).t)+' GMT+8',
+    table:[columns,...[...body.children].map(tr=>[...tr.children].map(td=>td.textContent))]},...below],'BTC 合约持仓与清算',when(Date.now()));
+  };
   // The picture is taken by day. At night the page has it back before it is shown.
-  if(dark)theme.day(draw);
-  c.toBlob(blob=>{
+  if(dark)theme.day(paint);else paint();
+  out.toBlob(blob=>{
    if(!blob){status.textContent='PNG 生成失败，请重试。';return}
    const a=document.createElement('a');a.href=URL.createObjectURL(blob);
    a.download=file;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);

@@ -29,13 +29,12 @@ function init(root,ask,{near=()=>true,now=Date.now,every=setInterval}={}){
  const body=add(root,'div',null,'l129-body'),left=add(body,'div',null,'l129-sides');
  const sides=['long','short'].map(k=>{
   const box=add(left,'div',null,'l129-side');box.dataset.side=k;
-  add(box,'b',(k==='long'?'多单':'空单')+'被强平');
-  return {k,sum:add(box,'strong'),top:add(box,'small')};
+  return {k,name:add(box,'b',(k==='long'?'多单':'空单')+'被强平'),sum:add(box,'strong'),top:add(box,'small')};
  });
  const plot=add(body,'div',null,'l129-plot'),area=add(plot,'div',null,'l129-area'),c=add(area,'canvas'),tip=add(plot,'p','','l129-tip');
  c.tabIndex=0;c.setAttribute('aria-label','每小时强平金额，左右键逐小时查看');
  const wrap=add(root,'div',null,'l129-scroll'),table=add(wrap,'table'),top=add(add(table,'thead'),'tr'),rows=add(table,'tbody');
- for(const t of ['交易所','多单','空单','笔数','收全的分钟','怎么算的'])add(top,'th',t);
+ const heads=['交易所','多单','空单','笔数','收全的分钟','怎么算的'];for(const t of heads)add(top,'th',t);
  const note=add(root,'p','收到的强平全部相加，Gate、HTX、Bitget 等没有接入，所以会比全网统计小。OKX 和 Bybit 的数量是真实的，价格不是成交价。「收全」指这一分钟推送没有断过，没收全的分钟收到多少算多少。Hyperliquid 不推送强平，所以没有这一项。','l129-note');
  body.hidden=wrap.hidden=note.hidden=true;
  theme?.pen(c);theme?.on(()=>{drawn=null;draw()});
@@ -45,6 +44,13 @@ function init(root,ask,{near=()=>true,now=Date.now,every=setInterval}={}){
   const key=[v.end,W,H,spot].join();if(key===drawn)return;drawn=key;
   const dpr=Math.min(3,globalThis.devicePixelRatio||1),g=c.getContext('2d');
   c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);g.setTransform(dpr,0,0,dpr,0,0);
+  chart(g,W,H,spot);
+  const h=v.hours[spot];
+  say(tip,h?clock(h.t)+' 至 '+clock(Math.min(h.t+60*MIN,v.end)).slice(6)+'　多单 '+money(h.long)+'　空单 '+money(h.short)+'　'+num(h.n)+' 笔'+(h.full<h.minutes?'　'+h.minutes+' 分钟里收全 '+h.full+' 分钟':''):
+   guide()+(matchMedia('(hover:hover)').matches?'鼠标移到柱子上看金额。':'点柱子看金额。'));
+ }
+ const guide=()=>'每根柱子一小时，向上绿色是被强平的多单，向下红色是空单。'+(v.hours.some(x=>x.full<x.minutes)?'浅色底是有分钟没收全的小时。':'');
+ function chart(g,W,H,spot){
   const L=8,R=W-8,T=24,B=H-28,mid=(T+B)/2,step=(R-L)/v.hours.length,most=Math.max(1,...v.hours.flatMap(h=>[h.long,h.short]));
   const text=(x,y,s,color=MUTED,align='center',weight=500)=>{g.font=weight+' 13px "Microsoft YaHei",Arial,sans-serif';g.textAlign=align;g.textBaseline='middle';g.fillStyle=color;g.fillText(s,x,y)};
   g.fillStyle='#fff';g.fillRect(0,0,W,H);
@@ -61,11 +67,17 @@ function init(root,ask,{near=()=>true,now=Date.now,every=setInterval}={}){
   });
   g.strokeStyle=LINE;g.lineWidth=1;g.beginPath();g.moveTo(L,Math.round(mid)+.5);g.lineTo(R,Math.round(mid)+.5);g.stroke();
   const best=v.hours.reduce((a,h,i)=>['long','short'].reduce((b,k)=>h[k]>b.usd?{i,k,usd:h[k]}:b,a),{usd:0});
-  if(best.usd){const up=best.k==='long';text(Math.min(R-46,Math.max(L+46,L+(best.i+.5)*step)),up?T-11:B-2,money(best.usd),up?GREEN:RED,'center',700)}
-  const h=v.hours[spot];
-  say(tip,h?clock(h.t)+' 至 '+clock(Math.min(h.t+60*MIN,v.end)).slice(6)+'　多单 '+money(h.long)+'　空单 '+money(h.short)+'　'+num(h.n)+' 笔'+(h.full<h.minutes?'　'+h.minutes+' 分钟里收全 '+h.full+' 分钟':''):
-   '每根柱子一小时，向上绿色是被强平的多单，向下红色是空单。'+(v.hours.some(x=>x.full<x.minutes)?'浅色底是有分钟没收全的小时。':'')+(matchMedia('(hover:hover)').matches?'鼠标移到柱子上看金额。':'点柱子看金额。'));
+  // Above the bar, or beside the end of one that goes down to the hours.
+  if(best.usd){
+   const up=best.k==='long',x=L+(best.i+.5)*step,side=x-step*.36-6;
+   if(up)text(Math.min(R-46,Math.max(L+46,x)),T-11,money(best.usd),GREEN,'center',700);
+   else text(side>L+92?side:x+step*.36+6,B-9,money(best.usd),RED,side>L+92?'right':'left',700);
+  }
  }
+ // What it shows, for the picture that is saved of the page.
+ const words=s=>[['b',s.name],['strong',s.sum],['small',s.top]].map(([kind,n])=>[kind,n.textContent]);
+ const picture=()=>({title:head.children[0].textContent,said:state.textContent,...v&&{cards:sides.map(s=>({side:s.k,lines:words(s)})),
+  plot:(g,w,h)=>chart(g,w,h,null),key:guide(),table:[heads,...[...rows.children].map(tr=>[...tr.children].map(td=>td.textContent))],total:true,note:note.textContent}});
  const pick=e=>{
   if(!v)return;
   const r=c.getBoundingClientRect(),i=Math.floor((e.clientX-r.left-8)/(r.width-16)*v.hours.length);
@@ -106,7 +118,7 @@ function init(root,ask,{near=()=>true,now=Date.now,every=setInterval}={}){
   show();
  }
  every(tick,2000);tick();
- return {refresh:tick};
+ return {refresh:tick,picture};
 }
 return {copy,init,money};
 })();
