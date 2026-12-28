@@ -68,7 +68,10 @@ const only=(x,done)=>{try{done()}finally{x.watch.stop()}};
  // And after the line to the exchange was cut for some seconds.
  const from=[],z=stage({prices:[{key:SPOT,p:49000,up:false,at:T-M,hit:null}]},{candles:async(k,t)=>{from.push(t);return [{t,h:50000,l:48000}]}});
  z.watch.set(z.s);const f=z.feeds[SPOT];f.open();await z.go(500);f.hooks.trade(1,50000,.1,z.at());const heard=z.at();await z.go(3000);assert.deepEqual(from,[]);
- f.up=0;await z.go(10000);f.up=z.at();await z.go(500);assert.deepEqual(from,[heard]);assert.deepEqual(z.titles(),['BTC 到过 49,000']);only(z,()=>{});
+ f.up=0;await z.go(10000);f.up=z.at();await z.go(500);assert.deepEqual(from,[heard]);assert.deepEqual(z.titles(),['BTC 到过 49,000']);
+ // The first thing that comes in again may be a trade.
+ z.set({prices:[{key:SPOT,p:48500,up:false,at:T-M,hit:null}]});f.hooks.trade(1,50000,.1,z.at());const before=z.at();await z.go(3000);
+ f.up=0;await z.go(10000);f.up=z.at();f.hooks.trade(1,50000,.1,z.at());await z.go(500);assert.deepEqual(from,[heard,before]);assert.deepEqual(z.titles(),['BTC 到过 49,000','BTC 到过 48,500']);only(z,()=>{});
  // Settings that another window saved while the candles were on their way.
  let give;const w=stage({prices:[{key:SPOT,p:49000,up:false,at:T-M,hit:null}]},{candles:()=>new Promise(r=>{give=r})});
  w.watch.set(w.s);const wait=w.watch.missed(T-M);w.set({prices:w.s.prices.map(r=>({...r}))});give([{t:T,h:50000,l:48000}]);await wait;

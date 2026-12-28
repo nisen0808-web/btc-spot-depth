@@ -327,15 +327,16 @@ function initFast86(root,step,read,near=()=>true,around=null){
    add(box,'p',fmt(focus,0)+' 至 '+fmt(focus+b,0)+' 美元，点上面的图换价位。');
    const table=add(add(box,'div',null,'fscroll'),'table'),head=add(add(table,'thead'),'tr'),body=add(table,'tbody');
    for(const t of ['强平来源','整段多单','整段空单',when(r.t)+' 多单',when(r.t)+' 空单'])add(head,'th',t);
-   const sum=[0,0,0,0];
+   // A minute that no exchange can vouch for has no sum either.
+   const sum=[0,0,null,null];
    const line=(title,cells,on)=>{const tr=add(body,'tr');tr.dataset.selected=String(on);add(tr,'td',title);for(const v of cells)add(tr,'td',v)};
    for(const {id,bins,off} of venues){
     const now=minuteForce91(row,id,b).bins,a=bins.get(focus),m=now?.get(focus);
     const cells=[a?.[0]??0,a?.[1]??0,now?m?.[0]??0:null,now?m?.[1]??0:null];
-    cells.forEach((v,k)=>sum[k]+=v??0);
+    cells.forEach((v,k)=>{if(v!=null)sum[k]+=v});
     line(venue(id),cells.map(v=>off||v==null?'—':money(v/100)),forceSource.value===id);
    }
-   line('六所合计',sum.map(v=>money(v/100)),forceSource.value==='all');
+   line('六所合计',sum.map(v=>v==null?'—':money(v/100)),forceSource.value==='all');
    add(box,'p','各家客户和仓位不同，金额本来就不一样。OKX 记的是接管价、Bybit 是破产价，其他是成交价，同一波强平也可能落在相邻的价档。— 表示这一分钟没有可核对的分价。');
   }
   const say=add(same,'div');

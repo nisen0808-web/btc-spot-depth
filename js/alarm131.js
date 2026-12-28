@@ -62,7 +62,7 @@ function watch({tell,took,ask,candles,now=Date.now,feed=feeds112.feed,Socket=glo
  const walled=()=>s.near||s.gone||peeking,market=key=>walled()&&s.markets.includes(key);
  const wanted=()=>new Set([...s.prices.filter(r=>!r.hit).map(r=>r.key),...walled()?s.markets:[],...s.liq?['perp:binance']:[],...peeking?PRICED:[]]);
  function begin(key){
-  const x={key,last:null,walls:[],up:0,due:false,since:now(),ready:false,still:true,idle:0};
+  const x={key,last:null,seen:null,walls:[],up:0,due:false,since:now(),ready:false,still:true,idle:0};
   // The far end of a book is only for the eye. Here it would be a download every few seconds.
   const get=(u,o)=>u===feeds112.venues[key].wide?Promise.resolve({ok:false}):fetch(u,o);
   x.f=feed(key,{band(){},trade:(k,p,q,t)=>trade(x,p,t)},{Socket:Line,fetch:get,clock:now,idle:()=>true});
@@ -178,8 +178,10 @@ function watch({tell,took,ask,candles,now=Date.now,feed=feeds112.feed,Socket=glo
    const up=x.f.heard(),mid=x.f.mid();
    if(up!==x.up){
     x.up=up;x.due=!!up;x.since=at;
-    if(up&&x.last)void missed(x.last.at);
+    // From the last trade before the cut, not from the first one after it.
+    if(up&&x.seen)void missed(x.seen);
    }
+   if(up)x.seen=x.last?.at;
    if(!market(x.key)){x.walls=[];x.since=at;continue}
    if(!up||!mid)continue;
    if(x.due&&record?.at>=up){

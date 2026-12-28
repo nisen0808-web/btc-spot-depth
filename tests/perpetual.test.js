@@ -292,6 +292,12 @@ test('one amount has one colour, one length and one place, whichever source is o
   assert.deepEqual(rows.slice(1).map(r=>r.slice(0,2)),[['Binance','0 美元'],['Hyperliquid','0 美元'],['OKX','100 美元'],['Bybit','1 万美元'],['Deribit','0 美元'],['Kraken','0 美元'],['六所合计','1.01 万美元']]);
   assert.deepEqual(rows[2].slice(3),['—','—'],'Hyperliquid has no minute that is known to be complete');
   assert.equal(all(same).filter(n=>n.dataset.selected==='true')[0].children[0].textContent,'Kraken');
+  assert.deepEqual(rows[7].slice(3),['0 美元','0 美元']);
+  // Nobody can vouch for this minute: not knowing is not the same as nothing.
+  for(const id of ['binance','deribit','kraken','okx','bybit'])last[id]={kind:last[id].kind,n:0,covered:0,long:null,short:null};
+  const hole=new Element('section');api.initFast86(hole,60,async()=>v);await new Promise(r=>setImmediate(r));
+  const sum=all(hole).filter(n=>n.tag==='tr'&&n.children[0]?.textContent==='六所合计')[0].children.map(td=>td.textContent);
+  assert.deepEqual(sum,['六所合计','1.01 万美元','0 美元','—','—']);
 });
 
 test('the parts of the futures page are picked for the picture',async()=>{
