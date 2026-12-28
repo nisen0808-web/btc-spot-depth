@@ -50,6 +50,12 @@ html{scroll-padding-top:62px}
 #newer134{position:fixed;left:50%;bottom:18px;z-index:30;display:flex;align-items:center;gap:8px 16px;box-sizing:border-box;width:max-content;max-width:min(760px,calc(100vw - 24px));margin:0;padding:12px 16px;transform:translateX(-50%);border:1px solid #944a00;border-radius:8px;background:#fdf0e2;color:#944a00;font-size:15px;line-height:1.6;box-shadow:0 4px 18px rgba(22,53,80,.18)}
 #newer134[hidden]{display:none}
 #newer134 button{flex:none;font-weight:600}
+/* The bar stays one line down to where the tabs get a line of their own. */
+@media(min-width:821px) and (max-width:1000px){
+ #page113>header{gap:6px 8px;white-space:nowrap}
+ #tabs113{margin-left:2px}
+ #tabs113 a{padding-right:9px;padding-left:9px}
+}
 @media(max-width:820px){
  #newer134{width:auto;right:12px;left:12px;bottom:12px;max-width:none;transform:none;flex-wrap:wrap;font-size:14px}
  html{scroll-padding-top:56px}
@@ -66,6 +72,13 @@ html{scroll-padding-top:62px}
  #day113{font-size:16px}
  .fold113>summary{font-size:16px}
  .fold113>summary span{display:block;margin:2px 0 0 16px;font-size:13px}
+}
+/* Name, buttons, tabs: three lines, of which again only the tabs stay. */
+@media(max-width:560px){
+ #page113>header{top:-89px}
+ #page113>header>a:first-of-type{flex-basis:calc(100% - 190px)}
+ #page113>header>button#a131Open{margin-left:0}
+ #toComments{margin-left:auto}
 }
 /* One line for both notes, so that the ladder stays where it is. */
 #s116Note:not(:empty)+#b112Note{display:none}

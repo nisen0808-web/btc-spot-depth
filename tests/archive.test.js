@@ -4,7 +4,7 @@ import { loadSnapshot, parseBatch, mergeBatch, nextBatch } from '../js/data.js';
 import { SLOT, VENUES, rangeLabel, spanLabel } from '../js/format.js';
 import { stats, rankValue, samePriceChange, depthRanks, strength, pressureZone } from '../js/metrics.js';
 import { readFileSync } from 'node:fs';
-import { setSlot, rangeLabel as slotLabel } from '../js/format.js?v=136';
+import { setSlot, rangeLabel as slotLabel } from '../js/format.js?v=137';
 import { bookModel } from '../js/book-model.js';
 import { pack, quiet } from './pack125.js';
 
