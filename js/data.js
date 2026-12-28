@@ -1,5 +1,5 @@
-import {VENUES,sampling} from './format.js?v=134';
-import {patience} from './newer134.js?v=134';
+import {VENUES,sampling} from './format.js?v=135';
+import {patience} from './newer134.js?v=135';
 export const ENDPOINT='https://btc-spot-minute-sg-0qlf.onrender.com/public-ten/latest';
 export const DAY_ENDPOINT='https://btc-spot-minute-sg-0qlf.onrender.com/public-ten/day';
 export const MINUTE_ENDPOINT='https://btc-spot-minute-sg-0qlf.onrender.com/public-minute/latest';

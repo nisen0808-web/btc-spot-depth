@@ -1,4 +1,4 @@
-import {patience} from './newer134.js?v=134';
+import {patience} from './newer134.js?v=135';
 
 // The futures minutes, read once for the whole page. The day summary, the linked
 // chart and the futures chart all look at this copy.
