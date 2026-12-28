@@ -29,6 +29,8 @@ function initFast86(root,step,read,near=()=>true,around=null){
  const point=add(root,'p','点击图表锁定分钟，点击下方热图或右侧金额条选择价格区间。','fpoint');
  c.width=1920;c.height=1510;c.tabIndex=0;c.hidden=true;
  c.setAttribute('aria-label','左右键逐分钟回看，上下键切换强平价档，End 回到最新');
+ // The price in the violet frame, venue by venue, and what this picture is not.
+ const same=add(root,'section',null,'same137');
  const detail=add(root,'details',null,'bands90'),caption=add(detail,'summary');
  const table=add(add(detail,'div',null,'fscroll'),'table'),titles=add(add(table,'thead'),'tr'),amountBody=add(table,'tbody');
  detail.hidden=true;
@@ -46,7 +48,7 @@ function initFast86(root,step,read,near=()=>true,around=null){
  add(help,'p','强平来源独立于上方合约选择。六所合计把收到的强平全部相加。Binance、Deribit 和 Kraken 是成交金额，Kraken 方向按主动方判断。OKX 按强平委托的接管价、Bybit 按破产价计算，数量是真实的，金额和成交价会差一点。Gate、HTX、Bitget 等没有接入，所以会比全网统计小。');
  add(help,'p','Hyperliquid 不推送强平，由本站服务逐张主动单核实。主动单碰到常见做市地址时，看对方成交回执里有没有强平标记，其余的从大到小去交易所查。确认是强平才计入，并按整张单计。可能漏掉小额的单，所以不写覆盖率。这个做法上线之前的记录每 5 秒只查一笔，会明显偏小。');
  add(help,'p','分钟结束后等 12 秒封存。每所推送覆盖 12 / 12 才算完整，六所合计要求同一分钟除 Hyperliquid 以外的五所都完整。覆盖完整也不能保证收到每笔强平。0 表示覆盖期间未收到对应方向的样本，覆盖不完整且无样本时留空。缺口期间收到的样本仍计入金额。');
- add(help,'p','按成交价、接管价或破产价归入每 100 美元档，再合并到所选宽度，含下限、不含上限。每所的笔数和多空金额与该分钟核对一致才显示价档。灰底缺少可核对的分价数据，橙色表示推送覆盖不足。粗线为所选强平来源的标记价，六所合计时取 Binance。颜色和底色差得越多，已收金额越大。');
+ add(help,'p','按成交价、接管价或破产价归入每 100 美元档，再合并到所选宽度，含下限、不含上限。每所的笔数和多空金额与该分钟核对一致才显示价档。灰底缺少可核对的分价数据，橙色表示推送覆盖不足。粗线为所选强平来源的标记价，六所合计时取 Binance。颜色和底色差得越多，已收金额越大。每个强平来源都用六所合计里最大的一格当最深的颜色，所以换来源以后，同样的颜色还是同样的金额。');
  add(help,'p','整段金额包括无法分档的强平。分价表与右侧横条只统计已核对的样本。1 USDT 按 1 美元折算。无法据此推算未平仓账户的清算价。');
  const ink='#142d49',muted='#526987',green='#007966',red='#bb164b',blue='#225ec6',line='#d9e3ee',grey='#dfe6f0',amber='#a85508',purple='#6045af';
  const fmt=(x,n=2)=>Number.isFinite(x)?x.toLocaleString('en-US',{maximumFractionDigits:n}):'—';
@@ -56,7 +58,7 @@ function initFast86(root,step,read,near=()=>true,around=null){
  const venue=id=>names[perpVenues90.indexOf(id)];
  const mended='这一分钟断线，事后从交易所历史补回';
  const classify={all:'强平',fill:'强平成交',order:'强平委托',bankruptcy:'强平 · 破产价',sample:'已核实强平',unsupported:'暂无数据'};
- let data,rows=[],lock=null,focus=null,failed=false,busy=false,timer,rev=0,axis,lastFile='';
+ let data,rows=[],common,lock=null,focus=null,failed=false,busy=false,timer,rev=0,axis,lastFile='';
  const back=document.getElementById?.('spotJump');
  const query=back?new URLSearchParams(globalThis.location?.search):null;
  let originStep=60,waiting=null;
@@ -209,6 +211,7 @@ function initFast86(root,step,read,near=()=>true,around=null){
   text(R,532,['six','deribit'].includes(market.value)?'含 Deribit 延迟约 8 小时的持仓':'按有效采样计算分钟均值',19,muted);
   text(X,594,label+'  '+type,24,ink,'left',700);
   text(X+W,594,'上方为多单　下方为空单　·　'+(sample||absent?period:'橙色覆盖不足'),19,muted,'right');
+  const {deepest,venues,peak,most,lo,top}=scale(b);
   const maxForce=Math.max(1,...rows.map(q=>Math.max(q.force.long||0,q.force.short||0)));
   if(fills.n)for(const sign of [-1,1])text(X-12,674+sign*48,money(maxForce),17,sign<0?green:red,'right',500,122);
   rows.forEach(({force:f,expected},k)=>{
@@ -226,19 +229,19 @@ function initFast86(root,step,read,near=()=>true,around=null){
   rule(36,792,1880,792);
   text(36,830,label+'  ·  '+(absent?type:type+'价档'),28,ink,'left',700,394);
   text(455,831,'每档 '+b+' 美元',21,blue,'left',700);
-  text(665,831,'多单',20,green,'left',700);text(741,831,'空单',20,red,'left',700);
-  text(X+W,831,word('深色金额高　·　深蓝线为 ','亮色金额高　·　亮线为 ')+venue(ref)+' 标记价'+(combined?'基准':''),18,muted,'right');
+  // Drawn in steps of the same strength as the cells.
+  for(const [at,side,col] of [[620,'多单',green],[770,'空单',red]]){
+   text(at,831,side,20,col,'left',700);
+   for(let j=0;j<10;j++){g.globalAlpha=.24+.76*j/9;rect(at+48+j*8,822,8.4,18,col)}
+   g.globalAlpha=1;
+  }
+  text(X+W,831,word('最深 ','最亮 ')+money(deepest/100)+'　·　'+word('深蓝线为 ','亮线为 ')+venue(ref)+' 标记价',18,muted,'right',500,440);
   text(R,831,'整段分价合计',22,ink,'left',700);
   text(R+RW,831,match,18,fills.matched<fills.n?amber:muted,'right');
   const marks=rows.map(row=>row.markets.find(m=>m.id===ref)?.price);
-  const keys=bands.map(([p])=>p).concat(marks.filter(Number.isFinite).map(v=>Math.floor(v/b)*b));
-  const lo=keys.length?Math.min(...keys):0,top=keys.length?Math.max(...keys):0;
   const low=Math.max(0,lo-Math.max(1,Math.floor((7-(top-lo)/b)/2))*b);
   const hi=Math.max(low+b*8,top+2*b);
   const dy=b*H/(hi-low),y=v=>Y+H*(hi-v)/(hi-low);
-  const peak=Math.max(1,...bands.map(([,a])=>a[0]+a[1]));
-  let cellMax=1;
-  for(const q of rows)if(q.bins)for(const side of q.bins.values())cellMax=Math.max(cellMax,side[0],side[1]);
   rect(X,Y,W,H,'#f7fafc');rect(R,Y,RW,H,'#f7fafc');
   rows.forEach((q,k)=>{
    const left=X+dx*k;
@@ -247,25 +250,24 @@ function initFast86(root,step,read,near=()=>true,around=null){
    if(q.bins)for(const [p,a] of q.bins){
     const split=a[0]&&a[1]?2:1;
     for(let side=0;side<2;side++)if(a[side]){
-     g.globalAlpha=.24+.76*Math.sqrt(a[side]/cellMax);
+     g.globalAlpha=.24+.76*Math.sqrt(a[side]/deepest);
      rect(left,y(p+b)+(split===2?side*dy/2:0),Math.max(dx,1),Math.max(.7,dy/split-.6),side?red:green);
      g.globalAlpha=1;
     }
    }
   });
   const skip=Math.max(1,Math.ceil(30/dy));
-  if(keys.length)for(let p=low;p<hi;p+=skip*b){
+  if(top)for(let p=low;p<hi;p+=skip*b){
    text(X-12,y(p+b/2),fmt(p,0),18,muted,'right');rule(X,y(p),R+RW,y(p));
   }
-  const best=bands.reduce((best,item)=>!best||item[1][0]+item[1][1]>best[1][0]+best[1][1]?item:best,null);
-  if(lock==null||focus==null||focus<low||focus>=hi)focus=best?.[0]??null;
+  if(lock==null||focus==null||focus<low||focus>=hi)focus=most;
   axis={low,hi,b,dx};
   cursor(Y,Y+H);series(marks,y,'#fff',7);series(marks,y,ink,3);
   const labels=[];
   for(const [p,[l,s]] of [...bands].sort((a,b)=>b[1][0]+b[1][1]-a[1][0]-a[1][1])){
-   const py=y(p+b/2),h=Math.max(1,Math.min(22,dy*.64)),unit=256/peak;
-   if(l)rect(R,py-h/2,l*unit,h,green);
-   if(s)rect(R+l*unit,py-h/2,s*unit,h,red);
+   const py=y(p+b/2),h=Math.max(1,Math.min(22,dy*.64)),unit=256/peak,wide=x=>x&&Math.max(2,x*unit);
+   if(l)rect(R,py-h/2,wide(l),h,green);
+   if(s)rect(R+wide(l),py-h/2,wide(s),h,red);
    if(labels.every(l=>Math.abs(py-l)>=22)){
     text(R+RW-6,py,money((l+s)/100),18,l&&s?ink:l?green:red,'right',700,198);
     labels.push(py);
@@ -285,15 +287,68 @@ function initFast86(root,step,read,near=()=>true,around=null){
   text(36,1370,total,23,ink,'left',700,1820);
   text(36,1410,local,20,muted,'left',500,1820);
   rule(36,1434,1880,1434);
-  text(36,1470,label+'　·　'+note+'。'+(absent?'':'缺少分价时仍计入整段汇总。')+'时间为 GMT+8。',19,muted,'left',500,1440);
+  text(36,1470,label+'　·　'+note+'。'+(absent?'':'这些强平已经发生，没有按杠杆推算。缺少分价时仍计入整段汇总。')+'时间为 GMT+8。',19,muted,'left',500,1440);
   text(1880,1470,'交易所直采  /  @PhyrexNi',20,ink,'right',700);
   if(!bare){
    g.save();g.translate(960,755);g.rotate(-.066);g.globalAlpha=.046;
    text(0,0,'@PhyrexNi',270,ink,'center',700,1720);g.restore();
   }
   point.textContent=total+'　·　'+local+'　·　点击图表锁定，方向键回看，End 回到最新。';
+  compare(venues,b,r,data.rows[i],deepest);
   save.disabled=!good.length&&!fills.n&&!fills.full;
   lastFile='BTC-'+market.value+'-1m-'+r.t+'-'+b+'USD'+'-'+src+'.png';
+ }
+ // What stays when the source is changed: the strength of colour and the length of a bar
+ // for one amount, the prices at the side, and the price in the frame. Each source used to be shaded by its own
+ // largest cell, so that 4 dollars on Kraken were as dark as 100,000 on Binance.
+ function scale(b){
+  if(common?.data===data&&common.b===b)return common;
+  const whole=data.rows.map(q=>minuteForce91(q,'all',b)),bands=[...summarize90(whole).bins];
+  let deepest=1;
+  for(const {bins} of whole)if(bins)for(const [l,s] of bins.values())deepest=Math.max(deepest,l,s);
+  const venues=perpVenues90.map(id=>{
+   const parts=data.rows.map(q=>minuteForce91(q,id,b));
+   return {id,bins:summarize90(parts).bins,off:parts.every(q=>q.force.kind==='unsupported')};
+  });
+  let most=null,peak=1;
+  for(const [p,[l,s]] of bands)if(most==null||l+s>peak){most=p;peak=Math.max(1,l+s)}
+  let lo=Infinity,top=0;
+  const reach=p=>{lo=Math.min(lo,p);top=Math.max(top,p)};
+  for(const [p] of bands)reach(p);
+  for(const q of data.rows)for(const m of q.markets)reach(Math.floor(m.price/b)*b);
+  return common={data,b,deepest,venues,peak,most,lo:top?lo:0,top};
+ }
+ function compare(venues,b,r,row,deepest){
+  same.replaceChildren();
+  const box=add(same,'div');
+  add(box,'h3','同一个价位，六所各强平了多少');
+  if(focus==null)add(box,'p','这段时间没有可核对的价档。');
+  else{
+   add(box,'p',fmt(focus,0)+' 至 '+fmt(focus+b,0)+' 美元，点上面的图换价位。');
+   const table=add(add(box,'div',null,'fscroll'),'table'),head=add(add(table,'thead'),'tr'),body=add(table,'tbody');
+   for(const t of ['强平来源','整段多单','整段空单',when(r.t)+' 多单',when(r.t)+' 空单'])add(head,'th',t);
+   // A minute that no exchange can vouch for has no sum either.
+   const sum=[0,0,null,null];
+   const line=(title,cells,on)=>{const tr=add(body,'tr');tr.dataset.selected=String(on);add(tr,'td',title);for(const v of cells)add(tr,'td',v)};
+   for(const {id,bins,off} of venues){
+    const now=minuteForce91(row,id,b).bins,a=bins.get(focus),m=now?.get(focus);
+    const cells=[a?.[0]??0,a?.[1]??0,now?m?.[0]??0:null,now?m?.[1]??0:null];
+    cells.forEach((v,k)=>{if(v!=null)sum[k]+=v});
+    line(venue(id),cells.map(v=>off||v==null?'—':money(v/100)),forceSource.value===id);
+   }
+   line('六所合计',sum.map(v=>v==null?'—':money(v/100)),forceSource.value==='all');
+   add(box,'p','各家客户和仓位不同，金额本来就不一样。OKX 记的是接管价、Bybit 是破产价，其他是成交价，同一波强平也可能落在相邻的价档。— 表示这一分钟没有可核对的分价。');
+  }
+  const say=add(same,'div');
+  add(say,'h3','颜色怎么看');
+  add(say,'p','六所用同一个标准上色，'+word('最深','最亮')+'代表 '+money(deepest/100)+'，是所选时段和分档里六所合计最大的一格。换强平来源以后，同样的颜色还是同样的金额，右边的横条也一样。');
+  add(say,'h3','有没有杠杆假设');
+  const p=add(say,'p','没有。这里画的是已经发生的强平，金额和价格来自交易所，不是按几倍杠杆推算哪里会被清算。交易所的强平数据里没有杠杆倍数，所以也标不出杠杆分布。');
+  if(around){
+   const q=add(say,'p','还没发生的，看最上面的');
+   add(q,'a','当前最大清算位置').href='#levels129';
+   add(q,'span','，用的是 Hyperliquid 的真实仓位，也没有杠杆假设。');
+  }
  }
  function move(k,p){
   if(!rows.length)return;
@@ -350,7 +405,8 @@ function initFast86(root,step,read,near=()=>true,around=null){
  if(around)pick131.init(save,choice,'futures',items,store);else save.onclick=()=>store(null);
  follow.onclick=()=>{waiting=lock=focus=null;draw()};
  market.onchange=()=>draw();
- bucket.onchange=forceSource.onchange=()=>{focus=null;draw()};
+ bucket.onchange=()=>{focus=null;draw()};
+ forceSource.onchange=()=>draw();
  const visible=()=>!document.hidden&&near()&&!root.closest('[hidden]');
  async function poll(){
   clearTimeout(timer);
