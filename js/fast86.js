@@ -353,7 +353,7 @@ function initFast86(root,step,read,near=()=>true,around=null){
   const p=add(say,'p','没有。这里画的是已经发生的强平，金额和价格来自交易所，不是按几倍杠杆推算哪里会被清算。交易所的强平数据里没有杠杆倍数，所以也标不出杠杆分布。');
   if(around){
    const q=add(say,'p','还没发生的，看最上面的');
-   add(q,'a','当前最大清算位置').href='#levels129';
+   add(q,'a','已核实样本中的最大清算位置').href='#levels129';
    add(q,'span','，用的是 Hyperliquid 的真实仓位，也没有杠杆假设。');
   }
   same.hidden=false;
@@ -385,7 +385,7 @@ function initFast86(root,step,read,near=()=>true,around=null){
   move(k+(e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0),focus==null?null:focus+(e.key==='ArrowUp'?1:e.key==='ArrowDown'?-1:0)*axis.b);
  };
  const cells=el=>[...el.children].map(tr=>[...tr.children].map(td=>td.textContent));
- const items=()=>[['levels','当前最大清算位置'],['trend','标记价、持仓和强平走势'],['bands','强平价档'],['venues',holding.textContent],['day','近 24 小时强平']].map(([id,name])=>({id,name}));
+ const items=()=>[['levels','已核实样本中的最大清算位置'],['trend','标记价、持仓和强平走势'],['bands','强平价档'],['venues',holding.textContent],['day','近 24 小时强平']].map(([id,name])=>({id,name}));
  // The heading and the last line of the chart go with either half of it. The watermark lies
  // across both, so a half is drawn without it.
  const half=chosen=>chosen&&chosen.has('trend')!==chosen.has('bands');

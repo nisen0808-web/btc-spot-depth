@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {setSlot,VENUES} from '../js/format.js?v=138';
+import {setSlot,VENUES} from '../js/format.js?v=139';
 import {dayModel,daySentences} from '../js/day110.js';
-import {parseDay} from '../js/data.js?v=138';
-import {strength} from '../js/metrics.js?v=138';
+import {parseDay} from '../js/data.js?v=139';
+import {strength} from '../js/metrics.js?v=139';
 
 const DAY=86400,end=1797980400;
 function data({from=45000,to=48600,count=1441,perps=1440,late=0,oi=[250000,244000],long=1e4,short=5e4,covered=60,n=1}={}){

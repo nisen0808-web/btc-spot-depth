@@ -337,6 +337,8 @@
 :root[data-theme=dark] .l129-side span{color:#bddcff}
 :root[data-theme=dark] .l129-side small{color:#8daecf}
 :root[data-theme=dark] .l129-side small+small{border-top:1px solid #262f37}
+:root[data-theme=dark] .l129-side .l129-coverage{border-top:1px solid #262f37}
+:root[data-theme=dark] .l129-side .l129-coverage[data-warn=true]{color:#ec8d51}
 :root[data-theme=dark] .l129-area canvas:focus-visible{outline:2px solid #5d9bff;outline-offset:-2px}
 :root[data-theme=dark] .l129 .l129-tip{color:#9ebbdc}
 :root[data-theme=dark] .l129 .l129-note{color:#819ebf}

@@ -181,10 +181,10 @@ const alive=[row(PERP,0,49500,120,T-3*H,T),row(PERP,0,49600,60,T-3*H,T),row(PERP
  trade(50000);await x.go(1000);assert.deepEqual(x.paths,['levels']);
  assert.deepEqual(x.watch.sides().map(s=>[s.k,s.all.map(b=>b.p)]),[[2,[51000,61000]],[1,[48000,34000]]]);
  trade(50450);await x.go(1000);assert.equal(x.told.length,0,'1.09% away');
- trade(50520);await x.go(1000);assert.deepEqual(x.titles(),['快碰到空头最大清算位置']);assert.match(x.told[0].body,/^51,000 至 51,500，再涨 0\.95%，4,000 万美元，9 个仓位，是离现价 10% 以内最大的/);
+ trade(50520);await x.go(1000);assert.deepEqual(x.titles(),['快碰到样本内空头近价最大清算位置']);assert.match(x.told[0].body,/^51,000 至 51,500，再涨 0\.95%，4,000 万美元，9 个仓位，是离现价 10% 以内最大的，名单尚未核对/);
  trade(50100);await x.go(1000);trade(50600);await x.go(1000);assert.equal(x.told.length,1,'not twice within ten minutes');
  for(let i=0;i<11;i++){trade(50100);await x.go(M,5000)}trade(50600);await x.go(1000);assert.equal(x.told.length,2);
- trade(48900);await x.go(1000);assert.equal(x.titles()[2],'快碰到多头最大清算位置');
+ trade(48900);await x.go(1000);assert.equal(x.titles()[2],'快碰到样本内多头近价最大清算位置');
  only(x,()=>{});
  // While the collector is still reading its list, the largest is only the largest so far.
  const z=stage({liq:true},{levels:{...levels,waiting:9000}});z.watch.set(z.s);z.feeds[PERP].hooks.trade(1,50000,.1,T);await z.go(1000);
@@ -192,7 +192,7 @@ const alive=[row(PERP,0,49500,120,T-3*H,T),row(PERP,0,49600,60,T-3*H,T),row(PERP
  // The same level a hundred dollars on is not another one. A quarter of an hour later either.
  const top=p=>({long:null,short:[p,4e7,9],near:{long:null,short:[p,4e7,9]}}),live={bands:levels.bands,top:top(51200)},w=stage({liq:true},{levels:live});w.watch.set(w.s);
  const go=p=>w.feeds[PERP].hooks.trade(1,p,.1,w.at());go(50000);await w.go(1000);go(50720);await w.go(1000);
- assert.equal(w.told.length,1);assert.match(w.told[0].body,/^51,200 至 51,700，再涨 0\.95%，4,000 万美元，9 个仓位（Hyperliquid）$/);
+ assert.equal(w.told.length,1);assert.match(w.told[0].body,/^51,200 至 51,700，再涨 0\.95%，4,000 万美元，9 个仓位，名单尚未核对（Hyperliquid）$/);
  live.top=top(51300);for(let i=0;i<30;i++){await w.go(30000,5000);go(50810)}await w.go(1000);assert.equal(w.watch.sides()[0].all[0].p,51300);assert.equal(w.told.length,1);
  live.top=top(51900);await w.go(M,5000);go(51400);await w.go(1000);assert.equal(w.told.length,2);only(w,()=>{});
  // Nothing to go by: nothing is said.

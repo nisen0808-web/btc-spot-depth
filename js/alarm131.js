@@ -163,7 +163,7 @@ function watch({tell,took,ask,candles,now=Date.now,feed=feeds112.feed,Socket=glo
     // The largest level may change back and forth between two places.
     if(!loud||now()-(rung[k]??0)<10*MIN)continue;
     rung[k]=now();
-    tell({kind:'liq',go:'Perp',title:(b.off>0?'快碰到':'已经到了')+(k===1?'多头':'空头')+'最大清算位置',body:num(b.p)+' 至 '+num(b.p+STEP)+'，'+(b.off>0?(k===1?'再跌 ':'再涨 ')+part(b.off):'价格已经在里面')+'，'+money(b.usd)+'，'+(b.n===1?'只有 1 个仓位':b.n+' 个仓位')+(b.top?'':'，是离现价 10% 以内最大的')+(levels.waiting?'，账户还没读完':'')+'（Hyperliquid）'});
+    tell({kind:'liq',go:'Perp',title:(b.off>0?'快碰到':'已经到了')+'样本内'+(k===1?'多头':'空头')+(b.top?'最大清算位置':'近价最大清算位置'),body:num(b.p)+' 至 '+num(b.p+STEP)+'，'+(b.off>0?(k===1?'再跌 ':'再涨 ')+part(b.off):'价格已经在里面')+'，'+money(b.usd)+'，'+(b.n===1?'只有 1 个仓位':b.n+' 个仓位')+(b.top?'':'，是离现价 10% 以内最大的')+(levels.waiting===null?'，名单尚未核对':levels.waiting?'，账户还没读完':'')+'（Hyperliquid）'});
    }
   }
  }
@@ -209,7 +209,7 @@ function watch({tell,took,ask,candles,now=Date.now,feed=feeds112.feed,Socket=glo
   settle();
   if([...feeds.values()].some(x=>x.due&&x.up&&market(x.key)&&!(record?.at>=x.up))&&at-recorded>=(waits?waits*MIN:5*S))void recall();
   if((s.liq||peeking)&&at>=again)void renew();
-  if(s.liq&&levels&&at-levels.at<OLD)liquid(true);
+  if(s.liq&&levels&&at-levels.at<OLD&&!levels129.stale(levels,at))liquid(true);
   if(!want.size&&!feeds.size){clearInterval(timer);timer=null;beaten=0}
  }
  const run=()=>{if(wanted().size&&timer===null){timer=setInterval(beat,250);beat()}};
@@ -424,7 +424,7 @@ function initAlarm131(el,{ask,go,fresh}){
   const walls=watch.walls();
   put(el('a131Walls'),'现在符合的墙\n'+walls.map(({k,n,one})=>(k?'上方 ':'下方 ')+(n?n+' 堵，最近的 '+price(one.p)+'，'+money(one.usd)+'，'+name(one.key)+'，离 '+part(Math.abs(one.off)):'没有')).join('\n'));
   const sides=watch.sides(),v=watch.levels();
-  put(el('a131Levels'),!v?watch.unread()?'暂时读不到清算位置，稍后会再试。':'正在读清算位置…':sides.map(({k,all})=>(k===1?'多头 ':'空头 ')+(all.length?all.map(b=>num(b.p)+' 至 '+num(b.p+500)+'，'+money(b.usd)+'，'+(b.off>0?(k===1?'再跌 ':'再涨 ')+part(b.off):'价格在里面')).join('\n　　 '):'没有读到')).join('\n')+(v.waiting?'\n名单里还有 '+num(v.waiting)+' 个账户没读，位置可能还会变。':'')+(Date.now()-v.at>600000?'\n已经 '+span(Date.now()-v.at)+'没有更新。':''));
+  put(el('a131Levels'),!v?watch.unread()?'暂时读不到清算位置，稍后会再试。':'正在读清算位置…':'Hyperliquid 已核实样本\n'+sides.map(({k,all})=>(k===1?'多头 ':'空头 ')+(all.length?all.map(b=>num(b.p)+' 至 '+num(b.p+500)+'，'+money(b.usd)+'，'+(b.off>0?(k===1?'再跌 ':'再涨 ')+part(b.off):'价格在里面')).join('\n　　 '):'没有读到')).join('\n')+(v.waiting===null?'\n名单尚未核对。':v.waiting?'\n主账户和子账户还有 '+num(v.waiting)+' 项待核对。':'')+(levels129.stale(v,Date.now())?'\n数据过期，清算位置提醒已暂停。':''));
   list(el('a131Log'),log.map(x=>({key:[x.id,x.title,x.body],draw(li){
    li.dataset.kind=x.kind;
    const b=make(li,'button');b.type='button';b.onclick=()=>show(x);

@@ -14,7 +14,11 @@ function copy(v,now=Date.now()){
  ok(0,v?.version===129&&Array.isArray(v.bands)&&v.bands.length<=2000&&Array.isArray(v.past)&&v.past.length<=4);
  let last=-1;
  const oi=ok(v.oi,F(v.oi)&&v.oi>0&&v.oi<1e7);
- return {at:time(v.at),mark:price(v.mark),oi,waiting:v.waiting===null?null:n(v.waiting),share:pair(v.found).map(x=>x/oi),safe:pair(v.safe).map(x=>x/oi),
+ const found=pair(v.found),scan=v.scan,waiting=v.waiting===null?null:n(v.waiting);
+ const progress=scan&&waiting!==null&&n(scan.mainLeft)+n(scan.subLeft)===waiting?
+  [[n(scan.mainDone),scan.mainLeft],[n(scan.subDone),scan.subLeft]]:null;
+ return {at:time(v.at),mark:price(v.mark),oi,waiting,progress,found,share:found.map(x=>x/oi),safe:pair(v.safe).map(x=>x/oi),
+  accounts:v.accounts==null?null:n(v.accounts),oldest:v.oldest==null?null:time(v.oldest),
   bands:v.bands.map(b=>{ok(0,b[0]>last);last=low(b[0]);return [last,some(b[1],1e13),some(b[2],1e13),n(b[3]),n(b[4])]}),
   top:v.top?{...top(v.top),near:top(v.top.near)}:null,
   past:v.past.map(x=>({hours:n(x.hours),at:time(x.at),mark:price(x.mark),share:x.share.map(s=>some(s,1.05)),...x.top?{long:top(x.top)[1],short:top(x.top)[2]}:{long:peak(x.long),short:peak(x.short)}}))};
@@ -35,6 +39,19 @@ function find(v,k,near=false){
 }
 const num=(x,n=0)=>x.toLocaleString('en-US',{minimumFractionDigits:n,maximumFractionDigits:n});
 const money=x=>x>=1e8?num(x/1e8,2)+' 亿美元':x>=1e4?num(x/1e4)+' 万美元':num(x)+' 美元';
+const percent=x=>x>1?'读数不一致':x>0&&x<.001?'不足 0.1%':x<1&&x>.999?'超过 99.9%':num(x*100,1)+'%';
+const empty=v=>v.accounts===0||!v.found.some(Boolean);
+const stale=(v,t)=>t-v.at>10*MIN||v.oldest!==null&&t-v.oldest>=3*60*MIN;
+// Open interest is one side, in BTC. Both sides have the same denominator.
+// A residual at the mark is unobserved notional, never a liquidation forecast.
+function coverage(v,k,now){
+ const i=k-1;
+ if(stale(v,now))return '数据过期，暂停计算覆盖率';
+ if(empty(v))return '暂无可核对的仓位';
+ if(v.share[i]>1)return '已读量超过单边持仓，等待重查';
+ const difference=(v.oi-v.found[i])*v.mark;
+ return '持仓覆盖 '+percent(v.share[i])+' · 未覆盖约 '+money(difference);
+}
 const band=x=>x?num(x.p)+' 至 '+num(x.p+STEP)+' 美元':'—';
 const clock=t=>new Date(t+8*60*MIN).toISOString().slice(5,16).replace('-','/').replace('T',' ');
 const way=x=>(x.move>0?'再涨 ':'再跌 ')+num(Math.abs(x.move)*100,1)+'% 到';
@@ -47,18 +64,18 @@ function init(root,ask,{near=()=>true,now=Date.now,every=setInterval}={}){
  const say=(n,s)=>{if(n.textContent!==s)n.textContent=s};
  let v=null,asked=0,failed=0,busy=false,spot=null,drawn=null;
  root.replaceChildren();root.classList.add('l129');
- const head=add(root,'div',null,'l129-head');add(head,'h3','当前最大清算位置');
+ const head=add(root,'div',null,'l129-head');add(head,'h3','已核实样本中的最大清算位置');
  const state=add(head,'p','正在读取 Hyperliquid 的仓位…');state.setAttribute('role','status');
  const body=add(root,'div',null,'l129-body'),left=add(body,'div',null,'l129-sides');
  const sides=[2,1].map(k=>{
   const box=add(left,'div',null,'l129-side');box.dataset.side=k===1?'long':'short';
-  return {k,name:add(box,'b',(k===1?'多头':'空头')+'最大清算位置'),where:add(box,'strong'),what:add(box,'span'),who:add(box,'small'),label:add(box,'small'),close:add(box,'span')};
+  return {k,name:add(box,'b',(k===1?'多头':'空头')+'最大清算位置'),where:add(box,'strong'),what:add(box,'span'),who:add(box,'small'),label:add(box,'small'),close:add(box,'span'),coverage:add(box,'small',null,'l129-coverage')};
  });
  const plot=add(body,'div',null,'l129-plot'),area=add(plot,'div',null,'l129-area'),c=add(area,'canvas'),tip=add(plot,'p','','l129-tip');
  c.tabIndex=0;c.setAttribute('aria-label','每个价位有多少仓位会被清算，左右键逐档查看');
- const moves=add(root,'details',null,'l129-moves');moves.open=true;add(moves,'summary','最大清算位置怎么移动的');
+ const moves=add(root,'details',null,'l129-moves');moves.open=true;add(moves,'summary','样本内清算位置与持仓覆盖率变化');
  const wrap=add(moves,'div',null,'l129-scroll'),table=add(wrap,'table'),top=add(add(table,'thead'),'tr'),rows=add(table,'tbody');
- const heads=['时间','当时价格','空头最大清算位置','多头最大清算位置','读到了多少'];for(const t of heads)add(top,'th',t);
+ const heads=['时间','当时价格','样本内空头最大档','样本内多头最大档','持仓覆盖率'];for(const t of heads)add(top,'th',t);
  const note=add(root,'p',null,'l129-note');
  body.hidden=moves.hidden=note.hidden=true;
  theme?.pen(c);theme?.on(()=>{drawn=null;draw()});
@@ -114,7 +131,7 @@ function init(root,ask,{near=()=>true,now=Date.now,every=setInterval}={}){
   }
  }
  // What it shows, for the picture that is saved of the page.
- const words=s=>[['b',s.name],['strong',s.where],['span',s.what],['small',s.who],['small',s.label],['span',s.close]].filter(([,n])=>!n.hidden&&n.textContent).map(([kind,n])=>[kind,n.textContent]);
+ const words=s=>[['b',s.name],['strong',s.where],['span',s.what],['small',s.who],['small',s.label],['span',s.close],['small',s.coverage]].filter(([,n])=>!n.hidden&&n.textContent).map(([kind,n])=>[kind,n.textContent]);
  const picture=()=>({title:head.children[0].textContent,said:state.textContent,...v&&{cards:sides.map(s=>({side:s.k===1?'long':'short',lines:words(s)})),
   plot:(g,w,h)=>chart(g,w,h,null),key:KEY,table:[heads,...[...rows.children].map(tr=>[...tr.children].map(td=>td.textContent))],note:note.textContent}});
  const pick=e=>{
@@ -132,32 +149,37 @@ function init(root,ask,{near=()=>true,now=Date.now,every=setInterval}={}){
  });
  new ResizeObserver(()=>draw()).observe(area);
  function show(){
-  const late=v&&now()-v.at>10*MIN;
-  state.dataset.warn=String(!!(late||!v&&failed));
+  const current=now(),late=v&&stale(v,current);
+  state.dataset.warn=String(!!(late||failed||v&&(empty(v)||v.share.some(x=>x>1))));
   if(!v)return say(state,failed?'暂时读不到 Hyperliquid 的仓位，稍后会自动再试。':'正在读取 Hyperliquid 的仓位…');
-  say(state,'真实仓位 · Hyperliquid · '+clock(v.at)+' GMT+8 · 现价 '+num(v.mark)+' 美元'+(late?' · 已经 '+Math.round((now()-v.at)/MIN)+' 分钟没有更新':''));
+  say(state,'真实仓位 · Hyperliquid · '+clock(v.at)+' GMT+8 · '+(late?'当时标记价 ':'标记价 ')+num(v.mark)+' 美元'+
+   (late?current-v.at>10*MIN?' · 已经 '+Math.round((current-v.at)/MIN)+' 分钟没有更新，仅供回看':' · 仓位已过期，仅供回看':failed?' · 刷新失败，保留上次读数':''));
   body.hidden=note.hidden=moves.hidden=false;
   // Just started: the accounts are still being read for the first time.
   const early=!v.bands.length&&v.waiting!==0;
   for(const s of sides){
+   say(s.coverage,coverage(v,s.k,current));
+   s.coverage.dataset.warn=String(late||empty(v)||v.share[s.k-1]>1);
    const all=find(v,s.k),close=find(v,s.k,true),same=close&&close.p===all.p;
    say(s.where,all?band(all):early?'正在读取':'没有读到');
    say(s.what,all?money(all.usd)+'　'+way(all):'');
    say(s.who,all?all.n===1?'只有 1 个仓位，它一动这个位置就变':'共 '+all.n+' 个仓位':'');
-   say(s.label,same?'也是离现价 10% 以内最大的':close?'离现价 10% 以内最大':early?'':'离现价 10% 以内没有');
+   say(s.label,same?'也是离现价 10% 以内最大的':close?'离现价 10% 以内最大':early?'':'离现价 10% 以内未读到可用档');
    s.close.hidden=!close||same;
    if(!s.close.hidden)say(s.close,band(close)+'　'+money(close.usd)+'　'+way(close));
   }
-  const cell=x=>x?band(x)+'，'+money(x.usd):'—',part=s=>'多头里 '+num(s[0]*100)+'%，空头里 '+num(s[1]*100)+'%';
+  const cell=x=>x?band(x)+'，'+money(x.usd):'—',part=s=>s?'多头 '+percent(s[0])+'，空头 '+percent(s[1]):'—';
   const line=(when,mark,short,long,share)=>{const tr=add(rows,'tr');for(const s of [when,num(mark)+' 美元',cell(short),cell(long),part(share)])add(tr,'td',s)};
   rows.replaceChildren();
-  line('现在',v.mark,find(v,2),find(v,1),v.share);
+  line(late?'上次读数':'现在',v.mark,find(v,2),find(v,1),late||empty(v)?null:v.share);
   for(const x of v.past)line(x.hours+' 小时前（'+clock(x.at)+'）',x.mark,x.short,x.long,x.share);
   if(!v.past.length)add(add(rows,'tr'),'td','每小时存一次，满 1 小时后这里能看到位置往哪边移动。').colSpan=5;
-  say(note,'只有 Hyperliquid 能查到真实仓位和交易所算好的清算价。这里只算 10 万美元以上的仓位：它的全部多头里读到了 '+num(v.share[0]*100)+'%，全部空头里读到了 '+num(v.share[1]*100)+'%，两个数各算各的，小仓位和没读到的账户不在里面。'+
-   (v.top?'最大清算位置是金额最多的一段 500 美元，从哪个整百美元开始都可以，所以可能跨着图上两根柱子。':'')+
-   (v.waiting===null?'名单尚未核对，位置可能还会变。':v.waiting?'主账户和子账户还有 '+num(v.waiting)+' 项待核对，位置可能还会变。':'')+
-   '最大的仓位约 10 分钟重读一次，其他的 20 到 40 分钟，价格到过的立刻重读。补保证金、加减仓都会让位置移动。Binance、OKX、Bybit、Deribit、Kraken 不公布仓位，所以没有列。');
+  const progress=v.progress?v.progress.map(([done,left],i)=>(i?'子账户查询 ':'主账户 ')+num(done)+'/'+num(done+left)).join('，')+'。':'';
+  const pending=v.waiting===null?'名单尚未核对。':v.waiting?'主账户和子账户还有 '+num(v.waiting)+' 项待核对，位置可能还会变。':'本轮名单已查完，名单以外仍有仓位。';
+  say(note,progress+pending+'按 Hyperliquid 单边持仓 '+num(v.oi,2)+' BTC 分别计算多空覆盖率。'+
+   (v.accounts?'已读 '+num(v.accounts)+' 个账户'+(v.oldest?'，最早读于 '+clock(v.oldest):'')+'。':'')+
+   '只跟踪读取时价值至少 10 万美元的仓位。未覆盖金额是持仓差额按标记价折算的名义价值，含小仓位和未读账户，不能当作爆仓金额。未提供清算价的仓位只计持仓。'+
+   (v.top?'样本按 500 美元区间找峰值，从哪个整百美元开始都可以，所以可能跨着图上两根柱子。':''));
   draw();
  }
  async function tick(){
@@ -169,5 +191,5 @@ function init(root,ask,{near=()=>true,now=Date.now,every=setInterval}={}){
  every(tick,2000);tick();
  return {refresh:tick,picture};
 }
-return {copy,find,init,money};
+return {copy,find,init,money,coverage,stale};
 })();
