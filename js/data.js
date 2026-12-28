@@ -1,4 +1,5 @@
-import {VENUES,sampling} from './format.js?v=133';
+import {VENUES,sampling} from './format.js?v=134';
+import {patience} from './newer134.js?v=134';
 export const ENDPOINT='https://btc-spot-minute-sg-0qlf.onrender.com/public-ten/latest';
 export const DAY_ENDPOINT='https://btc-spot-minute-sg-0qlf.onrender.com/public-ten/day';
 export const MINUTE_ENDPOINT='https://btc-spot-minute-sg-0qlf.onrender.com/public-minute/latest';
@@ -117,23 +118,32 @@ export function mergeBatch(prev,batch){
  return {slot,rows,lows,end:batch.end,target:batch.end-slot,generated:batch.end,
   status:'六所直采 · '+sampling(slot),budget:''};
 }
-async function get(url,wait,cache='no-store'){
- const res=await fetch(url,{credentials:'omit',redirect:'error',cache,referrerPolicy:'no-referrer',signal:AbortSignal.timeout(wait)});
+const calm=new Map();
+async function get(url,wait,parse,cache='no-store'){
+ const kind=url.replace(/=\d+$/,'');
+ if(!calm.has(kind))calm.set(kind,patience());
+ const c=calm.get(kind);
+ if(c.wait())throw Error('waiting');
+ const asked=c.ask(),res=await fetch(url,{credentials:'omit',redirect:'error',cache,referrerPolicy:'no-referrer',signal:AbortSignal.timeout(wait)});
  check(res.ok);
- return res.json();
+ const body=await res.json();
+ let v;
+ try{v=parse(body)}catch(error){c.unread(asked,body);throw error}
+ c.read(asked);
+ return v;
 }
 export async function fetchBatch(slot,query='',wait=35000){
  check(slot===60||slot===600);
- return parseBatch(await get((slot===60?MINUTE_ENDPOINT:ENDPOINT)+query,wait),slot);
+ return get((slot===60?MINUTE_ENDPOINT:ENDPOINT)+query,wait,q=>parseBatch(q,slot));
 }
-export const fetchDay=async()=>parseDay(await get(DAY_ENDPOINT,35000));
+export const fetchDay=()=>get(DAY_ENDPOINT,35000,parseDay);
 // The last hour as it is, and the hours before it by column. Those don't change any
 // more, so the browser keeps them and asks only for new ones the next time.
 async function loadMinutes(){
  const near=await fetchBatch(60,'?count=60'),start=near.end-limit(60)*60,hours=[];
  for(let t=Math.floor(start/3600)*3600;t<near.start;t+=3600)hours.push(t);
  const past=await Promise.all(hours.map(async t=>{
-  const batch=parseBatch(unpack(await get(MINUTE_ENDPOINT+'?hour='+t*1000,35000,'default')),60);
+  const batch=await get(MINUTE_ENDPOINT+'?hour='+t*1000,35000,q=>parseBatch(unpack(q),60),'default');
   check(batch.start===t);
   return batch.rows;
  }));
