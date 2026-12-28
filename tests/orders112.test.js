@@ -207,6 +207,31 @@ test('the record of the service is taken field by field or not at all',async()=>
  }
 });
 
+test('an entry that did not change comes as its place in the answer before, and the page puts it back',async()=>{
+ const asked=[];let clock=now,reply;
+ const Clock=class extends Date{static now(){return clock}};
+ const {records113}=load(parts,{Date:Clock,fetch:async url=>{asked.push(new URL(url).search);return Response.json(...[reply(asked.at(-1))].flat())}});
+ const plain=x=>JSON.parse(JSON.stringify(x)),r=records113.reader(()=>true,()=>{}),go=async f=>{clock+=61000;reply=f;await r.tick();return asked.at(-1)};
+ const full=t=>{const v=record();v.now=t;v.binance.spot.events=[1,2,3].map(i=>({...day.events[0],price:49000+i}));return v};
+ assert.equal(await go(()=>full(now+60000)),'');
+ // One order is new, one is gone, and the address stands where it stood.
+ const next=full(now+120000);next.binance.spot.count.held=9;next.binance.spot.events=[{...day.events[0],price:48000},...next.binance.spot.events.slice(0,2)];
+ const short=structuredClone(next);short.after=now+60000;short.binance.spot.events=[short.binance.spot.events[0],0,1];short.hyperliquid.wallets=[0];
+ assert.equal(await go(()=>short),'?after='+(now+60000));
+ assert.equal(r.failed(),false);assert.deepEqual(plain(r.read()),plain(records113.clean(next)));
+ assert.deepEqual(plain(r.read()).spot.events.map(e=>e.price),[48000,49001,49002]);
+ // A page that was away for long, or a service that has just started: everything.
+ assert.equal(await go(()=>full(now+180000)),'?after='+(now+120000));assert.equal(r.read().now,now+180000);
+ // Numbers for something this page never had are no answer, and the next question is for all.
+ for(const bad of [{after:now+1},{after:now+180000,binance:{spot:{...day,events:[3]},perp:null}},{after:now+180000,binance:{spot:null,perp:{...day,events:[0]}}}]){
+  await go(()=>({...full(now+240000),...bad}));assert.equal(r.failed(),true);assert.equal(r.read().now,now+180000);
+  assert.equal(await go(()=>full(now+180000)),'');assert.equal(r.failed(),false);
+ }
+ // Put back to an earlier version it refuses the question and sends everything.
+ const before=asked.length;await go(q=>q?[{},{status:400}]:full(now+600000));
+ assert.deepEqual(asked.slice(before),['?after='+(now+180000),'']);assert.equal(r.read().now,now+600000);
+});
+
 test('without the service the page keeps asking, politely, and only while somebody looks',async()=>{
  const asked=[];let clock=now,reply=()=>Response.json({},{status:503}),look=false,changes=0;
  const Clock=class extends Date{static now(){return clock}};

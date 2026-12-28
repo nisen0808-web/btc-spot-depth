@@ -1,4 +1,4 @@
-import {HOUR,SLOT,NAMES,VENUES,spanLabel,local} from './format.js?v=135';
+import {HOUR,SLOT,NAMES,VENUES,spanLabel,local} from './format.js?v=136';
 
 // Pure, time-bounded calculations. Never read past the selected window.
 function firstWindow(rows,idx){

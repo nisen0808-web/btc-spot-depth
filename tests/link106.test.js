@@ -124,7 +124,7 @@ test('linked chart aligns delayed responses to the current cursor without extra 
  const rows=[0,1,3].map(i=>({t:end/1000-240+i*60,n:1,mid:45000,markets:[]}));
  const select=idx=>update({idx,rows,view:{start:rows[0].t,end:rows.at(-1).t,count:4},slot:60,span:1/60});
  select(2);select(1);
- assert.equal(calls.length,1);assert.match(calls[0][0],/public-minute\/perps\?count=1460$/);
+ assert.equal(calls.length,1);assert.match(calls[0][0],/public-minute\/perps\?after=0$/);
  assert.equal(calls[0][1],'omit');assert.ok(rendered.at(-1).loading);
  replies[0](minutes(1460));await settle();
  assert.equal(rendered.at(-1).oi,1458*6);
@@ -142,13 +142,14 @@ test('linked chart aligns delayed responses to the current cursor without extra 
  assert.equal(picks.at(-1),2);
  Date.now.mock.mockImplementation(()=>end+74000);
  const pending=timers.at(-1)[0]();
- assert.match(calls[1][0],/count=60$/);
- replies[1](minutes(60,end+60000));await pending;
- assert.equal(rendered.at(-1).oi,57*6);
+ assert.equal(new URL(calls[1][0]).search,'?after='+end);
+ replies[1](minutes(1,end+60000));await pending;
+ // The chosen minute was not sent again, so it is the one read first.
+ assert.equal(rendered.at(-1).oi,1458*6);
  assert.equal(calls.length,2);
 });
 
-test('first read covers the 24-hour reference and steps down only for a server without 1,460 minutes',async t=>{
+test('first read covers the 24-hour reference, also from a service that was put back to an earlier version',async t=>{
  const environment={
   modelFast86:api.modelFast86,validateMinute90:api.validateMinute90,
   document:{createElement:tag=>new Element(tag),getElementById:()=>null,addEventListener:none},
@@ -161,8 +162,8 @@ test('first read covers the 24-hour reference and steps down only for a server w
  async function load(reply,slot=60){
   const calls=[],shown=[];
   t.mock.method(globalThis,'fetch',async url=>{
-   const n=Number(new URL(url).searchParams.get('count'));
-   calls.push(n);return reply(n);
+   const query=new URL(url).search;
+   calls.push(query);return reply(query);
   });
   const at=Math.floor(end/1000/slot)*slot-slot,host=new Element('section');
   createLink106(host,none,v=>shown.push(v.perp))({idx:0,rows:[{t:at,n:slot/60,mid:45000,markets:[]}],
@@ -172,17 +173,17 @@ test('first read covers the 24-hour reference and steps down only for a server w
  }
  const fail=status=>Response.json({},{status});
  for(const slot of [60,600]){
-  const {calls,perp}=await load(n=>Response.json(minutes(n)),slot);
-  assert.deepEqual(calls,[1460]);
+  const {calls,perp}=await load(()=>Response.json(minutes(1460)),slot);
+  assert.deepEqual(calls,['?after=0']);
   assert.ok(Number.isFinite(perp.oi)&&Number.isFinite(perp.previousOi));
  }
- const old=await load(n=>n===1460?fail(400):Response.json(minutes(n)));
- assert.deepEqual(old.calls,[1460,1440]);
- assert.ok(Number.isFinite(old.perp.oi));assert.equal(old.perp.previousOi,null);
+ const old=await load(query=>query==='?after=0'?fail(400):Response.json(minutes(1460)));
+ assert.deepEqual(old.calls,['?after=0','?count=1460']);
+ assert.ok(Number.isFinite(old.perp.oi)&&Number.isFinite(old.perp.previousOi));
  assert.doesNotMatch(old.text,/暂时未更新/);
  for(const status of [429,503]){
   const down=await load(()=>fail(status));
-  assert.deepEqual(down.calls,[1460]);
+  assert.deepEqual(down.calls,['?after=0']);
   assert.equal(down.perp.oi,null);assert.match(down.text,/暂时未更新/);
  }
 });
@@ -249,7 +250,7 @@ test('real dashboard keeps custom ranges, original minute and comparison on reso
   ]);
   return Response.json({version:1,interval,step:500,start,end,rows,venues:['binance','coinbase','okx','bybit','kraken','upbit']});
  });
- await import('../js/main.js?v=135');
+ await import('../js/main.js?v=136');
  await settle();
  assert.match(get('status').textContent,/1 分钟快照/);
  get('time').value='17';get('time').oninput();

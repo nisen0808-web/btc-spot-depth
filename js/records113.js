@@ -28,21 +28,34 @@ function clean(v){
     big:list(x.big,5,b=>({side:one(b.side,sides),price:some(b.price),usd:some(b.usd),intent:one(b.intent,['close','open']),since:count(b.since)})),
     twin:maybe(x.twin,t=>[address(t[0]),some(t[1],1)]),record:maybe(x.record,r=>({n:count(r.n),wins:count(r.wins),pnl:num(r.pnl),from:maybe(r.from,count)}))}))}))};
 }
+// Only what has changed is sent. A number stands for the entry that had this place in the
+// answer before.
+function whole(v,old){
+ if(v?.after===undefined)return v;
+ check(old&&v.after===old.now);
+ const {after,...x}=v,back=(a,b)=>a.map(n=>{if(typeof n!=='number')return n;check(b&&n in b);return b[n]});
+ const day=k=>x.binance[k]&&{...x.binance[k],events:back(x.binance[k].events,old.binance[k]?.events)};
+ return {...x,binance:{spot:day('spot'),perp:day('perp')},hyperliquid:x.hyperliquid&&{...x.hyperliquid,wallets:back(x.hyperliquid.wallets,old.hyperliquid?.wallets)}};
+}
 // wanted tells whether anybody can see either part.
 function reader(wanted,changed){
- let data=null,failed=false,busy=false,due=0;
+ let data=null,last=null,failed=false,busy=false,due=0;
  async function tick(now=Date.now()){
   if(busy||now<due||!wanted())return;
   busy=true;
   try{
-   const r=await fetch(URL,{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000)});
+   const signal=AbortSignal.timeout(12000),get=query=>fetch(URL+query,{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal});
+   let r=await get(last?'?after='+last.now:'');
+   // A service that was put back to an earlier version always sends everything.
+   if(r.status===400&&last)r=await get('');
    if(!r.ok)throw Error('unavailable');
-   data=clean(await r.json());failed=false;due=Date.now()+EVERY;
-  }catch{failed=true;due=Date.now()+2*EVERY}
+   const v=whole(await r.json(),last);
+   data=clean(v);last=v;failed=false;due=Date.now()+EVERY;
+  }catch{last=null;failed=true;due=Date.now()+2*EVERY}
   finally{busy=false}
   changed();
  }
  return {tick,failed:()=>failed,read:()=>data&&Date.now()-data.now<OLD?data:null};
 }
-return {reader,clean};
+return {reader,clean,whole};
 })();

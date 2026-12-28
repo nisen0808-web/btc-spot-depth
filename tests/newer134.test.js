@@ -49,9 +49,10 @@ test('the futures minutes: a page that cannot read them asks 6 times in an hour,
  t.mock.method(globalThis,'setTimeout',(fn,ms)=>{timers.push([fn,ms]);return timers.length});
  t.mock.method(globalThis,'clearTimeout',()=>{});
  t.mock.method(globalThis,'fetch',async url=>{
-  asked.push(Number(new URL(url).searchParams.get('count')));
+  const after=Number(new URL(url).searchParams.get('after')),until=Math.floor((now-12000)/minute)*minute;
+  asked.push(after);
   // Something this page has never heard of.
-  return Response.json(payload(asked.at(-1),Math.floor((now-12000)/minute)*minute,strange?rows=>{rows.at(-1).markets[0].id='newcomer'}:null));
+  return Response.json(payload(after?(until-after)/minute:1460,Math.floor((now-12000)/minute)*minute,strange?rows=>{rows.at(-1).markets[0].id='newcomer'}:null));
  });
  const store=createPerps113();
  await store.poll();
@@ -65,9 +66,10 @@ test('the futures minutes: a page that cannot read them asks 6 times in an hour,
  // Readable again: the notice goes, and the page is back to one short question a minute.
  strange=false;now+=30*minute;
  await store.poll();
- assert.equal(asked.at(-1),1460);assert.equal(store.failed,false);assert.equal(made[0].hidden,true);
+ assert.equal(asked.at(-1),0);assert.equal(store.failed,false);assert.equal(made[0].hidden,true);
+ const held=store.end;
  now+=timers.at(-1)[1];await timers.at(-1)[0]();
- assert.equal(asked.at(-1),60);
+ assert.equal(asked.at(-1),held);assert.equal(store.end,held+minute);
 });
 test('24 archived hours that cannot be read are asked for again after one minute',async t=>{
  const hours=[];let now=end+14000;
