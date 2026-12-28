@@ -17,6 +17,15 @@
 .f86 td,.f86 th{padding:7px;text-align:right;border-bottom:1px solid #e2eaf4}
 .f86 td:first-child,.f86 th:first-child{text-align:left}
 .f86 [hidden]{display:none!important}
+.f86 .same137{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:8px 28px;margin:14px 0 6px}
+.f86 .same137 h3{margin:10px 0 6px;font-size:16px}
+.f86 .same137 p{margin:6px 0}
+.f86 .same137 p a{padding:0;border:0;color:#2462c5;text-decoration:underline}
+.f86 .same137 table{min-width:560px}
+.f86 .same137 td:nth-child(even),.f86 .same137 th:nth-child(even){color:#007966}
+.f86 .same137 td:nth-child(odd):not(:first-child),.f86 .same137 th:nth-child(odd):not(:first-child){color:#bb164b}
+.f86 .same137 tr[data-selected="true"]{background:#edf4ff;font-weight:600}
+@media(max-width:900px){.f86 .same137{grid-template-columns:minmax(0,1fr)}}
 .f86 canvas:focus-visible{outline:2px solid #2462c5;outline-offset:-2px}
 .f86 th{background:#f4f7fb}
 .f86 tr:nth-child(even){background:#fafbfd}

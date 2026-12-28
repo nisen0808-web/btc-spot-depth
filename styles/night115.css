@@ -311,6 +311,10 @@
 :root[data-theme=dark] .f86 .fstatus[data-error="true"]{border-color:#c96700;color:#ec8d51;background:#1d1916}
 :root[data-theme=dark] .f86 .fpoint{color:#b4d9ff;border-block:1px solid #222933;background:#151921;border-left:3px solid #a894ff}
 :root[data-theme=dark] .f86 td,:root[data-theme=dark] .f86 th{border-bottom:1px solid #1e2530}
+:root[data-theme=dark] .f86 .same137 p a{border:0;color:#5d9bff;text-decoration:underline}
+:root[data-theme=dark] .f86 .same137 td:nth-child(even),:root[data-theme=dark] .f86 .same137 th:nth-child(even){color:#35b39a}
+:root[data-theme=dark] .f86 .same137 td:nth-child(odd):not(:first-child),:root[data-theme=dark] .f86 .same137 th:nth-child(odd):not(:first-child){color:#ff597e}
+:root[data-theme=dark] .f86 .same137 tr[data-selected="true"]{background:#161d2a}
 :root[data-theme=dark] .f86 canvas:focus-visible{outline:2px solid #5d9bff;outline-offset:-2px}
 :root[data-theme=dark] .f86 th{background:#161a22}
 :root[data-theme=dark] .f86 tr:nth-child(even){background:#14171d}

@@ -250,6 +250,50 @@ test('offline chart keeps lock, uses the selected reference and exports that sam
   assert.match(plots.join(' '),/当前时段无此来源/);
 });
 
+test('one amount has one colour, one length and one place, whichever source is on',async()=>{
+  const boxes=[],plots=[];let alpha=1;
+  class Element{
+    constructor(tag){this.tag=tag;this.children=[];this.classList={add(){}};this.dataset={};this.style={};this.selectedIndex=0}
+    get options(){return this.children}
+    get value(){return this.tag==='select'?this.options[this.selectedIndex].value:this._value}
+    set value(v){this._value=String(v)}
+    setAttribute(k,v){this[k]=v}
+    appendChild(n){this.children.push(n)}
+    replaceChildren(){this.children=[]}
+    closest(){return null}
+    getContext(){return new Proxy({fillText:v=>plots.push(v),fillRect:(x,y,w,h)=>boxes.push({x,y,w,h,alpha})},
+      {get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>{if(k==='globalAlpha')alpha=v;return true}})}
+    getBoundingClientRect(){return {width:this.width,height:this.height,left:0,top:0}}
+  }
+  const api={document:{createElement:t=>new Element(t),addEventListener(){}},setTimeout(){},clearTimeout(){},Date:class extends Date{static now(){return end+13000}}};
+  vm.runInNewContext(source('minute90')+'\n'+source('fast86'),api);
+  // OKX has 100 USD and Bybit 10,000 USD at the same price, in different minutes.
+  const v=sixSources(),quiet={n:0,covered:12,long:0,short:0},last=v.rows.at(-1).liquidations;
+  for(const id of ['binance','deribit','kraken','okx','bybit'])last[id]={kind:last[id].kind,...quiet};
+  last.hyperliquid={kind:'sample',n:0,covered:0,long:null,short:null};
+  v.rows[20].liquidations.okx={kind:'order',n:1,long:100,short:0,covered:12,bands:[[45100,10000,0,1,0]]};
+  v.rows[30].liquidations.bybit={kind:'bankruptcy',n:1,long:10000,short:0,covered:12,bands:[[45100,1000000,0,1,0]]};
+  const root=new Element('section'),all=x=>[x,...x.children.flatMap(all)],text=x=>all(x).map(n=>n.textContent??'').join(' ');
+  api.initFast86(root,60,async()=>v);await new Promise(r=>setImmediate(r));
+  const feed=all(root).filter(n=>n.tag==='select')[3];
+  const see=key=>{feed.selectedIndex=feed.options.findIndex(n=>n.value===key);boxes.length=plots.length=0;feed.onchange();
+    // The cells are inside of the plot, above the ground that is as high as all of it.
+    const cells=boxes.filter(b=>b.x>=138&&b.x<1368&&b.y>=884&&b.h<100&&b.h>5&&b.w>15&&b.w<30),bars=boxes.filter(b=>b.x===1407&&b.y>884&&b.h<=22);
+    return {cells,bars,ticks:plots.filter(t=>/^4\d,\d00$/.test(t)).join()}};
+  const six=see('all'),okx=see('okx'),bybit=see('bybit'),kraken=see('kraken');
+  assert.equal(six.cells.length,2);assert.equal(okx.cells.length,1);assert.equal(bybit.cells.length,1);assert.equal(kraken.cells.length,0);
+  assert.deepEqual([okx.cells[0],bybit.cells[0]],six.cells,'the same cell, as strong and in the same place');
+  assert.equal(bybit.cells[0].alpha,1);assert.ok(Math.abs(okx.cells[0].alpha-(.24+.76*.1))<1e-9);
+  assert.ok(okx.bars[0].w<bybit.bars[0].w/50);
+  assert.ok(six.ticks);for(const x of [okx,bybit,kraken])assert.equal(x.ticks,six.ticks);
+  assert.match(plots.join(' '),/最深 1 万美元/);assert.match(plots.join(' '),/没有按杠杆推算/);
+  const same=all(root).find(n=>n.className==='same137'),rows=all(same).filter(n=>n.tag==='tr').map(tr=>tr.children.map(td=>td.textContent));
+  assert.match(text(same),/45,100 至 45,200 美元/);assert.match(text(same),/交易所的强平数据里没有杠杆倍数/);
+  assert.deepEqual(rows.slice(1).map(r=>r.slice(0,2)),[['Binance','0 美元'],['Hyperliquid','0 美元'],['OKX','100 美元'],['Bybit','1 万美元'],['Deribit','0 美元'],['Kraken','0 美元'],['六所合计','1.01 万美元']]);
+  assert.deepEqual(rows[2].slice(3),['—','—'],'Hyperliquid has no minute that is known to be complete');
+  assert.equal(all(same).filter(n=>n.dataset.selected==='true')[0].children[0].textContent,'Kraken');
+});
+
 test('the parts of the futures page are picked for the picture',async()=>{
   const plots=[],files=[];
   class Element{
