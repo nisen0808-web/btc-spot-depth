@@ -28,10 +28,19 @@ const answer=()=>({version:129,at:now,mark:49863,oi:50000,waiting:0,accounts:9,o
  const v=copy(answer(),now);
  assert.deepEqual(plain(find(v,1)),{p:34000,usd:116e6,n:5,move:34500/49863-1});
  // The band that holds the price is left out, however much is in it.
- assert.equal(find(v,2).p,59500);assert.equal(find(v,1,.1).p,48000);assert.equal(find(v,2,.1).p,50500);assert.equal(find(v,2,.01),null);
+ assert.equal(find(v,2).p,59500);assert.equal(find(v,1,true).p,48000);assert.equal(find(v,2,true).p,50500);assert.equal(find(copy({...answer(),mark:40000},now),2,true),null);
  assert.deepEqual(plain(v.share),[.31,.34]);
  const broken=[null,{version:128},{oi:0},{mark:'49863'},{at:now+H},{bands:[[34010,1,0,1,0]]},{bands:[[34000,-1,0,1,0]]},{bands:[[2000,1,0,1,0],[1000,1,0,1,0]]},{past:[{}]},{past:Array(5).fill({})},{found:{long:1}}];
  for(const x of broken)assert.throws(()=>copy(x&&{...answer(),...x},now),undefined,JSON.stringify(x));
+}
+// A level across the border of two bands, as the collector finds it.
+const across=()=>({...answer(),bands:[[34000,108e6,0,5,0],[43500,83e6,0,4,0],[44000,41e6,0,3,0],[59500,0,82e6,0,1]],
+ top:{long:[43800,124e6,7],short:[59500,82e6,1],near:{long:null,short:null}},past:[{...answer().past[0],top:{long:[43700,125e6,7],short:null}}]});
+{
+ const v=copy(across(),now);
+ assert.deepEqual(plain(find(v,1)),{p:43800,usd:124e6,n:7,move:44300/49863-1});assert.equal(find(v,2).p,59500);assert.equal(find(v,1,true),null);
+ assert.deepEqual([v.past[0].long.p,v.past[0].short],[43700,null]);
+ for(const top of [{},{...across().top,near:null},{...across().top,long:[43850,1,1]},{...across().top,short:[59500,-1,1]}])assert.throws(()=>copy({...across(),top},now),undefined,JSON.stringify(top));
 }
 {
  const root=new Element('section');let reply=null,asked=0,seen=true,beat;
@@ -65,6 +74,10 @@ const answer=()=>({version:129,at:now,mark:49863,oi:50000,waiting:0,accounts:9,o
  // What was read stays when the collector is gone, with its age.
  reply=null;await step(M);assert.equal(asked,4);assert.doesNotMatch(text(root),/没有更新/);
  await step(11*M);assert.match(text(root),/已经 12 分钟没有更新/);assert.match(text(root),/34,000 至 34,500 美元/);
+ assert.doesNotMatch(text(root),/跨着图上两根柱子/);
+ reply=across();await step(2*M);assert.match(text(root),/多头最大清算位置 43,800 至 44,300 美元 1\.24 亿美元　再跌 11\.2% 到 共 7 个仓位 离现价 10% 以内没有/);
+ assert.match(text(root),/从哪个整百美元开始都可以，所以可能跨着图上两根柱子/);assert.match(text(root),/50,100 美元 — 43,700 至 44,200 美元，1\.25 亿美元/);
+ assert.ok(drawn.some(x=>x[0]==='多头最大 43,800'));
  reply={...answer(),bands:[[49500,0,1e6,0,1]]};await step(2*M);assert.match(text(root),/空头最大清算位置 没有读到.*离现价 10% 以内没有/);
  // Nothing found yet is not the same as nothing there.
  for(const waiting of [11700,null]){reply={...answer(),bands:[],past:[],waiting};await step(2*M);assert.match(text(root),/空头最大清算位置 正在读取/);assert.doesNotMatch(text(root),/没有读到|以内没有/)}

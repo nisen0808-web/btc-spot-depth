@@ -8,19 +8,24 @@ const F=Number.isFinite,N=Number.isSafeInteger;
 // The answer of the collector, field by field.
 function copy(v,now=Date.now()){
  const ok=(x,yes)=>{if(!yes)throw Error('levels');return x},some=(x,max)=>ok(x,F(x)&&x>=0&&x<=max),n=x=>ok(x,N(x)&&x>=0&&x<=1e6);
- const low=x=>ok(x,N(x)&&x>=0&&x%STEP===0),time=t=>ok(t,N(t)&&t>0&&t<=now+5*MIN),price=x=>ok(x,F(x)&&x>100&&x<1e7);
- const pair=x=>[some(x.long,1e7),some(x.short,1e7)],peak=x=>x===null?null:{p:low(x[0]),usd:some(x[1],1e13),n:n(x[2])};
+ const low=(x,step=STEP)=>ok(x,N(x)&&x>=0&&x%step===0),time=t=>ok(t,N(t)&&t>0&&t<=now+5*MIN),price=x=>ok(x,F(x)&&x>100&&x<1e7);
+ const pair=x=>[some(x.long,1e7),some(x.short,1e7)],peak=(x,step)=>x===null?null:{p:low(x[0],step),usd:some(x[1],1e13),n:n(x[2])};
+ const top=x=>({1:peak(x.long,100),2:peak(x.short,100)});
  ok(0,v?.version===129&&Array.isArray(v.bands)&&v.bands.length<=2000&&Array.isArray(v.past)&&v.past.length<=4);
  let last=-1;
  const oi=ok(v.oi,F(v.oi)&&v.oi>0&&v.oi<1e7);
  return {at:time(v.at),mark:price(v.mark),oi,waiting:v.waiting===null?null:n(v.waiting),share:pair(v.found).map(x=>x/oi),safe:pair(v.safe).map(x=>x/oi),
   bands:v.bands.map(b=>{ok(0,b[0]>last);last=low(b[0]);return [last,some(b[1],1e13),some(b[2],1e13),n(b[3]),n(b[4])]}),
-  past:v.past.map(x=>({hours:n(x.hours),at:time(x.at),mark:price(x.mark),share:x.share.map(s=>some(s,1.05)),long:peak(x.long),short:peak(x.short)}))};
+  top:v.top?{...top(v.top),near:top(v.top.near)}:null,
+  past:v.past.map(x=>({hours:n(x.hours),at:time(x.at),mark:price(x.mark),share:x.share.map(s=>some(s,1.05)),...x.top?{long:top(x.top)[1],short:top(x.top)[2]}:{long:peak(x.long),short:peak(x.short)}}))};
 }
-// The band with the most on one side (1 long, 2 short), and how far the price is from its
-// near edge. The band that holds the price itself is no level any more.
-function find(v,k,within=Infinity){
- let best=null;
+// The 500 dollars of price with the most on one side (1 long, 2 short), of all or within a
+// tenth of the price, and how far the price is from their near edge. The collector lets
+// them start at any full 100. An answer without that has the largest band instead. What
+// holds the price itself is no level any more.
+function find(v,k,near=false){
+ if(v.top){const x=(near?v.top.near:v.top)[k];return x&&{...x,move:(k===1?x.p+STEP:x.p)/v.mark-1}}
+ let best=null;const within=near?.1:Infinity;
  for(const b of v.bands){
   const p=b[0],edge=k===1?p+STEP:p,move=edge/v.mark-1;
   if((k===1?move>0:move<=0)||Math.abs(move)>within||!(b[k]>0)||best?.usd>=b[k])continue;
@@ -103,7 +108,9 @@ function init(root,ask,{near=()=>true,now=Date.now,every=setInterval}={}){
    const px=x(all.p+STEP/2),label=(k===1?'多头最大 ':'空头最大 ')+num(all.p),half=62;
    // Beside the price, never on it.
    const clear=Math.abs(px-x(v.mark))>half+58?px:x(v.mark)+(k===1?-1:1)*(half+58);
-   text(Math.min(R-half,Math.max(L+half,clear)),Math.max(12,y(all.usd)-12),label,SIDE[k],'center',700);
+   // Above the highest of the bars it reaches into.
+   const high=Math.max(...v.bands.filter(b=>b[0]<all.p+STEP&&b[0]+STEP>all.p).map(b=>b[k]));
+   text(Math.min(R-half,Math.max(L+half,clear)),Math.max(12,y(high)-12),label,SIDE[k],'center',700);
   }
  }
  // What it shows, for the picture that is saved of the page.
@@ -133,11 +140,11 @@ function init(root,ask,{near=()=>true,now=Date.now,every=setInterval}={}){
   // Just started: the accounts are still being read for the first time.
   const early=!v.bands.length&&v.waiting!==0;
   for(const s of sides){
-   const all=find(v,s.k),close=find(v,s.k,.1),same=close&&close.p===all.p;
+   const all=find(v,s.k),close=find(v,s.k,true),same=close&&close.p===all.p;
    say(s.where,all?band(all):early?'正在读取':'没有读到');
    say(s.what,all?money(all.usd)+'　'+way(all):'');
    say(s.who,all?all.n===1?'只有 1 个仓位，它一动这个位置就变':'共 '+all.n+' 个仓位':'');
-   say(s.label,same?'也是离现价 10% 以内最大的一档':close?'离现价 10% 以内最大':early?'':'离现价 10% 以内没有');
+   say(s.label,same?'也是离现价 10% 以内最大的':close?'离现价 10% 以内最大':early?'':'离现价 10% 以内没有');
    s.close.hidden=!close||same;
    if(!s.close.hidden)say(s.close,band(close)+'　'+money(close.usd)+'　'+way(close));
   }
@@ -148,6 +155,7 @@ function init(root,ask,{near=()=>true,now=Date.now,every=setInterval}={}){
   for(const x of v.past)line(x.hours+' 小时前（'+clock(x.at)+'）',x.mark,x.short,x.long,x.share);
   if(!v.past.length)add(add(rows,'tr'),'td','每小时存一次，满 1 小时后这里能看到位置往哪边移动。').colSpan=5;
   say(note,'只有 Hyperliquid 能查到真实仓位和交易所算好的清算价。这里只算 10 万美元以上的仓位：它的全部多头里读到了 '+num(v.share[0]*100)+'%，全部空头里读到了 '+num(v.share[1]*100)+'%，两个数各算各的，小仓位和没读到的账户不在里面。'+
+   (v.top?'最大清算位置是金额最多的一段 500 美元，从哪个整百美元开始都可以，所以可能跨着图上两根柱子。':'')+
    (v.waiting?'名单里还有 '+num(v.waiting)+' 个账户没读，位置可能还会变。':'')+
    '最大的仓位约 10 分钟重读一次，其他的 20 到 40 分钟，价格到过的立刻重读。补保证金、加减仓都会让位置移动。Binance、OKX、Bybit、Deribit、Kraken 不公布仓位，所以没有列。');
   draw();

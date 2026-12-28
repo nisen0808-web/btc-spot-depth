@@ -1,9 +1,9 @@
-import {hour,num,date} from './format.js?v=134';
-import {strength} from './metrics.js?v=134';
-import {createPerps113} from './perps113.js?v=134';
-import {clock} from './now115.js?v=134';
+import {hour,num,date} from './format.js?v=135';
+import {strength} from './metrics.js?v=135';
+import {createPerps113} from './perps113.js?v=135';
+import {clock} from './now115.js?v=135';
 
-export {merge106} from './perps113.js?v=134';
+export {merge106} from './perps113.js?v=135';
 const minute=60;
 const startOf=(t,slot)=>Math.floor(t/slot)*slot;
 
