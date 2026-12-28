@@ -76,19 +76,30 @@ function watch({tell,took,ask,candles,now=Date.now,feed=feeds112.feed,Socket=glo
   took();
  }
  function trade(x,p,t){
-  x.last={p,at:now()};
-  for(const r of s.prices)if(!r.hit&&r.key===x.key&&(r.up?p>=r.p:p<=r.p))strike(r,t,p,false);
+  if(!Number.isFinite(t))return;
+  // A late trade can still have crossed a price after it was armed, but it
+  // cannot rewind the quote used to set the next alert.
+  if(!x.last||t>=x.last.t)x.last={p,t,at:now()};
+  for(const r of s.prices)if(!r.hit&&r.key===x.key&&t>=r.at&&(r.up?p>=r.p:p<=r.p))strike(r,t,p,false);
  }
  // Prices that were reached while the page was closed, stood still or was cut off.
+ const reading=new Set();
+ let retryFrom=Infinity,retryAt=0;
+ function safeThrough(at){return Math.min(at,retryFrom,...[...reading].map(x=>x.from))}
  async function missed(from){
+  const batch={from};reading.add(batch);
+  let failed=false;
   const mine=key=>s.prices.filter(r=>!r.hit&&r.key===key);
   for(const key of PRICED){
    if(!mine(key).length)continue;
    try{
     const rows=await candles(key,from);
     for(const r of mine(key)){const c=rows.find(c=>c.t>=r.at&&(r.up?c.h>=r.p:c.l<=r.p));if(c)strike(r,c.t,null,true)}
-   }catch{} // the price itself goes on being watched
+   }catch{failed=true} // live alerts remain active
   }
+  reading.delete(batch);
+  if(failed){retryFrom=Math.min(from,retryFrom);retryAt=now()+5*MIN}
+  else if(from<=retryFrom)retryFrom=Infinity;
  }
  const lies=(w,key,mid,q=w.q)=>name(key)+'，'+money(q*w.p)+'，挂了'+(w.old?'至少 ':' ')+span((w.to||now())-born(w))+'，'+(w.to?'当时':'')+'离现价 '+part(Math.abs(w.to?w.bps/100:off(w.k,w.p,mid)));
  const stands=w=>!w.to&&!w.hid&&w.q*w.p>=s.least&&now()-born(w)>=s.life;
@@ -169,7 +180,8 @@ function watch({tell,took,ask,candles,now=Date.now,feed=feeds112.feed,Socket=glo
  }
  function beat(){
   const at=now(),want=wanted();
-  if(beaten&&at-beaten>BREAK)void missed(beaten);
+  if(Number.isFinite(retryFrom)&&at>=retryAt&&!reading.size)void missed(beaten?Math.min(beaten,retryFrom):retryFrom);
+  else if(beaten&&at-beaten>BREAK)void missed(beaten);
   beaten=at;
   for(const [key,x] of feeds){x.idle=want.has(key)?0:x.idle||at;if(x.idle&&at-x.idle>=MIN){x.f.stop();feeds.delete(key)}}
   for(const key of want)if(!feeds.has(key))begin(key);
@@ -201,7 +213,7 @@ function watch({tell,took,ask,candles,now=Date.now,feed=feeds112.feed,Socket=glo
   if(!want.size&&!feeds.size){clearInterval(timer);timer=null;beaten=0}
  }
  const run=()=>{if(wanted().size&&timer===null){timer=setInterval(beat,250);beat()}};
- return {beat,missed,last,sides,
+ return {beat,missed,safeThrough,last,sides,
   set(next){
    // The page goes on changing its own copy.
    const was=s;s={...next};
@@ -238,8 +250,9 @@ function initAlarm131(el,{ask,go,fresh}){
  let ctx=null,allowed=false,rang=0,rest=null;
  const NOTES={up:[784,1047],down:[784,523],near:[880,880],gone:[988,740,554],eaten:[554,554],liq:[1047,1047,1047]};
  const mute=()=>s.sound&&!allowed;
- function wake(){
-  if(!s.sound||!alarm131.active(s)&&box.hidden)return Promise.resolve(false);
+ function wake(ringing=false){
+  // The last price is already marked as hit when its sound starts.
+  if(!s.sound||!ringing&&!alarm131.active(s)&&box.hidden)return Promise.resolve(false);
   // Between two alerts the sound device can sleep.
   clearTimeout(rest);rest=setTimeout(()=>{if(allowed)ctx.suspend()},4000);
   try{ctx??=new AudioContext();return ctx.resume().then(()=>{if(!allowed){allowed=true;draw()}return true},()=>false)}catch{return Promise.resolve(false)}
@@ -249,7 +262,7 @@ function initAlarm131(el,{ask,go,fresh}){
   if(!s.sound||Date.now()-rang<1500)return;
   const from=rang=Date.now();
   // Not allowed yet: when the click comes the moment has passed.
-  if(!await wake()||Date.now()-from>3000)return;
+  if(!await wake(true)||Date.now()-from>3000)return;
   const notes=NOTES[kind],loud=[0,.08,.22,.5][s.sound];
   // Twice, so that it is not taken for something else.
   [...notes,null,...notes].forEach((f,i)=>{
@@ -298,7 +311,7 @@ function initAlarm131(el,{ask,go,fresh}){
   return fix=>{
    Object.assign(x,fix);store(kept,JSON.stringify(log));
    if(n.isConnected){n.dataset.kind=x.kind;put(n.children[0],x.title);put(n.children[1],x.body)}
-   notify(x);draw();
+   draw();
   };
  }
  async function candles(key,from){
@@ -317,8 +330,11 @@ function initAlarm131(el,{ask,go,fresh}){
  function begin(){
   const seen=+load(beating)||0;
   apply();
-  if(seen)void watch.missed(seen);
-  const mark=()=>{if(alarm131.active(s))store(beating,String(Date.now()))};
+  // The first price may have been saved just before the page closed, before
+  // there was a heartbeat. Nothing earlier than the oldest open price matters.
+  const oldest=Math.min(...s.prices.filter(r=>!r.hit).map(r=>r.at));
+  if(Number.isFinite(oldest))void watch.missed(Math.max(seen,oldest));
+  const mark=()=>{if(alarm131.active(s))store(beating,String(watch.safeThrough(Date.now())))};
   mark();setInterval(mark,30000);
  }
  window.addEventListener('storage',e=>{

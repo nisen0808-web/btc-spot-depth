@@ -156,7 +156,7 @@ function init(root,ask,{near=()=>true,now=Date.now,every=setInterval}={}){
   if(!v.past.length)add(add(rows,'tr'),'td','每小时存一次，满 1 小时后这里能看到位置往哪边移动。').colSpan=5;
   say(note,'只有 Hyperliquid 能查到真实仓位和交易所算好的清算价。这里只算 10 万美元以上的仓位：它的全部多头里读到了 '+num(v.share[0]*100)+'%，全部空头里读到了 '+num(v.share[1]*100)+'%，两个数各算各的，小仓位和没读到的账户不在里面。'+
    (v.top?'最大清算位置是金额最多的一段 500 美元，从哪个整百美元开始都可以，所以可能跨着图上两根柱子。':'')+
-   (v.waiting?'名单里还有 '+num(v.waiting)+' 个账户没读，位置可能还会变。':'')+
+   (v.waiting===null?'名单尚未核对，位置可能还会变。':v.waiting?'主账户和子账户还有 '+num(v.waiting)+' 项待核对，位置可能还会变。':'')+
    '最大的仓位约 10 分钟重读一次，其他的 20 到 40 分钟，价格到过的立刻重读。补保证金、加减仓都会让位置移动。Binance、OKX、Bybit、Deribit、Kraken 不公布仓位，所以没有列。');
   draw();
  }

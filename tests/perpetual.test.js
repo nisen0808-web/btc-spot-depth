@@ -211,7 +211,11 @@ test('offline chart keeps lock, uses the selected reference and exports that sam
   const root=new Element('section');
   const all=x=>[x,...x.children.flatMap(all)];
   const settle=()=>new Promise(r=>setImmediate(r));
-  api.initFast86(root,60,async n=>{requests.push(n);return n===240?payload(n):sixSources(n)});
+  api.initFast86(root,60,async n=>{
+    requests.push(n);
+    if(n===720)throw Error('offline');
+    return n===240?payload(n):sixSources(n);
+  });
   await settle();
   const canvas=all(root).find(n=>n.tag==='canvas');
   const picks=all(root).filter(n=>n.tag==='select');
@@ -221,6 +225,8 @@ test('offline chart keeps lock, uses the selected reference and exports that sam
   const read=()=>all(root).map(n=>n.textContent).join(' ');
   const save=()=>all(root).find(n=>n.textContent==='保存 PNG').onclick();
   assert.equal(canvas.hidden,false);assert.equal(feed.value,'all');
+  assert.match(read(),/部分采样 Kraken 6\/12/);
+  assert.match(read(),/6 \/ 12 部分采样/);
   assert.ok(plots.includes('@PhyrexNi'));
   save();assert.equal(files[0],'BTC-binance-1m-'+(end-60000)+'-100USD-all.png');
   pick(market,'six');pick(width,'500');
@@ -243,9 +249,20 @@ test('offline chart keeps lock, uses the selected reference and exports that sam
   save();assert.equal(files[1],'BTC-six-1m-'+(end-120000)+'-500USD-okx.png');
   canvas.onkeydown({key:'End',preventDefault(){}});
   assert.match(read(),/跟随最新/);
+  const comparison=all(root).find(n=>n.className==='same137');
+  assert.ok(comparison.children.length);
+  pick(length,'720');
+  assert.equal(comparison.hidden,true);
+  assert.equal(comparison.children.length,0,'clear the previous window before waiting for the next one');
+  await settle();
+  assert.match(read(),/尚未取得一分钟合约数据/);
+  assert.equal(comparison.hidden,true);
+  assert.equal(comparison.children.length,0,'a failed window must not show old figures');
   pick(length,'240');await settle();
+  assert.equal(comparison.hidden,false);
+  assert.ok(comparison.children.length);
   assert.match(read(),/当前接口仅提供 Binance/);
-  assert.deepEqual(requests,[60,240]);
+  assert.deepEqual(requests,[60,720,240]);
   assert.equal(feed.value,'okx');assert.equal(canvas.hidden,false);
   assert.match(plots.join(' '),/当前时段无此来源/);
 });
@@ -289,7 +306,7 @@ test('one amount has one colour, one length and one place, whichever source is o
   assert.match(plots.join(' '),/最深 1 万美元/);assert.match(plots.join(' '),/没有按杠杆推算/);
   const same=all(root).find(n=>n.className==='same137'),rows=all(same).filter(n=>n.tag==='tr').map(tr=>tr.children.map(td=>td.textContent));
   assert.match(text(same),/45,100 至 45,200 美元/);assert.match(text(same),/交易所的强平数据里没有杠杆倍数/);
-  assert.deepEqual(rows.slice(1).map(r=>r.slice(0,2)),[['Binance','0 美元'],['Hyperliquid','0 美元'],['OKX','100 美元'],['Bybit','1 万美元'],['Deribit','0 美元'],['Kraken','0 美元'],['六所合计','1.01 万美元']]);
+  assert.deepEqual(rows.slice(1).map(r=>r.slice(0,2)),[['Binance','0 美元'],['Hyperliquid','—'],['OKX','100 美元'],['Bybit','1 万美元'],['Deribit','0 美元'],['Kraken','0 美元'],['六所合计','1.01 万美元']]);
   assert.deepEqual(rows[2].slice(3),['—','—'],'Hyperliquid has no minute that is known to be complete');
   assert.equal(all(same).filter(n=>n.dataset.selected==='true')[0].children[0].textContent,'Kraken');
   assert.deepEqual(rows[7].slice(3),['0 美元','0 美元']);
@@ -298,6 +315,33 @@ test('one amount has one colour, one length and one place, whichever source is o
   const hole=new Element('section');api.initFast86(hole,60,async()=>v);await new Promise(r=>setImmediate(r));
   const sum=all(hole).filter(n=>n.tag==='tr'&&n.children[0]?.textContent==='六所合计')[0].children.map(td=>td.textContent);
   assert.deepEqual(sum,['六所合计','1.01 万美元','0 美元','—','—']);
+  // A full feed without trades can establish a venue zero, not a six-venue zero.
+  last.binance={kind:'fill',...quiet};
+  for(const row of v.rows){
+    row.liquidations.kraken={kind:'fill',covered:0,n:0,long:null,short:null};
+    row.liquidations.deribit={kind:'fill',covered:12,n:1,long:75,short:0}; // totals only
+  }
+  const minute=v.rows.at(-1);
+  minute.markets=minute.markets.filter(m=>!['okx','bybit'].includes(m.id));
+  minute.filled=[{id:'okx',price:45000,btc:95}];
+  const mixed=new Element('section');api.initFast86(mixed,60,async()=>v);await new Promise(r=>setImmediate(r));
+  const table=all(mixed).find(n=>n.className==='same137');
+  const cells=title=>all(table).find(n=>n.tag==='tr'&&n.children[0].textContent===title).children.slice(1).map(td=>td.textContent);
+  assert.deepEqual(cells('Kraken'),['—','—','—','—']);
+  assert.deepEqual(cells('Deribit'),['—','—','—','—']);
+  assert.deepEqual(cells('Binance'),['0 美元','0 美元','0 美元','0 美元']);
+  assert.deepEqual(cells('六所合计'),['1.01 万美元','0 美元','—','—']);
+  assert.match(text(table),/推送完整 2 \/ 5 所，共收到 1 笔，已分档 0 笔/);
+  assert.match(text(mixed),/该分钟持仓缺 Bybit　▲ OKX 事后从交易所历史补回分钟起点读数　部分采样 Kraken 6\/12/);
+  assert.match(text(mixed),/OKX 45,000 95 — ▲ 事后补回/);
+  assert.match(text(mixed),/Bybit — — — — 缺测/);
+  // If no amount was verified, the colour key must not invent a one-cent maximum.
+  plots.length=0;
+  const empty=new Element('section'),silent=payload();
+  silent.rows.at(-1).force={n:0,covered:0,long:null,short:null};
+  api.initFast86(empty,60,async()=>silent);await new Promise(r=>setImmediate(r));
+  assert.doesNotMatch(plots.join(' '),/最深 0\.01 美元/);
+  assert.match(text(empty),/暂无可用于上色的强平金额/);
 });
 
 test('the parts of the futures page are picked for the picture',async()=>{

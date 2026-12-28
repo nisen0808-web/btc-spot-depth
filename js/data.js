@@ -1,5 +1,5 @@
-import {VENUES,sampling} from './format.js?v=137';
-import {patience} from './newer134.js?v=137';
+import {VENUES,sampling} from './format.js?v=138';
+import {patience} from './newer134.js?v=138';
 export const ENDPOINT='https://btc-spot-minute-sg-0qlf.onrender.com/public-ten/latest';
 export const DAY_ENDPOINT='https://btc-spot-minute-sg-0qlf.onrender.com/public-ten/day';
 export const MINUTE_ENDPOINT='https://btc-spot-minute-sg-0qlf.onrender.com/public-minute/latest';
@@ -48,7 +48,26 @@ export function parseBatch(q,slot=600){
   const mids=markets.map(m=>m.mid).sort((a,b)=>a-b);
   rows.push({t:t/1000,n,markets,mid:(mids[2]+mids[3])/2,depth});
  }
- return {slot,rows,start:q.start/1000,end:q.end/1000};
+ const batch={slot,rows,start:q.start/1000,end:q.end/1000};
+ // Optional prefix from newer collectors: one public count per older slot,
+ // ending at start. A missing or unusable book is 0 and ten samples are 'a'.
+ if(q.available!==undefined){
+  check(typeof q.available==='string'&&q.available.length+q.rows.length<=limit(slot)&&
+   (minute?/^[01]*$/:/^[089a]*$/).test(q.available));
+  batch.available=q.available;
+ }
+ if(q.repairs!==undefined){
+  check(batch.available&&Array.isArray(q.repairs)&&q.repairs.length<=24);
+  let last=q.start-(batch.available.length+1)*MS;
+  batch.repairs=q.repairs.map(r=>{
+   check(Array.isArray(r)&&time(r[0])&&r[0]>last&&r[0]<q.start);
+   last=r[0];
+   const [row]=parseBatch({version:1,step:500,interval:MS,venues:q.venues,start:last,end:last+MS,rows:[r]},slot).rows;
+   check(row&&row.n.toString(11)===batch.available.at((last-q.start)/MS));
+   return row;
+  });
+ }
+ return batch;
 }
 // A closed hour comes by column, each amount as the difference in cents to the minute
 // before. This turns it back into the rows of the other answers.
@@ -137,17 +156,48 @@ export async function fetchBatch(slot,query='',wait=35000){
  return get((slot===60?MINUTE_ENDPOINT:ENDPOINT)+query,wait,q=>parseBatch(q,slot));
 }
 export const fetchDay=()=>get(DAY_ENDPOINT,35000,parseDay);
-// The last hour as it is, and the hours before it by column. Those don't change any
-// more, so the browser keeps them and asks only for new ones the next time.
+// The last hour as it is, and the hours before it by column. Keep complete
+// hours in the browser. Old caches may still have a day-long TTL on gaps.
+async function readHour(t,cache='default'){
+ const batch=await get(MINUTE_ENDPOINT+'?hour='+t*1000,35000,q=>parseBatch(unpack(q),60),cache);
+ check(batch.start===t);
+ return batch.rows;
+}
+// A correction can outlive the server's in-memory log. Compare public counts
+// before asking for any more books; the normal update makes no extra request.
+async function repair(rows,batch){
+ if(!batch.available)return rows;
+ const {slot,start,available}=batch,byTime=new Map(rows.map(r=>[r.t,r]));
+ let changed=false;
+ const include=extra=>{
+  for(const r of extra)if(r.t>=start-available.length*slot&&r.t<start&&r.n>(byTime.get(r.t)?.n??0)){byTime.set(r.t,r);changed=true}
+ };
+ include(batch.repairs??[]);
+ const missing=[];
+ for(let i=0;i<available.length;i++){
+  const t=start-(available.length-i)*slot;
+  if(parseInt(available[i],11)>(byTime.get(t)?.n??0))missing.push(t);
+ }
+ // A stalled repair should not freeze the live tail. Remaining holes are
+ // still visible in the next count string, without retrying a whole day.
+ if(missing.length)try{
+  if(slot===600)include((await fetchBatch(slot,'?after='+missing[0]*1000)).rows);
+  else{
+   const hours=new Set(missing.map(t=>Math.floor(t/3600)*3600));
+   for(const t of [...hours].slice(-2)){
+    if(t+3600>batch.end)include((await fetchBatch(60,'?count=60')).rows);
+    else include(await readHour(t,'reload'));
+   }
+  }
+ }catch{/* Leave this gap visible. */}
+ return changed?[...byTime.values()].sort((a,b)=>a.t-b.t):rows;
+}
 async function loadMinutes(){
  const near=await fetchBatch(60,'?count=60'),start=near.end-limit(60)*60,hours=[];
  for(let t=Math.floor(start/3600)*3600;t<near.start;t+=3600)hours.push(t);
- const past=await Promise.all(hours.map(async t=>{
-  const batch=await get(MINUTE_ENDPOINT+'?hour='+t*1000,35000,q=>parseBatch(unpack(q),60),'default');
-  check(batch.start===t);
-  return batch.rows;
- }));
- return {slot:60,start,end:near.end,rows:[...past.flat().filter(r=>r.t>=start&&r.t<near.start),...near.rows]};
+ const past=await Promise.all(hours.map(t=>readHour(t)));
+ const older=await repair(past.flat().filter(r=>r.t>=start&&r.t<near.start),near);
+ return {slot:60,start,end:near.end,rows:[...older,...near.rows]};
 }
 export async function loadSnapshot(slot=600){
  return mergeBatch(null,await(slot===60?loadMinutes():fetchBatch(slot)));
@@ -156,7 +206,9 @@ export async function nextBatch(state){
  const {slot}=state;
  if(Date.now()/1000-state.end>(limit(slot)-1)*slot)return loadSnapshot(slot);
  const batch=await fetchBatch(slot,'?after='+(state.end*1000));
- if(batch.end<=state.end)return null;
+ if(batch.end<state.end)return null;
  if(batch.start>state.end)return loadSnapshot(slot);
- return mergeBatch(state,batch);
+ const rows=await repair(state.rows,batch);
+ if(batch.end===state.end&&rows===state.rows)return null;
+ return mergeBatch({...state,rows},batch);
 }

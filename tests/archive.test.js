@@ -4,7 +4,7 @@ import { loadSnapshot, parseBatch, mergeBatch, nextBatch } from '../js/data.js';
 import { SLOT, VENUES, rangeLabel, spanLabel } from '../js/format.js';
 import { stats, rankValue, samePriceChange, depthRanks, strength, pressureZone } from '../js/metrics.js';
 import { readFileSync } from 'node:fs';
-import { setSlot, rangeLabel as slotLabel } from '../js/format.js?v=137';
+import { setSlot, rangeLabel as slotLabel } from '../js/format.js?v=138';
 import { bookModel } from '../js/book-model.js';
 import { pack, quiet } from './pack125.js';
 
@@ -193,6 +193,53 @@ test('minute series validates closed six-venue slots and cannot mix resolutions'
   const ten=mergeBatch(null,parseBatch(batch()));
   assert.throws(()=>mergeBatch(ten,parseBatch(minutes(),60)));
   assert.throws(()=>setSlot(5));
+});
+
+test('late public rows fill a middle gap and replace a partial mean without reloading the day',async t=>{
+  t.mock.method(Date,'now',()=>start+5*MS);
+  const calls=[],fresh=minutes([1],start+minute).rows[0];
+  const gap=mergeBatch(null,parseBatch(minutes([1,0,1]),60));
+  const mean=mergeBatch(null,parseBatch(batch([10,8,10])));
+  const replies=[
+    {...minutes([],start+3*minute),available:'111',repairs:[fresh]},
+    {...minutes([1],start+3*minute),available:'111',repairs:[fresh]},
+    {...batch([10],start+3*MS),available:'aaa',repairs:[batch([10],start+MS).rows[0]]},
+  ];
+  t.mock.method(globalThis,'fetch',async url=>{calls.push(url);return Response.json(replies.shift())});
+  const repaired=await nextBatch(gap);
+  assert.equal(repaired.end,gap.end);
+  assert.deepEqual(repaired.rows.map(r=>r.t),[0,1,2].map(i=>(start+i*minute)/1000));
+  assert.deepEqual((await nextBatch(repaired)).rows.map(r=>r.n),[1,1,1,1]);
+  assert.deepEqual((await nextBatch(mean)).rows.map(r=>r.n),[10,10,10,10]);
+  assert.equal(calls.length,3);
+  const valid={...minutes([1],start+3*minute),available:'111',repairs:[fresh]};
+  for(const bad of [{available:'1a1'},{available:'101'},{available:'1'},{repairs:[fresh,fresh]},
+    {repairs:[minutes([1],start+3*minute).rows[0]]},{repairs:[[fresh[0],1,fresh[2],fresh[3].slice(1)]]}])
+    assert.throws(()=>parseBatch({...valid,...bad},60),/Invalid public depth/);
+});
+
+test('old cached holes survive neither restart nor an obsolete immutable hour',async t=>{
+  const hour=start+10*minute,end=hour+120*minute,stale=minutes(Array(60).fill(1),hour);
+  const fixed=structuredClone(stale);
+  stale.rows[3]=[hour+3*minute,0,null,null];
+  const calls=[];
+  t.mock.method(Date,'now',()=>end+1000);
+  t.mock.method(globalThis,'fetch',async (url,options)=>{
+    calls.push([url,options.cache]);
+    if(url.endsWith('?count=60'))return Response.json({...minutes(Array(60).fill(1),hour+60*minute),available:'1'.repeat(60)});
+    if(url.endsWith('?hour='+hour))return Response.json(pack(options.cache==='reload'?fixed:stale));
+    if(url.includes('?after='))return Response.json({...minutes([],end),available:'1'.repeat(120)});
+    return Response.json(quiet(url));
+  });
+  const data=await loadSnapshot(60);
+  assert.equal(data.rows.length,120);
+  assert.equal(data.rows[3].t,(hour+3*minute)/1000);
+  assert.deepEqual(calls.filter(([,mode])=>mode==='reload'),[[minuteEndpoint+'?hour='+hour,'reload']]);
+  const held={...data,rows:data.rows.filter((_,i)=>i!==3)};
+  const changed=await nextBatch(held);
+  assert.deepEqual(changed.rows,data.rows,'change log was lost but counts still show the gap');
+  assert.equal(await nextBatch(changed),null);
+  assert.equal(calls.filter(([,mode])=>mode==='reload').length,2,'only the stale hour was reloaded each time');
 });
 
 test('minute timeline preserves gaps and wall duration, uses the exact 24h baseline',t=>{

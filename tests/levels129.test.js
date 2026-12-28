@@ -70,7 +70,7 @@ const across=()=>({...answer(),bands:[[34000,108e6,0,5,0],[43500,83e6,0,4,0],[44
  // Once a minute, and not while nobody can see it.
  seen=false;await step(5*M);assert.equal(asked,2);seen=true;
  reply={...answer(),waiting:4200,past:[]};await step(0);assert.equal(asked,3);
- assert.match(text(root),/名单里还有 4,200 个账户没读，位置可能还会变/);assert.match(text(root),/满 1 小时后这里能看到/);
+ assert.match(text(root),/主账户和子账户还有 4,200 项待核对，位置可能还会变/);assert.match(text(root),/满 1 小时后这里能看到/);
  // What was read stays when the collector is gone, with its age.
  reply=null;await step(M);assert.equal(asked,4);assert.doesNotMatch(text(root),/没有更新/);
  await step(11*M);assert.match(text(root),/已经 12 分钟没有更新/);assert.match(text(root),/34,000 至 34,500 美元/);

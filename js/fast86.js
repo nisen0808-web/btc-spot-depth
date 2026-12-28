@@ -31,6 +31,7 @@ function initFast86(root,step,read,near=()=>true,around=null){
  c.setAttribute('aria-label','左右键逐分钟回看，上下键切换强平价档，End 回到最新');
  // The price in the violet frame, venue by venue, and what this picture is not.
  const same=add(root,'section',null,'same137');
+ same.hidden=true;
  const detail=add(root,'details',null,'bands90'),caption=add(detail,'summary');
  const table=add(add(detail,'div',null,'fscroll'),'table'),titles=add(add(table,'thead'),'tr'),amountBody=add(table,'tbody');
  detail.hidden=true;
@@ -39,9 +40,11 @@ function initFast86(root,step,read,near=()=>true,around=null){
  const forceGrid=add(root,'section',null,'force91'),forceTitle=add(forceGrid,'h3','六所强平来源与覆盖');
  const venueTable=add(add(forceGrid,'div',null,'fscroll'),'table'),venueHead=add(add(venueTable,'thead'),'tr'),venueBody=add(venueTable,'tbody');
  for(const t of ['交易所','数据类型','本分钟推送','完整覆盖 / 分钟','整段笔数','多单金额','空单金额'])add(venueHead,'th',t);
+ add(forceGrid,'p','每分钟分成 12 个五秒时段，五所推送同时收全才算覆盖完整。Hyperliquid 只计逐单核实的强平，可能漏掉小额。推送中断时仍计入已收到的金额，缺测且没有样本时显示 —。');
  const holding=add(root,'h3','所选分钟合约持仓','venue91');
  const grid=add(add(root,'div',null,'fscroll'),'table'),head=add(add(grid,'thead'),'tr'),body=add(grid,'tbody');
  const columns=['所选分钟','标记价 / 美元','持仓 / BTC','较上一分钟 / BTC','有效采样'];for(const t of columns)add(head,'th',t);
+ add(root,'p','持仓每分钟采样 12 次。6 至 11 次取已有读数的均值，标为部分采样。▲ 是事后补回的分钟起点读数，不计入曲线和相邻分钟变化。');
  const help=add(root,'details');add(help,'summary','如何看图与核对覆盖范围');
  add(help,'p','标记价与持仓按交易所直采的分钟均值显示。双所为 Binance 和 Hyperliquid，组合的标记价取各所均值，持仓按 BTC 相加。每所至少 6 次有效采样，缺所留空。星号表示部分采样。Binance 和 OKX 持仓可能沿用不到 20 秒，Deribit 持仓延迟约 8 小时。');
  add(help,'p','▲ 表示这一分钟采集断线，数值事后从交易所历史补回。补回的是该分钟开始时的一个读数，不是分钟均值，所以不连进曲线，点选该分钟后列在下方表格。Kraken 可以逐分钟补，Binance、OKX、Bybit 每 5 分钟才有一个历史读数，中间的分钟仍是缺测。Hyperliquid 和 Deribit 不提供历史持仓，补不回来。');
@@ -56,7 +59,7 @@ function initFast86(root,step,read,near=()=>true,around=null){
  const when=t=>new Date(t+28800000).toISOString().slice(5,16).replace('T',' ').replace('-','/');
  const name=()=>market.options[market.selectedIndex].textContent;
  const venue=id=>names[perpVenues90.indexOf(id)];
- const mended='这一分钟断线，事后从交易所历史补回';
+ const mended='事后从交易所历史补回分钟起点读数';
  const classify={all:'强平',fill:'强平成交',order:'强平委托',bankruptcy:'强平 · 破产价',sample:'已核实强平',unsupported:'暂无数据'};
  let data,rows=[],common,lock=null,focus=null,failed=false,busy=false,timer,rev=0,axis,lastFile='';
  const back=document.getElementById?.('spotJump');
@@ -86,13 +89,16 @@ function initFast86(root,step,read,near=()=>true,around=null){
   const i=lock==null?n-1:(lock-rows[0].t)/60000,r=rows[i];
   if(back)back.href='./?at='+((waiting??r.t)/1000)+'&step='+originStep+'#history';
   const back115=r.filled.map(m=>venue(m.id)),missing=names.filter((s,k)=>!r.markets.some(m=>m.id===perpVenues90[k])&&!back115.includes(s));
+  const partial=r.markets.filter(m=>m.n<12).map(m=>venue(m.id)+' '+m.n+'/12');
+  const samplingNote=[missing.length?'该分钟持仓缺 '+missing.join('、'):'',back115.length?'▲ '+back115.join('、')+' '+mended:'',
+   partial.length?'部分采样 '+partial.join('、'):''].filter(Boolean).join('　');
   const late=Date.now()-data.end>95000, fills=summarize90(rows);
   const stats=Object.fromEntries(perpVenues90.map(id=>[id,venueStats91(data.rows,id)]));
   const kind=combined?'all':stats[src].kind,type=classify[kind],sample=kind==='sample',absent=kind==='unsupported';
   const f=r.force,full=f.covered===r.expected;
   const priced=kind==='order'?'接管价':kind==='bankruptcy'?'破产价':combined?'价格':'成交价';
   const note=absent?'当前时段无此来源':sample?'逐单核实，可能漏掉小额':
-   combined?'收到的强平相加，OKX 按接管价，Bybit 按破产价':
+   combined?'收到的强平相加，OKX 按接管价，Bybit 按破产价，Hyperliquid 只计已核实的单':
    kind==='order'?'强平委托按接管价计算，数量真实，价格不是成交价':kind==='bankruptcy'?'按破产价计算，数量真实，价格不是成交价':
    src==='kraken'?'已收强平成交，方向按主动方判断':'已收强平成交';
   const scope=absent?'未接入':sample?'逐单核实':combined?'推送完整 '+r.complete.length+' / 5 所':'推送覆盖 '+f.covered+' / 12';
@@ -129,15 +135,15 @@ function initFast86(root,step,read,near=()=>true,around=null){
   status.textContent=(failed?'更新失败，保留上次数据。':late?'数据更新延迟。':'')+
    (waiting!=null?'所选 '+when(waiting)+' 尚未封存，暂时显示最新分钟。':expired?'原时刻超出窗口，已定位最早一分钟。':'')+
    (lock==null?'跟随最新':'已锁定')+'　'+when(r.t)+' GMT+8　'+name()+' 有效 '+good.length+' / '+n+' 分钟　'+
-   (missing.length?'该分钟持仓缺 '+missing.join('、'):back115.length?'':'该分钟六所持仓均有数据')+
-   (back115.length?(missing.length?'　':'')+back115.join('、')+' '+mended:'')+
+   (samplingNote||'该分钟六所持仓采样完整')+
    (good.length&&good[0].t>rows[0].t?'　最早有效 '+when(good[0].t):'')+
    '　·　'+label+' '+type+'　·　'+match;
   body.replaceChildren();
   perpVenues90.forEach((id,j)=>{
    const a=r.markets.find(m=>m.id===id),prev=rows[i-1]?.markets.find(m=>m.id===id),tr=add(body,'tr');
    const diff=a&&prev?a.btc-prev.btc:null,old=r.filled.find(m=>m.id===id),v=a??old;
-   [names[j]+(id==='deribit'?'（持仓延迟）':''),fmt(v?.price),fmt(v?.btc),diff>0?'+'+fmt(diff,4):fmt(diff,4),old?'▲ 事后补回':(a?.n||0)+' / 12'].forEach(s=>add(tr,'td',s));
+   const sampling=old?'▲ 事后补回':!a?'— 缺测':a.n+' / 12'+(a.n<12?' 部分采样':'');
+   [names[j]+(id==='deribit'?'（持仓延迟）':''),fmt(v?.price),fmt(v?.btc),diff>0?'+'+fmt(diff,4):fmt(diff,4),sampling].forEach(s=>add(tr,'td',s));
    if(old)tr.title=mended;
   });
   c.hidden=false;
@@ -211,7 +217,7 @@ function initFast86(root,step,read,near=()=>true,around=null){
   text(R,532,['six','deribit'].includes(market.value)?'含 Deribit 延迟约 8 小时的持仓':'按有效采样计算分钟均值',19,muted);
   text(X,594,label+'  '+type,24,ink,'left',700);
   text(X+W,594,'上方为多单　下方为空单　·　'+(sample||absent?period:'橙色覆盖不足'),19,muted,'right');
-  const {deepest,venues,peak,most,lo,top}=scale(b);
+  const {deepest,venues,peak,most,lo,top,whole,totalBins}=scale(b);
   const maxForce=Math.max(1,...rows.map(q=>Math.max(q.force.long||0,q.force.short||0)));
   if(fills.n)for(const sign of [-1,1])text(X-12,674+sign*48,money(maxForce),17,sign<0?green:red,'right',500,122);
   rows.forEach(({force:f,expected},k)=>{
@@ -235,7 +241,7 @@ function initFast86(root,step,read,near=()=>true,around=null){
    for(let j=0;j<10;j++){g.globalAlpha=.24+.76*j/9;rect(at+48+j*8,822,8.4,18,col)}
    g.globalAlpha=1;
   }
-  text(X+W,831,word('最深 ','最亮 ')+money(deepest/100)+'　·　'+word('深蓝线为 ','亮线为 ')+venue(ref)+' 标记价',18,muted,'right',500,440);
+  text(X+W,831,(deepest?word('最深 ','最亮 ')+money(deepest/100):'暂无可核对的价档')+'　·　'+word('深蓝线为 ','亮线为 ')+venue(ref)+' 标记价',18,muted,'right',500,440);
   text(R,831,'整段分价合计',22,ink,'left',700);
   text(R+RW,831,match,18,fills.matched<fills.n?amber:muted,'right');
   const marks=rows.map(row=>row.markets.find(m=>m.id===ref)?.price);
@@ -281,7 +287,7 @@ function initFast86(root,step,read,near=()=>true,around=null){
   ticks(1323);
   text(R,1323,absent?'暂无强平数据':sample?'灰底无已核实的分价样本':'灰底缺分价　·　橙线覆盖或分价不足',18,muted);
   const desc=a=>a?'多单 '+money(a[0]/100)+'　空单 '+money(a[1]/100)+'　'+fmt(a[2]+a[3])+' 笔':'本档未收到强平';
-  const total=focus==null?none:range(focus)+'　整段已分档　'+desc(fills.bins.get(focus));
+  const total=focus==null||!bands.length?none:range(focus)+'　整段已分档　'+desc(fills.bins.get(focus));
   const local=when(r.t)+'　'+(r.bins?(focus==null?'该分钟未收到强平':desc(r.bins.get(focus))):f.n?'本分钟有强平汇总，缺少可核对的价档':absent||sample?unknown:'本分钟推送覆盖不足')+
    (f.n>r.matched&&r.matched?'　另有 '+(f.n-r.matched)+' 笔缺价档':'');
   text(36,1370,total,23,ink,'left',700,1820);
@@ -294,7 +300,7 @@ function initFast86(root,step,read,near=()=>true,around=null){
    text(0,0,'@PhyrexNi',270,ink,'center',700,1720);g.restore();
   }
   point.textContent=total+'　·　'+local+'　·　点击图表锁定，方向键回看，End 回到最新。';
-  compare(venues,b,r,data.rows[i],deepest);
+  compare(venues,b,r,data.rows[i],deepest,totalBins,whole[i]);
   save.disabled=!good.length&&!fills.n&&!fills.full;
   lastFile='BTC-'+market.value+'-1m-'+r.t+'-'+b+'USD'+'-'+src+'.png';
  }
@@ -303,12 +309,13 @@ function initFast86(root,step,read,near=()=>true,around=null){
  // largest cell, so that 4 dollars on Kraken were as dark as 100,000 on Binance.
  function scale(b){
   if(common?.data===data&&common.b===b)return common;
-  const whole=data.rows.map(q=>minuteForce91(q,'all',b)),bands=[...summarize90(whole).bins];
-  let deepest=1;
+  const whole=data.rows.map(q=>minuteForce91(q,'all',b)),totalBins=summarize90(whole).bins,bands=[...totalBins];
+  let deepest=0;
   for(const {bins} of whole)if(bins)for(const [l,s] of bins.values())deepest=Math.max(deepest,l,s);
   const venues=perpVenues90.map(id=>{
    const parts=data.rows.map(q=>minuteForce91(q,id,b));
-   return {id,bins:summarize90(parts).bins,off:parts.every(q=>q.force.kind==='unsupported')};
+   // An empty Map is a checked minute with no fills. null means no price breakdown.
+   return {id,bins:parts.some(q=>q.bins)?summarize90(parts).bins:null};
   });
   let most=null,peak=1;
   for(const [p,[l,s]] of bands)if(most==null||l+s>peak){most=p;peak=Math.max(1,l+s)}
@@ -316,9 +323,9 @@ function initFast86(root,step,read,near=()=>true,around=null){
   const reach=p=>{lo=Math.min(lo,p);top=Math.max(top,p)};
   for(const [p] of bands)reach(p);
   for(const q of data.rows)for(const m of q.markets)reach(Math.floor(m.price/b)*b);
-  return common={data,b,deepest,venues,peak,most,lo:top?lo:0,top};
+  return common={data,b,deepest,venues,peak,most,lo:top?lo:0,top,whole,totalBins:whole.some(q=>q.bins)?totalBins:null};
  }
- function compare(venues,b,r,row,deepest){
+ function compare(venues,b,r,row,deepest,totalBins,current){
   same.replaceChildren();
   const box=add(same,'div');
   add(box,'h3','同一个价位，六所各强平了多少');
@@ -327,21 +334,21 @@ function initFast86(root,step,read,near=()=>true,around=null){
    add(box,'p',fmt(focus,0)+' 至 '+fmt(focus+b,0)+' 美元，点上面的图换价位。');
    const table=add(add(box,'div',null,'fscroll'),'table'),head=add(add(table,'thead'),'tr'),body=add(table,'tbody');
    for(const t of ['强平来源','整段多单','整段空单',when(r.t)+' 多单',when(r.t)+' 空单'])add(head,'th',t);
-   // A minute that no exchange can vouch for has no sum either.
-   const sum=[0,0,null,null];
-   const line=(title,cells,on)=>{const tr=add(body,'tr');tr.dataset.selected=String(on);add(tr,'td',title);for(const v of cells)add(tr,'td',v)};
-   for(const {id,bins,off} of venues){
-    const now=minuteForce91(row,id,b).bins,a=bins.get(focus),m=now?.get(focus);
-    const cells=[a?.[0]??0,a?.[1]??0,now?m?.[0]??0:null,now?m?.[1]??0:null];
-    cells.forEach((v,k)=>{if(v!=null)sum[k]+=v});
-    line(venue(id),cells.map(v=>off||v==null?'—':money(v/100)),forceSource.value===id);
-   }
-   line('六所合计',sum.map(v=>v==null?'—':money(v/100)),forceSource.value==='all');
-   add(box,'p','各家客户和仓位不同，金额本来就不一样。OKX 记的是接管价、Bybit 是破产价，其他是成交价，同一波强平也可能落在相邻的价档。— 表示这一分钟没有可核对的分价。');
+   const line=(id,bins,now)=>{
+    const tr=add(body,'tr');tr.dataset.selected=String(forceSource.value===id);
+    add(tr,'td',id==='all'?'六所合计':venue(id));
+    for(const map of [bins,now])for(const k of [0,1])add(tr,'td',map?money((map.get(focus)?.[k]??0)/100):'—');
+   };
+   for(const {id,bins} of venues)line(id,bins,minuteForce91(row,id,b).bins);
+   // Use the chart's combined minute. One quiet feed cannot establish zero for all six.
+   line('all',totalBins,current.bins);
+   add(box,'p','只合计已核对价档的强平。— 表示对应时段没有可核对的分价，0 美元表示已核对的样本里没有这一档的金额。OKX 按接管价、Bybit 按破产价，可能落在相邻价档。');
+   const checked=current.force.n?'共收到 '+fmt(current.force.n)+' 笔，已分档 '+fmt(current.matched)+' 笔':current.bins?'未收到强平':'覆盖不足，无法确认是否有强平';
+   add(box,'p','所选分钟推送完整 '+current.complete.length+' / 5 所，'+checked+'。Hyperliquid 只计已核实的单。');
   }
   const say=add(same,'div');
   add(say,'h3','颜色怎么看');
-  add(say,'p','六所用同一个标准上色，'+word('最深','最亮')+'代表 '+money(deepest/100)+'，是所选时段和分档里六所合计最大的一格。换强平来源以后，同样的颜色还是同样的金额，右边的横条也一样。');
+  add(say,'p',deepest?'六所用同一个标准上色，'+word('最深','最亮')+'代表 '+money(deepest/100)+'，是所选时段和分档里六所合计最大的一格。换强平来源以后，同样的颜色还是同样的金额，右边的横条也一样。':'所选时段暂无可用于上色的强平金额。');
   add(say,'h3','有没有杠杆假设');
   const p=add(say,'p','没有。这里画的是已经发生的强平，金额和价格来自交易所，不是按几倍杠杆推算哪里会被清算。交易所的强平数据里没有杠杆倍数，所以也标不出杠杆分布。');
   if(around){
@@ -349,6 +356,7 @@ function initFast86(root,step,read,near=()=>true,around=null){
    add(q,'a','当前最大清算位置').href='#levels129';
    add(q,'span','，用的是 Hyperliquid 的真实仓位，也没有杠杆假设。');
   }
+  same.hidden=false;
  }
  function move(k,p){
   if(!rows.length)return;
@@ -430,7 +438,8 @@ function initFast86(root,step,read,near=()=>true,around=null){
   }
  }
  function restart(){
-  rev++;data=null;axis=null;rows=[];c.hidden=detail.hidden=save.disabled=true;
+  rev++;data=common=null;axis=null;rows=[];c.hidden=detail.hidden=same.hidden=save.disabled=true;
+  same.replaceChildren();
   body.replaceChildren();amountBody.replaceChildren();venueBody.replaceChildren();coverage.textContent=point.textContent='';
   forceTitle.textContent='六所强平来源与覆盖';status.textContent='正在切换时段…';poll();
  }

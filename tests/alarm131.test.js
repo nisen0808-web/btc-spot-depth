@@ -1,6 +1,7 @@
 // The alerts, against walls that live and die in bands119 itself. No exchange is contacted.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 const read=(...names)=>names.map(f=>new URL(f,import.meta.url)).flatMap(f=>{try{return [readFileSync(f,'utf8')]}catch{return []}})[0];
 globalThis.document={addEventListener(){}};
 const {alarm131,bands119}=new Function(['shared/walls112.js','shared/bands119.js','shared/feeds112.js','client/levels129.js','client/alarm131.js'].map(f=>read(f,'../js/'+f.split('/')[1])).join('\n')+'\nreturn {alarm131,bands119}')();
@@ -41,6 +42,51 @@ function stage(set,{alive=[],levels=null,candles=async()=>[],fresh=M}={}){
  return {watch,told,feeds,paths,asked,s,go,at:()=>now,set:x=>{Object.assign(s,x);watch.set(s)},titles:()=>told.map(x=>x.title)};
 }
 const only=(x,done)=>{try{done()}finally{x.watch.stop()}};
+// The panel and its storage survive a reload. Only the browser and the two
+// exchange lines are simulated; a sound counts when a note actually starts.
+function panel(store,at){
+ const node=()=>({dataset:{},children:[],appendChild(n){this.children.push(n)},replaceChildren(){this.children=[]},addEventListener(){},setAttribute(){},after(){},focus(){}});
+ const nodes={},el=id=>nodes[id]??=node(),events={},lines={},queries=[];
+ el('alarm131').hidden=true;el('a131Where').value=SPOT;
+ let notes=0;
+ const ctx={el,Date:class extends Date{static now(){return at}},navigator:{},window:{addEventListener(){}},
+  document:{addEventListener(k,f){events[k]=f},createElement:node,hasFocus:()=>true},
+  localStorage:{getItem:k=>store[k]??null,setItem(k,v){store[k]=v}},MessageChannel:class{port1={}},
+  setInterval:()=>1,clearInterval(){},setTimeout(){},clearTimeout(){},AbortSignal,
+  fetch:async url=>{queries.push(url);return {ok:true,json:async()=>at>=T+2*M?[[T+2*M,0,51001,50000]]:[]}},
+  feeds112:{venues:{[SPOT]:{name:'Binance'},[PERP]:{name:'Binance'}},feed:(k,h)=>{lines[k]=h;return {tick(){},heard:()=>0,mid:()=>null}}},
+  AudioContext:class{
+   resume(){return Promise.resolve()}
+   createOscillator(){return {frequency:{},connect:()=>({connect(){}}),start(){notes++},stop(){}}}
+   createGain(){return {gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}}}}
+  }};
+ for(const k of alarm131.MARKETS)ctx.feeds112.venues[k]??={name:k};
+ runInNewContext(read('client/alarm131.js','../js/alarm131.js')+'\ninitAlarm131(el,{})',ctx);
+ return {el,queries,notes:()=>notes,click:()=>events.pointerdown(),trade:p=>lines[SPOT].trade(1,p,.1,at)};
+}
+{// Even the last price sounds once when the settings panel is closed.
+ const store={alarm131:JSON.stringify({v:1,sound:2,prices:[{key:SPOT,p:51000,up:true,at:T}]}),'alarm131:seen':String(T)};
+ const p=panel(store,T+1000);p.click();await flush();p.trade(51001);await flush();
+ assert.equal(p.notes(),4);assert.equal(JSON.parse(store.alarm131).prices[0].hit.t,T+1000);
+ p.trade(51002);await flush();assert.equal(p.notes(),4);
+}
+{// First price saved and page closed before its first 30-second heartbeat.
+ const store={},p=panel(store,T);
+ p.el('a131Open').onclick();p.trade(50000);p.el('a131Price').value='51000';p.el('a131Form').onsubmit({preventDefault(){}});
+ assert.equal(JSON.parse(store.alarm131).prices[0].hit,null);
+ const next=panel(store,T+5*M);await flush();
+ assert.equal(next.queries.length,1);assert.equal(new URL(next.queries[0]).searchParams.get('startTime'),String(T));
+ assert.equal(JSON.parse(store.alarm131).prices[0].hit.t,T+2*M);
+}
+{// A queued trade from before arming must not ring or roll back a newer quote.
+ const x=stage({prices:[{key:SPOT,p:51000,up:true,at:T,hit:null}]});
+ try{
+  x.watch.set(x.s);const trade=(p,t)=>x.feeds[SPOT].hooks.trade(1,p,.1,t);
+  trade(50500,T+2);trade(51001,T-1);
+  assert.equal(x.told.length,0);assert.equal(x.watch.last(SPOT),50500);
+  trade(51001,T+1);assert.equal(x.told.length,1);assert.equal(x.watch.last(SPOT),50500);
+ }finally{x.watch.stop()}
+}
 {// A price sounds with the trade that reaches it, once, on its own market.
  const x=stage({prices:[{key:SPOT,p:50500,up:true,at:T,hit:null},{key:SPOT,p:49000,up:false,at:T,hit:null},{key:PERP,p:50500,up:true,at:T,hit:null}]});
  x.watch.set(x.s);
@@ -73,6 +119,12 @@ const only=(x,done)=>{try{done()}finally{x.watch.stop()}};
  z.set({prices:[{key:SPOT,p:48500,up:false,at:T-M,hit:null}]});f.hooks.trade(1,50000,.1,z.at());const before=z.at();await z.go(3000);
  f.up=0;await z.go(10000);f.up=z.at();f.hooks.trade(1,50000,.1,z.at());await z.go(500);assert.deepEqual(from,[heard,before]);assert.deepEqual(z.titles(),['BTC 到过 49,000','BTC 到过 48,500']);only(z,()=>{});
  // Settings that another window saved while the candles were on their way.
+ let lost=true;
+ const gap=stage({prices:[{key:SPOT,p:49000,up:false,at:T-M,hit:null}]},{candles:async()=>{if(lost)throw Error('network');return [{t:T,h:50000,l:48000}]}});
+ gap.watch.set(gap.s);const pending=gap.watch.missed(T-M);
+ assert.equal(gap.watch.safeThrough(T),T-M);
+ await pending;assert.equal(gap.watch.safeThrough(T+M),T-M);
+ lost=false;await gap.watch.missed(T-M);assert.equal(gap.watch.safeThrough(T+M),T+M);only(gap,()=>{});
  let give;const w=stage({prices:[{key:SPOT,p:49000,up:false,at:T-M,hit:null}]},{candles:()=>new Promise(r=>{give=r})});
  w.watch.set(w.s);const wait=w.watch.missed(T-M);w.set({prices:w.s.prices.map(r=>({...r}))});give([{t:T,h:50000,l:48000}]);await wait;
  assert.deepEqual(w.titles(),['BTC 到过 49,000']);assert.equal(w.s.prices[0].hit.t,T,'on the copy that counts');only(w,()=>{});
