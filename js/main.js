@@ -1,9 +1,9 @@
 // The minute history, and the minute in progress at its end. Imported once its
 // tab is opened.
-import { loadSnapshot,nextBatch } from './data.js?v=132';
-import { mount } from './dashboard.js?v=132';
-import { createNow115,clock,gaps } from './now115.js?v=132';
-import { local,SLOT,setSlot,sampling } from './format.js?v=132';
+import { loadSnapshot,nextBatch } from './data.js?v=134';
+import { mount } from './dashboard.js?v=134';
+import { createNow115,clock,gaps } from './now115.js?v=134';
+import { local,SLOT,setSlot,sampling } from './format.js?v=134';
 
 const el=id=>document.getElementById(id),main=document.getElementById('past113');
 const status=el('status'),loading=el('loading'),button=el('checkHour'),retry=el('retry');

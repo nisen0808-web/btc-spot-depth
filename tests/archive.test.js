@@ -4,7 +4,7 @@ import { loadSnapshot, parseBatch, mergeBatch, nextBatch } from '../js/data.js';
 import { SLOT, VENUES, rangeLabel, spanLabel } from '../js/format.js';
 import { stats, rankValue, samePriceChange, depthRanks, strength, pressureZone } from '../js/metrics.js';
 import { readFileSync } from 'node:fs';
-import { setSlot, rangeLabel as slotLabel } from '../js/format.js?v=132';
+import { setSlot, rangeLabel as slotLabel } from '../js/format.js?v=134';
 import { bookModel } from '../js/book-model.js';
 import { pack, quiet } from './pack125.js';
 
@@ -168,6 +168,10 @@ test('refresh reads only the public ten-minute endpoint, appends deltas and pres
   assert.equal(next.end, start/1000+3*SLOT);
   assert.equal(await nextBatch(next), null);
   await assert.rejects(nextBatch(next));
+  // An answer that can't be read is not asked for again right away.
+  await assert.rejects(nextBatch(next));
+  assert.equal(calls.length, 4);
+  Date.now.mock.mockImplementation(()=>start+5*MS+60000);
   await assert.rejects(nextBatch(next));
   assert.equal(next.rows.length, 2);
   assert.deepEqual(calls, [endpoint, endpoint+'?after='+(start+MS),
