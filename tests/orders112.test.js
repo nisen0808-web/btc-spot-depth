@@ -15,14 +15,14 @@ const hidden=eval(read('js/orders112.js').match(/const hidden=(\[[^\]]*\])/)[1])
 const service='https://btc-spot-minute-sg-0qlf.onrender.com';
 
 test('the page loads its scripts in the order they need each other',()=>{
- assert.deepEqual(names,['walls112','bands119','feeds112','hedge112','book112','past116','shot116','live115','whales112','owners112','records113','chart119','ai121','pick131','orders112','minute90','fast86','levels129','liqs129','sheet131','here123'].map(n=>'js/'+n+'.js'));
+ assert.deepEqual(names,['walls112','bands119','feeds112','hedge112','book112','past116','shot116','live115','whales112','owners112','records113','chart119','ai121','pick131','dates130','events130','release130','orders112','minute90','fast86','levels129','liqs129','sheet131','here123'].map(n=>'js/'+n+'.js'));
 });
 
-test('the page may reach the exchanges it shows, three public routes and the comments',()=>{
+test('the page may reach the exchanges it shows, three public routes, the comments and the statistics office',()=>{
  const allowed=page.match(/connect-src ([^;]+);/)[1].split(' ').sort();
  for(const key of hidden)assert.ok(feeds112.venues[key],key);
  const wanted=new Set(['minute','ten','orders'].map(n=>service+'/public-'+n+'/'));
- wanted.add('https://api.github.com/repos/nisen0808-web/btc-spot-depth/issues/1/comments');
+ wanted.add('https://api.github.com/repos/nisen0808-web/btc-spot-depth/issues/1/comments');wanted.add('https://api.bls.gov/publicAPI/v1/timeseries/data/');
  for(const [key,v] of Object.entries(feeds112.venues))if(!hidden.includes(key))
   for(const url of [...v.urls,v.book,v.wide,v.full])if(url){const u=new URL(url);wanted.add(u.protocol+'//'+u.hostname)}
  assert.deepEqual(allowed,[...wanted].sort());
@@ -37,14 +37,14 @@ test('no private address, key, owner route or call to an AI is published',()=>{
   for(const bad of [/chatgpt\.site/i,/\/analysis\//,/anthropic|openai/i,/AI_KEY|SPOT_READ|OWNER_EMAIL|authorization|bearer/i,/0x[0-9a-f]{6,}/i])
    assert.doesNotMatch(text,bad,name);
   for(const [url] of text.matchAll(/https:\/\/[\w-]+\.onrender\.com[^\s;'"?`]*/g))
-   assert.match(url,/^https:\/\/btc-spot-minute-sg-0qlf\.onrender\.com\/public-(minute|ten|orders)\/(latest|perps|walls|levels|ai|here|day)?$/,name);
+   assert.match(url,/^https:\/\/btc-spot-minute-sg-0qlf\.onrender\.com\/public-(minute|ten|orders)\/(latest|perps|walls|levels|ai|here|day|event)?$/,name);
  }
 });
 
 test('every element the scripts look up is on the page, once',()=>{
  const ids=[...page.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
  assert.equal(new Set(ids).size,ids.length);
- for(const name of ['js/book112.js','js/orders112.js','js/chart119.js','js/ai121.js','js/page113.js','js/main.js'])
+ for(const name of ['js/book112.js','js/orders112.js','js/chart119.js','js/ai121.js','js/release130.js','js/page113.js','js/main.js'])
   for(const [,id] of read(name).matchAll(/\bel\('(\w+)'\)/g))assert.ok(ids.includes(id),name+' '+id);
  for(const [,id] of page.matchAll(/href="#([^"]+)"/g))assert.ok(ids.includes(id),'#'+id);
  assert.doesNotMatch(page,/ style="| on\w+="|<style/); // the policy would drop them

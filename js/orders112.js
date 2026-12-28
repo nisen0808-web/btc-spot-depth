@@ -119,7 +119,9 @@ function initOrders112(){
   if(!r.ok)throw Error();
   return bands119.copy(await r.json(),Date.now());
  };
- const chart=initChart119(el,{away:()=>!above(),span,walls:book.bands,amount:book.amount,quiet:book.quiet,since:()=>opened,gap:key=>{const a=book.mid(key),b=book.mid('spot:binance');return a&&b?a/b-1:null},history});
+ const chart=initChart119(el,{away:()=>!above(),span,walls:book.bands,amount:book.amount,quiet:book.quiet,since:()=>opened,gap:key=>{const a=book.mid(key),b=book.mid('spot:binance');return a&&b?a/b-1:null},history,marks:()=>releases.marks(),picked:id=>releases.picked(id)});
+ // The releases that the chart marks, and what happened around each of them.
+ const releases=initRelease130(el,{chart:()=>chart});
  // Finished text from the service, held against the live book.
  const held=(side,price)=>{
   const who=(records.read()?.whales?.wallets??[]).filter(x=>x.big.some(o=>o.side===side&&o.price===price)).map(x=>owners.read(x.address));
@@ -130,7 +132,7 @@ function initOrders112(){
   const across=lent.read(key)?.view()?.layers[0].book[side==='sell'?0:1];
   return !!across?.size&&(side==='sell'?Math.max(...across.keys())>=price:Math.min(...across.keys())<=price);
  };
- const reading=ai121.panel(el,{amount:book.amount,held,through,seen:()=>beside()||listed()});
+ const reading=ai121.panel(el,{amount:book.amount,held,through,seen:()=>above()||beside()||listed()});
  const lent=book.lend(()=>chart.markets(),()=>chart.changed());
  // The picture is taken when the button is pressed. The book goes on underneath.
  // What became of it is said for a few seconds where the number of markets stands.

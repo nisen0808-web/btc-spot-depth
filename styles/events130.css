@@ -1,0 +1,42 @@
+.e130{margin:26px 0 0;padding:18px 0 0;border-top:1px solid #dbe4ed}
+.e130 [hidden]{display:none!important}
+.e130-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 18px;margin:0 0 10px}
+#ordersPane .e130-head p{margin:0;font-size:14px;color:#536881}
+#ordersPane .e130-head p.o112-warn{color:#944a00}
+.e130-next{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 18px}
+.e130-next div{display:flex;flex-direction:column;gap:2px;padding:11px 15px;border:1px solid #d8e2ef;border-radius:9px;line-height:1.5}
+.e130-next div[data-first]{background:#fff7ee;border-color:#e7c9a8}
+.e130-next b{font-size:15px;font-weight:650;color:#24405f}
+.e130-next strong{font-size:20px;color:#132d46}
+.e130-next :is(span,small){font-size:14px;color:#536881}
+.e130-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin:0 0 12px;font-size:14px}
+.e130-bar select{font-size:14px;padding:6px 30px 6px 10px;min-width:210px}
+#ordersPane .e130 h3{margin:0;font-size:20px;line-height:1.45}
+#ordersPane .e130-said{margin:2px 0 10px;font-size:16px;color:#24405f}
+.e130-said a{font-size:14px;color:#2462c5}
+.e130-cols{display:grid;grid-template-columns:minmax(440px,5fr) minmax(0,7fr);gap:24px;margin:14px 0 0;align-items:start}
+#ordersPane .e130 table{font-size:15px}
+#ordersPane .e130 :is(th,td){padding:9px 8px}
+#ordersPane .e130 :is(tbody th,th:first-child,td:first-child,.e130-left){text-align:left}
+#ordersPane .e130 tbody th{font-weight:600;color:#24405f}
+#ordersPane .e130-cols td:last-child{white-space:normal;color:#425d78;font-size:14px}
+#ordersPane .e130 .e130-none{color:#6b7f96;font-size:14px}
+#ordersPane .e130-wall{margin:12px 0 0;font-size:15px;line-height:1.65}
+.e130-plot{min-width:0}
+.e130-area{position:relative;height:530px}
+.e130-area canvas{position:absolute;inset:0;display:block;width:100%;height:100%;min-width:0;cursor:crosshair;touch-action:pan-y}
+.e130-area canvas:focus-visible{outline:2px solid #2462c5;outline-offset:-2px}
+#ordersPane .e130-tip{min-height:44px;margin:6px 0 0;font-size:14px;line-height:1.55;color:#384f69}
+#ordersPane .e130-sum{font-size:15px;margin:2px 0 8px}
+.e130-past td button{min-height:0;padding:0;border:none;background:none;color:#2462c5;font-size:15px;text-align:left}
+.e130-past tr[data-on] td{background:#fff7ee}
+/* Beside the title: in the row of choices it pushed the chart down whenever a note came. */
+#e130Head{margin:4px 0 10px;min-height:38px}
+#e130Head #c119Title{margin:0}
+#e130Soon{font-size:14px;color:#944a00;border-color:#e7c9a8;background:#fff7ee}
+#e130Soon[hidden]{display:none}
+/* Only the price: no table, one flat panel. */
+.e130-cols[data-full=false]{grid-template-columns:minmax(0,1fr)}
+.e130-cols[data-full=false] .e130-area{height:270px}
+@media(max-width:1000px){.e130-cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){.e130-cols>div{min-width:0}#ordersPane .e130-cols :is(th,td){white-space:normal;padding:8px 5px;font-size:14px}.e130-next{grid-template-columns:minmax(0,1fr)}.e130-area{height:480px}#ordersPane .e130-past :is(th,td){padding:9px 5px;font-size:14px}#ordersPane .e130-past td button{font-size:14px;white-space:normal}#ordersPane .e130-past .e130-left{white-space:normal;min-width:104px}.e130-past td:first-child{min-width:74px}#e130Soon{text-wrap:balance}}
