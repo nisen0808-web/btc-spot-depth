@@ -19,19 +19,25 @@ test('waits longer after each answer that cannot be read, and is over it with th
  let now=end,told=0;
  const calm=patience(()=>now,()=>told++),waits=[];
  assert.equal(calm.wait(),0);calm.read(calm.ask());assert.equal(told,0);
- for(let i=0;i<8;i++){calm.ask();calm.unread({end});waits.push(calm.wait()/minute);now+=calm.wait();assert.equal(calm.wait(),0)}
+ for(let i=0;i<8;i++){calm.unread(calm.ask(),{end});waits.push(calm.wait()/minute);now+=calm.wait();assert.equal(calm.wait(),0)}
  assert.deepEqual(waits,[1,2,4,8,16,30,30,30]);
  calm.read(calm.ask());assert.equal(told,9);
- calm.unread({end});assert.equal(calm.wait(),minute);
+ calm.unread(calm.ask(),{end});assert.equal(calm.wait(),minute);
 });
-test('of several questions at once a good answer does not undo a bad one',()=>{
- const calm=patience(()=>end,()=>{}),[a,b]=[calm.ask(),calm.ask()];
- calm.unread({});calm.read(a);calm.read(b);assert.equal(calm.wait(),minute);
+test('questions asked together are one attempt: 24 bad answers wait once, and a good one undoes nothing',()=>{
+ let now=end;
+ const calm=patience(()=>now,()=>{}),all=()=>Array.from({length:24},()=>calm.ask());
+ let asked=all();
+ for(const n of asked)n%2?calm.unread(n,{}):calm.read(n);
+ assert.equal(calm.wait(),minute);
+ now+=minute;asked=all();
+ for(const n of asked)calm.unread(n,{});
+ assert.equal(calm.wait(),2*minute);
  calm.read(calm.ask());assert.equal(calm.wait(),0);
 });
 test('a clock that runs behind is no reason to wait or to reload',()=>{
  const calm=patience(()=>end,()=>assert.fail());
- calm.ask();calm.unread({end:end+1});assert.equal(calm.wait(),0);
+ calm.unread(calm.ask(),{end:end+1});assert.equal(calm.wait(),0);
 });
 test('the futures minutes: a page that cannot read them asks 6 times in an hour, not 180, and says so',async t=>{
  const made=[],body={append(n){made.push(n)}},timers=[];
@@ -62,6 +68,20 @@ test('the futures minutes: a page that cannot read them asks 6 times in an hour,
  assert.equal(asked.at(-1),1460);assert.equal(store.failed,false);assert.equal(made[0].hidden,true);
  now+=timers.at(-1)[1];await timers.at(-1)[0]();
  assert.equal(asked.at(-1),60);
+});
+test('24 archived hours that cannot be read are asked for again after one minute',async t=>{
+ const hours=[];let now=end+14000;
+ t.mock.method(Date,'now',()=>now);
+ t.mock.method(globalThis,'fetch',async url=>{
+  if(url.includes('?hour=')){hours.push(url);return Response.json({counts:'of another kind'})}
+  return Response.json({version:1,interval:minute,step:500,venues:['binance','coinbase','okx','bybit','kraken','upbit'],start:end-3600000,end,
+   rows:Array.from({length:60},(_,i)=>[end-3600000+i*minute,0,null,null])});
+ });
+ const {loadSnapshot}=await import('../js/data.js');
+ await assert.rejects(loadSnapshot(60));await new Promise(setImmediate);
+ const first=hours.length;assert.ok(first>=23);
+ now+=59000;await assert.rejects(loadSnapshot(60));assert.equal(hours.length,first);
+ now+=1000;await assert.rejects(loadSnapshot(60));assert.equal(hours.length,2*first);
 });
 test('a service that is down for a moment is asked again after 20 seconds as before',async t=>{
  const timers=[],env={document:{hidden:false,addEventListener(){}},validateMinute90:api.validateMinute90,modelFast86:api.modelFast86};

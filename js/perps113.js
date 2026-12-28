@@ -33,7 +33,7 @@ export function createPerps113(calm=patience()){
    try{
     q=globalThis.validateMinute90(body,count);
     rows=globalThis.modelFast86(q,'six',100,'all');
-   }catch(error){calm.unread(body);throw error}
+   }catch(error){calm.unread(asked,body);throw error}
    calm.read(asked);
    if(q.end<state.end)throw Error('stale minutes');
    merge106(raw,q.rows,q.end);

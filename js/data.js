@@ -128,7 +128,7 @@ async function get(url,wait,parse,cache='no-store'){
  check(res.ok);
  const body=await res.json();
  let v;
- try{v=parse(body)}catch(error){c.unread(body);throw error}
+ try{v=parse(body)}catch(error){c.unread(asked,body);throw error}
  c.read(asked);
  return v;
 }

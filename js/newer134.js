@@ -18,8 +18,8 @@ function show(){
  bar.hidden=!stuck.size;
 }
 
-// One for each address. The answers to several questions at once may come in any order,
-// so a good one only counts if it was asked for after the last bad one.
+// One for each address. Questions asked together are one attempt, whatever order their
+// answers come in: after the first bad one the others change nothing any more.
 export function patience(now=Date.now,changed=show){
  let times=0,until=0,last=-1,serial=0;
  const me={
@@ -31,8 +31,8 @@ export function patience(now=Date.now,changed=show){
   },
   // With a clock that runs behind, a good answer seems to come from the future. That
   // passes by itself, and no newer page would help.
-  unread(body){
-   if(body?.end>now())return;
+  unread(asked,body){
+   if(asked<=last||body?.end>now())return;
    last=serial;until=now()+Math.min(LONGEST,FIRST*2**times++);
    stuck.add(me);changed();
   }
