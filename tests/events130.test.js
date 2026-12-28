@@ -119,4 +119,11 @@ test('after a release: the record, the figures of the office, and few questions 
  // Another visit has the figures without asking, and a service that does not answer is said to be one.
  const q=page(T+3*H,u=>u.includes('klines')?klines(u):null,p.kept);await q.look();
  assert.equal(q.asked.filter(u=>u.includes('bls.gov')).length,0);assert.match(q.text(),/就业增加 5\.0 万人/);assert.match(q.text(),/暂时读不到，稍后会自动再试/);
+ // Weeks later it still has them, although nobody asks the office any more.
+ const old=page(T+20*DAY,u=>u.includes('klines')?klines(u):null,p.kept);await old.look();old.hooks.picked('nfp-2026-12');assert.match(old.text(),/就业增加 5\.0 万人/);
+});
+
+test('the last candle is read again once its minute is over',async()=>{
+ const p=page(T+2*H-20000,u=>u.includes('klines')?klines(u):null),read=()=>p.asked.filter(u=>u.includes('klines')).length;
+ await p.look();assert.equal(read(),1);await p.later(30000);assert.equal(read(),1);await p.later(40000);assert.equal(read(),2);await p.later(5*MIN);assert.equal(read(),2,'then it is done');
 });

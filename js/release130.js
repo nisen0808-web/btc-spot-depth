@@ -199,6 +199,13 @@ function initRelease130(el,{chart,every=setInterval,now=Date.now}){
   const r=open(e)?null:record(e);
   return r?E.row(E.compare(r,span)):null;
  }
+ // The note about a release in this browser: its figures, or how often they were asked for.
+ function known(e){
+  let x=null;
+  try{x=JSON.parse(localStorage.getItem('events130:'+e.id));if(x?.v&&E.said({...e,v:x.v}))e.v=x.v}catch{}
+  return x;
+ }
+ for(const e of out())if(!e.v)known(e);
  // One request at a time for each thing, and after a failure not at once again.
  async function once(key,due,f){
   if(busy.has(key)||!due)return;
@@ -209,10 +216,11 @@ function initRelease130(el,{chart,every=setInterval,now=Date.now}){
  }
  function load(e){
   const t=now(),k=candles.get(e.id),x=records.get(e.id),end=Math.min(t,e.t+2*H);
-  void once(e.id+'k',!k||k.length<240&&t-k.at>MIN,async()=>{
+  // The last minute counts once it is over, so the candles are read again after that.
+  void once(e.id+'k',!k||k.at<e.t+2*H&&t-k.at>MIN,async()=>{
    const v=await get(CANDLES+(e.t-2*H)+'&endTime='+(end-1));
    if(!Array.isArray(v)||!v.length||!v.every((c,i)=>c[0]===e.t-2*H+i*MIN&&[1,2,3,4].every(j=>+c[j]>0)))throw Error('candles');
-   candles.set(e.id,Object.assign(v,{at:now()}));
+   candles.set(e.id,Object.assign(v,{at:t}));
   });
   void once(e.id,e.t>=SINCE&&(!x||!x.done&&t-x.at>MIN),async()=>{
    const v=E.read(await get(SERVICE+e.t),e.t);
@@ -223,10 +231,8 @@ function initRelease130(el,{chart,every=setInterval,now=Date.now}){
  // What the statistics office published, for a release that dates130.js does not have yet.
  // It answers 25 questions a day from one address, so few are asked and the answer is kept.
  async function published(e){
-  const slot='events130:'+e.id;let x=null;
-  try{x=JSON.parse(localStorage.getItem(slot))}catch{}
-  const put=v=>{try{localStorage.setItem(slot,JSON.stringify(v))}catch{}};
-  if(x?.v&&E.said({...e,v:x.v})){e.v=x.v;return}
+  const x=known(e),put=v=>{try{localStorage.setItem('events130:'+e.id,JSON.stringify(v))}catch{}};
+  if(e.v)return;
   if(x?.n>=8||now()-(x?.at??0)<10*MIN)throw Error('later');
   put({n:(x?.n??0)+1,at:now()});
   const series={};
