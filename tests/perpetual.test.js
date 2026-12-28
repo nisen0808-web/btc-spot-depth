@@ -93,11 +93,11 @@ test('one copy of the public minutes serves every chart, without credentials',as
   t.mock.method(globalThis,'fetch',async(url,options)=>{
     requests.push(url);
     assert.equal(options.credentials,'omit');assert.equal(options.redirect,'error');
-    return down?Response.json({},{status:503}):Response.json(payload(Number(new URL(url).searchParams.get('count'))));
+    return down?Response.json({},{status:503}):Response.json(payload(1460));
   });
   const store=createPerps113();
   const [day,hour]=await Promise.all([store.read(1440),store.read(60)]);
-  assert.deepEqual(requests,['https://btc-spot-minute-sg-0qlf.onrender.com/public-minute/perps?count=1460']);
+  assert.deepEqual(requests,['https://btc-spot-minute-sg-0qlf.onrender.com/public-minute/perps?after=0']);
   assert.equal(day.rows.length,1440);assert.equal(hour.rows.length,60);
   assert.equal(hour.end,end);validate(hour,60,end+14000);validate(day,1440,end+14000);
   assert.ok(timers.at(-1)>=45000,'waits for the next closed minute');
@@ -302,4 +302,35 @@ test('a minute read later from history is listed beside the averages and never j
   assert.deepEqual([...model(v,'okx',100).at(-1).filled],[]);
   delete r.filled;delete other.filled;
   assert.ok(model(v,'six',100).every(row=>!row.mended&&!row.filled.length));
+});
+test('after the first read only new and corrected minutes are asked for, and a hole asks for all',async t=>{
+  const minute=60000,asked=[],timers=[],api={document:{hidden:false,addEventListener(){}},validateMinute90:validate,modelFast86:model};
+  Object.assign(globalThis,api);
+  t.after(()=>{for(const k in api)delete globalThis[k]});
+  let now=end+14000,reply;
+  const at=n=>end+n*minute,row=(t,price=45000)=>({t,markets:venues.map(id=>({id,price,btc:100,n:12})),force:{long:0,short:0,n:0,covered:12}});
+  const some=(until,...rows)=>({version:86,step:60,end:until,rows});
+  t.mock.method(Date,'now',()=>now);
+  t.mock.method(globalThis,'setTimeout',(fn,ms)=>{timers.push(ms)});
+  t.mock.method(globalThis,'fetch',async url=>{const q=new URL(url).search;asked.push(q);return reply(q)});
+  const go=async(value,later=minute)=>{now+=later;reply=typeof value==='function'?value:()=>Response.json(value);await store.poll();return asked.at(-1)};
+  const store=createPerps113();
+  assert.equal(await go({...payload(1460)},0),'?after=0');assert.equal(store.minutes.size,1460);
+  // One new minute, and an old one that the venue's history has filled in since.
+  assert.equal(await go(some(at(1),row(at(-700),46000),row(at(0)))),'?after='+end);
+  assert.equal(store.failed,false);assert.equal(store.end,at(1));assert.equal(store.minutes.size,1460);
+  assert.equal(store.minutes.get(at(-700)).price,46000);
+  const day=await store.read(1440);validate(day,1440,now);
+  assert.equal(day.rows.at(-1).t,at(0));assert.equal(day.rows.find(r=>r.t===at(-700)).markets[0].price,46000);
+  // A minute is missing in between: nothing of it is shown, and next time it is the whole day.
+  assert.equal(await go(some(at(3),row(at(2))),2*minute),'?after='+at(1));
+  assert.equal(store.failed,true);assert.equal(store.end,at(1));assert.equal(store.minutes.size,1460);assert.equal(timers.at(-1),20000);
+  assert.equal(await go({...some(at(3)),rows:Array.from({length:1460},(_,i)=>row(at(3-1460+i)))},20000),'?after=0');
+  assert.equal(store.failed,false);assert.equal(store.end,at(3));
+  // Put back to an earlier version, the service knows the last hours only.
+  const before=asked.length;
+  await go(q=>q.startsWith('?after=')?Response.json({},{status:400}):Response.json({...some(at(4)),rows:Array.from({length:60},(_,i)=>row(at(4-60+i)))}),minute);
+  assert.deepEqual(asked.slice(before),['?after='+at(3),'?count=60']);assert.equal(store.failed,false);assert.equal(store.end,at(4));
+  // Nothing new yet is no failure.
+  await go(some(at(4)),minute);assert.equal(store.failed,false);assert.equal(store.end,at(4));
 });

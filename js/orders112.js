@@ -95,14 +95,15 @@ function initOrders112(){
  const recorded=async(at,lacks,forces)=>{
   const none=()=>null,minute=Math.floor(at/60000)*60000;
   const books=async()=>{
-   const {fetchBatch}=await import('./data.js?v=134'),{rows}=await fetchBatch(60,'?after='+(minute-180000),8000);
+   const {fetchBatch}=await import('./data.js?v=136'),{rows}=await fetchBatch(60,'?after='+(minute-180000),8000);
    // The collector looks nine seconds into each minute.
    return past116.recent(rows.map(r=>({at:r.t*1000+9000,markets:r.markets})),at).map(f=>({at:f.at,books:f.markets.map(m=>({key:'spot:'+m.id,name:feeds112.venues['spot:'+m.id].name,at:f.at,x:past116.coarse(m)}))}));
   };
   const liquidations=async()=>{
-   const r=await fetch('https://btc-spot-minute-sg-0qlf.onrender.com/public-minute/perps?count=60',{credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(8000)});
+   const r=await fetch('https://btc-spot-minute-sg-0qlf.onrender.com/public-minute/perps?after='+(minute-3660000),{credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(8000)});
    if(!r.ok)throw Error();
-   return past116.forced(validateMinute90(await r.json(),60).rows,60000,at,forces.map(k=>k.slice(5)));
+   const v=await r.json(),rows=v.rows.filter(x=>x.t>=v.end-3600000);
+   return past116.forced(validateMinute90({...v,rows},60).rows,60000,at,forces.map(k=>k.slice(5)));
   };
   const [frames,forced]=await Promise.all([lacks.books?books().catch(none):null,lacks.forced?liquidations().catch(none):null]);
   return {frames,forced};
