@@ -1,6 +1,6 @@
-import {NAMES,local,hour,num,usd,spanLabel} from './format.js?v=132';
-import {clock} from './now115.js?v=132';
-import {breadth,pressureZone,rankValue,band,samePriceChange} from './metrics.js?v=132';
+import {NAMES,local,hour,num,usd,spanLabel} from './format.js?v=133';
+import {clock} from './now115.js?v=133';
+import {breadth,pressureZone,rankValue,band,samePriceChange} from './metrics.js?v=133';
 
 const label=p=>usd(p)+' 至 '+usd(p+500)+' 美元';
 const money=v=>Math.abs(v)<10000?num(v)+' 美元':num(v/10000)+' 万美元';
